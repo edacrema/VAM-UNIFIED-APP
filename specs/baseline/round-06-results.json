@@ -1,0 +1,394 @@
+{
+  "round": 6,
+  "phase": "P11.01–P11.08",
+  "date": "2026-10-14",
+  "timezone": "Europe/Rome",
+  "branch": "codex/round-06",
+  "starting_commit": "35e7df3",
+  "implementation_commits": [
+    "c2d0de7",
+    "6163460",
+    "ebebf20",
+    "84e33fe"
+  ],
+  "status": "accepted_p11_complete",
+  "core_full_suite": {
+    "status": "passed",
+    "collected_tests": 588,
+    "executed": 588,
+    "passed": 565,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 23,
+    "not_run": 0,
+    "wall_seconds": 2017.79,
+    "junit_seconds": 2017.415,
+    "evidence": [
+      "qa/round6/retry-2026-10-14/full.log",
+      "qa/round6/retry-2026-10-14/full.xml"
+    ],
+    "mode": "One serial process; unrelated automatic pytest plugins disabled; OPENBLAS_NUM_THREADS=1. No tests deselected and no first-failure stop.",
+    "report_cases_passed": 17,
+    "native_report_recovery_cases_passed": 7,
+    "api_contract_cases_passed": 7
+  },
+  "focused_report_suite": {
+    "passed": 17,
+    "failed": 0,
+    "errors": 0,
+    "seconds": 372.943,
+    "evidence": "qa/round6/reports-final.xml",
+    "scope": "Final report tests before the last two paragraph-layout adjustments; those adjustments passed semantic checks and actual Word render QA.",
+    "full_suite_recheck": {
+      "passed": 17,
+      "evidence": "qa/round6/retry-2026-10-14/full.xml",
+      "scope": "All report cases re-executed with the final renderer, including the last paragraph-layout adjustments."
+    }
+  },
+  "native_report_recovery": {
+    "passed": 7,
+    "failed": 0,
+    "errors": 0,
+    "evidence": "qa/round6/reports2.xml",
+    "scope": "Seven test_report_recovery cases passed in a mixed 19-case run with one separate fidelity-helper failure later fixed. Native interpreter death and restart are asserted.",
+    "full_suite_recheck": {
+      "passed": 7,
+      "evidence": "qa/round6/retry-2026-10-14/full.xml"
+    }
+  },
+  "distinct_new_report_and_recovery_cases": 24,
+  "focused_counts_overlap_full_collection": true,
+  "provider_suite": {
+    "passed": 9,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 5.363,
+    "evidence": "qa/round6/provider.xml"
+  },
+  "frontend": {
+    "unit_cases_passed": 3,
+    "lint": "passed",
+    "format": "passed_after_formatting_corrections",
+    "typecheck": "passed",
+    "contract_drift": "passed",
+    "build": "passed",
+    "bundle_kb": 661.13,
+    "gzip_kb": 206.2,
+    "advisory": "Vite chunk larger than 500 kB",
+    "evidence": [
+      "qa/round6/frontend-final.log",
+      "qa/round6/frontend-format-final.log",
+      "qa/round6/frontend-lint-recheck.log",
+      "qa/round6/frontend-format-recheck.log",
+      "qa/round6/frontend-types-recheck.log",
+      "qa/round6/final-frontend-checks.json"
+    ],
+    "navigation_assertions": "Passed in the complete 11-case browser recheck: version-selection focus, preserved editor/comment and preview reset."
+  },
+  "static": {
+    "ruff_lint": "passed",
+    "ruff_format": {
+      "status": "passed",
+      "files": 150
+    },
+    "architecture": "passed",
+    "openapi_drift": "passed",
+    "shared_fixture_drift": "passed",
+    "typescript_drift": "passed",
+    "git_diff_check": "passed_after_acceptance_documentation"
+  },
+  "analytical_parity": {
+    "status": "passed",
+    "p00_exact_dataframe_outputs": 3,
+    "p04_byte_identical_csv_outputs": 12,
+    "reference_commit": "0c143c40281155e2be54725848508d9ab2d9de48",
+    "methodology_changed": false
+  },
+  "browser": {
+    "status": "passed",
+    "full_output_lifecycle": {
+      "status": "passed",
+      "evidence": "qa/round6/retry-2026-10-14/browser/report-lifecycle-records.json",
+      "run_log": "qa/round6/retry-2026-10-14/browser.log",
+      "scope": "Separate native API, worker and frontend; complete review/edit/rewrite, two snapshots, three exports, native restart, retained edits/comments, version-selection focus, preview reset, historical selection and deliberate export failure/retry.",
+      "previous_evidence": "qa/round6/browser-final/report-lifecycle-records.json"
+    },
+    "runs": [
+      {
+        "path": "qa/round6/browser1",
+        "passed": 8,
+        "failed": 2,
+        "did_not_run": 1,
+        "note": "Lost response body after reload and an existing corrupted Unicode label; fixed."
+      },
+      {
+        "path": "qa/round6/browser-final",
+        "passed": 6,
+        "failed": 1,
+        "did_not_run": 4,
+        "note": "Output lifecycle passed. Limited review waited only for DOM while drafting took over 60 seconds; helper now waits for accepted HTTP and persisted idle review."
+      },
+      {
+        "path": "qa/round6/browser-recheck",
+        "passed": 4,
+        "failed": 3,
+        "did_not_run": 4,
+        "note": "Persisted settle, CSV validation and navigation timeouts during severe host slowdown. No complete browser pass claimed."
+      },
+      {
+        "path": "qa/round6/retry-2026-10-14/browser",
+        "passed": 11,
+        "failed": 0,
+        "did_not_run": 0,
+        "seconds": 451.596,
+        "note": "Complete clean run on the final committed implementation; no browser retries."
+      }
+    ],
+    "passed": 11,
+    "failed": 0,
+    "skipped": 0,
+    "flaky": 0,
+    "stats": {
+      "startTime": "2026-10-14T08:09:45.088Z",
+      "duration": 451596.177,
+      "expected": 11,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "evidence": [
+      "qa/round6/retry-2026-10-14/browser-results.json",
+      "qa/round6/retry-2026-10-14/browser.log",
+      "qa/round6/retry-2026-10-14/browser-visual-acceptance.json",
+      "qa/round6/retry-2026-10-14/browser-download-verification.json",
+      "qa/round6/retry-2026-10-14/browser-services/restart-complete.json",
+      "qa/round6/retry-2026-10-14/browser-services/stopped.json"
+    ],
+    "persisted_lifecycle": {
+      "session_id": "3a7a78c9-9380-4b78-bfd0-beb6b5a46fc1",
+      "snapshot_versions": [
+        {
+          "snapshot_id": "f1ea9e63-6c2d-4406-812f-8667d01fd083",
+          "report_version": 1
+        },
+        {
+          "snapshot_id": "3b4e6c49-ae70-423a-9e6a-e25778b2b6a2",
+          "report_version": 2
+        }
+      ],
+      "published_exports": 3,
+      "final_status": "completed",
+      "current_snapshot_id": "3b4e6c49-ae70-423a-9e6a-e25778b2b6a2",
+      "model_call_outcomes": {
+        "failed": 1,
+        "succeeded": 15
+      },
+      "native_restart": [
+        {
+          "kind": "api",
+          "old_pid": 15348,
+          "old_exit": 1,
+          "new_pid": 3564
+        },
+        {
+          "kind": "worker",
+          "old_pid": 32460,
+          "old_exit": 1,
+          "new_pid": 41592
+        }
+      ],
+      "owned_services_stopped": {
+        "pids": [
+          3564,
+          41592,
+          35572
+        ],
+        "exit_codes": [
+          1,
+          1,
+          1
+        ]
+      }
+    }
+  },
+  "rendered_docx": {
+    "status": "passed",
+    "renderer": "Microsoft Word: fresh hidden read-only COM instance -> PDF -> bundled Poppler 140 DPI",
+    "skill": "documents",
+    "packaged_renderer_limitation": "render_docx.py could not find LibreOffice; existing Windows Word fallback used successfully.",
+    "compatibility_scope": "Actual Word on this machine, not an Office-version matrix",
+    "visually_inspected_pages": 31,
+    "samples": [
+      {
+        "path": "qa/round6/final-documents-v3/full-report.docx",
+        "pages": 28,
+        "sha256": "f0f12ae94f20f4cbe1aa31904dc16d7dbc9ad06584caf7739aca1d06843ab9cb"
+      },
+      {
+        "path": "qa/round6/final-documents-v3/rich-references.docx",
+        "pages": 3,
+        "sha256": "33b0d104fa4d3446bd0f8a4c0c98c3ecd0abf7046688815d7d9657957ce90cd8"
+      }
+    ],
+    "evidence": [
+      "qa/round6/visual-acceptance.json",
+      "qa/round6/final-documents-v3/assertions.json",
+      "qa/round6/render-full-v3",
+      "qa/round6/render-rich-v3"
+    ],
+    "defects_fixed": [
+      "Title border",
+      "Unicode literals",
+      "Orphan table header",
+      "URL-only last reference page"
+    ]
+  },
+  "retained_nonpassing_runs": [
+    {
+      "path": "qa/round6/reports2.xml",
+      "passed": 18,
+      "failed": 1,
+      "note": "Extraction helper omitted OOXML breaks/tabs. Fixed; subsequent 17-case report suite passed."
+    },
+    {
+      "path": "qa/round6/full1.log",
+      "status": "interrupted",
+      "note": "One old implemented-route allowlist failure; allowlist updated. No final count or clean-suite claim."
+    },
+    {
+      "path": "qa/round6/full-final.log",
+      "status": "interrupted",
+      "note": "Started before route allowlist correction; terminated only verified task-owned processes. No complete result."
+    },
+    {
+      "path": "qa/round6/complete-suite",
+      "status": "interrupted_fixture_errors",
+      "note": "Four disjoint partitions collected all 588 tests; shared fixture setup failed under severe slowdown. No valid aggregate XML or pass claim."
+    },
+    {
+      "path": "qa/round6/diagnostic-single.xml",
+      "status": "failed_setup",
+      "errors": 1,
+      "seconds": 545.114,
+      "note": "Single unchanged preparation fixture exceeded existing five-minute operation lease; worker logged publication fenced and preparation remained running. No product timeout/lease changes made."
+    },
+    {
+      "path": "qa/round6/final-serial.xml",
+      "status": "failed_incomplete",
+      "passed": 382,
+      "failed": 1,
+      "skipped": 23,
+      "not_run": 182,
+      "note": "Retained native child did not reach its atomic boundary within the existing 45-second wait; child log was empty. This happened during independently observed severe host slowdown; no definitive implementation-independent root cause is claimed."
+    }
+  ],
+  "runtime_limitation": {
+    "status": "resolved_acceptance_rechecks_passed",
+    "observed_free_physical_memory_kib": 1012080,
+    "total_physical_memory_kib": 33217592,
+    "observations": [
+      "Ordinary Python imports were unusually slow.",
+      "Unrelated host test workloads were active; they were not stopped.",
+      "Task-owned obsolete test runs and temporary browser services stopped; retained files not deleted.",
+      "Requested resource recheck also failed fixture setup after the unchanged five-minute lease; no new passes or complete-suite acceptance.",
+      "On 14 October the focused fixture/native recovery case and complete 588-case backend collection passed without changing production code, leases or test timeouts.",
+      "All 11 browser cases passed on 14 October without retries. Fresh saved downloads match their published hashes, preserve the edited text and exact 21-image sets, and retain correct snapshot metadata."
+    ],
+    "next": "No P11 acceptance gate remains pending. P12 live-provider and analyst acceptance remain separate, unstarted work."
+  },
+  "preserved": {
+    "product_spec_sha256": "e13dacdf0862080ba3901be448c671ca7257a077ee981d55da53c6bc8cf1da11",
+    "reference_checkout": "read_only_unchanged",
+    "dependency_locks": "unchanged",
+    "prior_handovers_manifests": "unchanged",
+    "credential_values": "not_read_or_modified",
+    "remote_push_deploy": "none",
+    "plan_work_items_unchanged": 123
+  },
+  "outside_scope": [
+    "P12–P15",
+    "M3",
+    "Full live-provider report quality",
+    "Analyst acceptance",
+    "Broader accessibility and performance acceptance"
+  ],
+  "api_contract_recheck": {
+    "passed": 7,
+    "failed": 0,
+    "evidence": "qa/round6/contracts-isolated.xml",
+    "seconds": 39.4,
+    "full_suite_recheck": {
+      "passed": 7,
+      "evidence": "qa/round6/retry-2026-10-14/full.xml"
+    }
+  },
+  "remainder_attempt": {
+    "status": "failed_setup_after_fixture_lease_expired",
+    "selected_cases": 183,
+    "evidence": [
+      "qa/round6/remaining-manifest.json",
+      "qa/round6/remaining-nodes.txt",
+      "qa/round6/remainder.log",
+      "qa/round6/remainder.xml"
+    ],
+    "fixture": "qa/p05/seed-605b945b8d5944758d884a17e4be9469",
+    "started_at": "2026-10-13T16:48:56.670372+00:00",
+    "deadline": "2026-10-13T16:53:56.670372+00:00",
+    "observed_after_deadline": {
+      "operation": "running",
+      "preparation": "running",
+      "figures_pending": 21
+    },
+    "new_passes_claimed": 0,
+    "note": "Setup ended naturally with one error after publication was fenced by the expired lease. Cleanup inspection then found no remaining matching test processes. No additional pass or full-suite acceptance is claimed.",
+    "errors": 1,
+    "executed": 1,
+    "not_run": 182,
+    "wall_seconds": 513.65,
+    "junit_seconds": 483.461
+  },
+  "resource_recheck": {
+    "status": "failed_setup_after_fixture_lease_expired",
+    "trigger": "User requested rerun after freeing resources",
+    "selected_cases": 1,
+    "passed": 0,
+    "errors": 1,
+    "failed": 0,
+    "skipped": 0,
+    "wall_seconds": 439.97,
+    "junit_seconds": 399.814,
+    "setup_seconds": 341.49,
+    "evidence": [
+      "qa/round6/resource-recheck.log",
+      "qa/round6/resource-recheck.xml"
+    ],
+    "fixture": "qa/p05/seed-e6cc925d2fcd403b92aaca71a9e6e9d6",
+    "operation_id": "a7829e7b-5b5e-4e85-9d3b-d0e963383da5",
+    "started_at": "2026-10-13T18:43:48.858023+00:00",
+    "deadline": "2026-10-13T18:48:48.858023+00:00",
+    "observed_after_deadline": {
+      "at": "2026-10-13T18:49:26.801Z",
+      "operation": "running",
+      "preparation": "running",
+      "figures_ready": 7,
+      "figures_pending": 14
+    },
+    "native_recovery_case_reached": false,
+    "note": "The unchanged analytical_seed fixture exceeded its five-minute lease and publication was fenced. The process ended naturally with exit 1. Available physical memory samples during the attempt ranged from 0.47 to 1.62 GiB out of 31.68 GiB; this is observed context, not proof of sole causation. No production timeout, lease or test assertion was relaxed. The full backend and browser reruns were not started after this failed prerequisite."
+  },
+  "tested_head": "f0841cf",
+  "fixture_recheck": {
+    "date": "2026-10-14",
+    "status": "passed",
+    "passed": 1,
+    "errors": 0,
+    "wall_seconds": 46.71,
+    "junit_seconds": 46.577,
+    "evidence": [
+      "qa/round6/retry-2026-10-14/fixture.log",
+      "qa/round6/retry-2026-10-14/fixture.xml"
+    ],
+    "scope": "The previously failing analytical fixture and context_batch_saved native recovery case passed without changing production leases or test timeouts."
+  },
+  "acceptance_completed_on": "2026-10-14"
+}

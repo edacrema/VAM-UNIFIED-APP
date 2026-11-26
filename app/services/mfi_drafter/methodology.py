@@ -5,12 +5,14 @@ identity ``(LevelID, DimensionName, VariableName)``.  Callers may trim the
 fixed-width strings emitted by DataBridge, but must not perform substring,
 prefix, or case-insensitive matching.
 """
+
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from math import sqrt
 from types import MappingProxyType
-from typing import Iterable, Literal, Mapping, Optional
+from typing import Literal
 
 METHODOLOGY_VERSION = "databridge-current"
 ANALYSIS_SCHEMA_VERSION = "2.1"
@@ -151,17 +153,17 @@ class MetricDefinition:
     evidence_scope: EvidenceScope
     applicability_rule: ApplicabilityRule
     methodology_note: str
-    product_group: Optional[str] = None
-    question_group: Optional[str] = None
-    item_name: Optional[str] = None
-    severity_weight: Optional[int] = None
-    parent_subsection_id: Optional[str] = None
+    product_group: str | None = None
+    question_group: str | None = None
+    item_name: str | None = None
+    severity_weight: int | None = None
+    parent_subsection_id: str | None = None
 
     @property
     def key(self) -> tuple[int, str, str]:
         return (self.source_level_id, self.csv_dimension, self.variable_name)
 
-    def normalize(self, raw_value: float, *, dynamic_max: Optional[float] = None) -> Optional[float]:
+    def normalize(self, raw_value: float, *, dynamic_max: float | None = None) -> float | None:
         """Return an independent 0-10 display value when one is defined."""
         value = float(raw_value)
         if self.normalization == "identity_0_10":
@@ -197,10 +199,10 @@ def _definition(
     scope: EvidenceScope = "assessed_market",
     applicability: ApplicabilityRule = "required",
     note: str,
-    product_group: Optional[str] = None,
-    question_group: Optional[str] = None,
-    item_name: Optional[str] = None,
-    severity_weight: Optional[int] = None,
+    product_group: str | None = None,
+    question_group: str | None = None,
+    item_name: str | None = None,
+    severity_weight: int | None = None,
 ) -> MetricDefinition:
     return MetricDefinition(
         metric_id=metric_id,
@@ -229,7 +231,12 @@ def _definition(
 def _official_score_definitions() -> list[MetricDefinition]:
     entries = [
         ("assortment.dimension.score", "Assortment", "AssortmentScoreMFI", "Assortment score"),
-        ("availability.dimension.score", "Availability", "AvailabilityScoreMFI", "Availability score"),
+        (
+            "availability.dimension.score",
+            "Availability",
+            "AvailabilityScoreMFI",
+            "Availability score",
+        ),
         ("price.dimension.score", "Price", "PriceScoreMFI", "Price score"),
         ("resilience.dimension.score", "Resilience", "ResilienceScoreMFI", "Resilience score"),
         ("competition.dimension.score", "Competition", "CompetitionScoreMFI", "Competition score"),
@@ -551,11 +558,11 @@ def _rate_driver(
     scope: EvidenceScope,
     applicability: ApplicabilityRule,
     question_group: str,
-    product_group: Optional[str] = None,
-    item_name: Optional[str] = None,
+    product_group: str | None = None,
+    item_name: str | None = None,
     level: int = 5,
     note: str,
-    severity_weight: Optional[int] = None,
+    severity_weight: int | None = None,
 ) -> MetricDefinition:
     return _definition(
         metric_id=metric_id,
@@ -932,8 +939,18 @@ def _service_drivers() -> list[MetricDefinition]:
 def _quality_drivers() -> list[MetricDefinition]:
     entries = (
         ("QualityFood", "food_protection", "Food protected from contaminants", "required"),
-        ("QualitySeparate", "separation", "Fresh food separated from animal-origin food", "quality_applicability"),
-        ("QualityRefrigerate", "refrigeration", "Applicable food refrigerated", "quality_applicability"),
+        (
+            "QualitySeparate",
+            "separation",
+            "Fresh food separated from animal-origin food",
+            "quality_applicability",
+        ),
+        (
+            "QualityRefrigerate",
+            "refrigeration",
+            "Applicable food refrigerated",
+            "quality_applicability",
+        ),
         (
             "QualityRefrigerateWork",
             "continuous_refrigeration",
@@ -1050,8 +1067,19 @@ OFFICIAL_SCORE_DEFINITIONS = tuple(_official_score_definitions())
 SUBSECTION_DEFINITIONS = tuple(_subsection_definitions())
 DRIVER_DEFINITIONS = tuple(_driver_definitions())
 _parents = {(d.dimension, d.question_group): d.metric_id for d in SUBSECTION_DEFINITIONS}
-DRIVER_DEFINITIONS = tuple(replace(d, parent_subsection_id="quality.measure" if d.dimension == "Food Quality" else _parents.get((d.dimension, d.question_group))) for d in DRIVER_DEFINITIONS)
-if any(d.parent_subsection_id not in {s.metric_id for s in SUBSECTION_DEFINITIONS} for d in DRIVER_DEFINITIONS):
+DRIVER_DEFINITIONS = tuple(
+    replace(
+        d,
+        parent_subsection_id="quality.measure"
+        if d.dimension == "Food Quality"
+        else _parents.get((d.dimension, d.question_group)),
+    )
+    for d in DRIVER_DEFINITIONS
+)
+if any(
+    d.parent_subsection_id not in {s.metric_id for s in SUBSECTION_DEFINITIONS}
+    for d in DRIVER_DEFINITIONS
+):
     raise RuntimeError("Every MFI driver must identify its registered parent subsection")
 ALL_METRIC_DEFINITIONS = (
     *OFFICIAL_SCORE_DEFINITIONS,
@@ -1077,9 +1105,7 @@ MFIR_SCORE_VARIABLE = "MFIScoreMFIr"
 SUBSECTIONS_BY_DIMENSION: Mapping[str, tuple[MetricDefinition, ...]] = MappingProxyType(
     {
         dimension: tuple(
-            definition
-            for definition in SUBSECTION_DEFINITIONS
-            if definition.dimension == dimension
+            definition for definition in SUBSECTION_DEFINITIONS if definition.dimension == dimension
         )
         for dimension in DISPLAY_DIMENSIONS
     }
@@ -1087,9 +1113,7 @@ SUBSECTIONS_BY_DIMENSION: Mapping[str, tuple[MetricDefinition, ...]] = MappingPr
 DRIVERS_BY_DIMENSION: Mapping[str, tuple[MetricDefinition, ...]] = MappingProxyType(
     {
         dimension: tuple(
-            definition
-            for definition in DRIVER_DEFINITIONS
-            if definition.dimension == dimension
+            definition for definition in DRIVER_DEFINITIONS if definition.dimension == dimension
         )
         for dimension in DISPLAY_DIMENSIONS
     }
@@ -1099,15 +1123,19 @@ DRIVERS_BY_DIMENSION: Mapping[str, tuple[MetricDefinition, ...]] = MappingProxyT
 def calculate_dimension_score(
     dimension: str,
     component_values: Mapping[str, float],
-) -> Optional[float]:
+) -> float | None:
     """Validate one stored dimension score from authoritative raw components."""
     try:
         if dimension == "Assortment":
-            return float(component_values["assortment.breadth"]) + float(
-                component_values["assortment.depth"]
-            ) - 2.0
+            return (
+                float(component_values["assortment.breadth"])
+                + float(component_values["assortment.depth"])
+                - 2.0
+            )
         if dimension == "Availability":
-            total = component_values["availability.scarcity"] + component_values["availability.runout"]
+            total = (
+                component_values["availability.scarcity"] + component_values["availability.runout"]
+            )
             return float(total) / 12.0 * 10.0
         if dimension == "Price":
             total = component_values["price.increase"] + component_values["price.stability"]
@@ -1149,7 +1177,7 @@ def calculate_dimension_score(
     return None
 
 
-def calculate_current_databridge_mfi(dimension_scores: Iterable[float]) -> Optional[float]:
+def calculate_current_databridge_mfi(dimension_scores: Iterable[float]) -> float | None:
     values = [float(value) for value in dimension_scores]
     if len(values) != 9:
         return None

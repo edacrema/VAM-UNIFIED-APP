@@ -1,0 +1,523 @@
+{
+  "source_commit": "0c143c40281155e2be54725848508d9ab2d9de48",
+  "implementation_commits": [
+    "ad67b76 Implement persisted P07 review slice and atomic successor reconciliation",
+    "e028266 Add optional isolated Gemini adapter with bounded provider execution",
+    "c4cbeb8 Connect production analyst workspace with ordered saves and exact confirmation",
+    "75eca55 Bound evidence reads and align restore checks with request deadlines",
+    "d99aaac Load shared backend environment file for API and worker",
+    "2497f69 Migrate Seerist analyst reports to the content search API",
+    "bb7ab32 Support bounded native Gemini structured output and record effective reasoning",
+    "948198f Exercise actual Windows worker kills and confirm only after visible editor input",
+    "9d15d61 Close bounded Round 4 acceptance with real source and browser evidence"
+  ],
+  "transfer": "Selective pinned analytical/writing guidance; new sequential persisted single-unit protocol and independent frontend",
+  "reference_sources": [
+    {
+      "source": "app/services/mfi_drafter/prompts.py",
+      "sha256": "06a78d8df1afc95ff25f7f919b7fa034828836029d51348af848f542c0c71af5"
+    },
+    {
+      "source": "app/services/mfi_drafter/methodology.py",
+      "sha256": "af4e000835d37eb347042ffceec386a0f34fe31ea4a7acedb020c1891034db83"
+    },
+    {
+      "source": "app/services/mfi_drafter/nodes/draft.py",
+      "sha256": "f497e18d784f5a1e87b1899f4d459b32aeeae420c2bdcb72d363568db1802744"
+    }
+  ],
+  "preserved": [
+    "Official quantities and classification",
+    "Dimension/market identity and order",
+    "Frozen preparation/source/context evidence",
+    "Stable citation and canonical rich document codec",
+    "Existing confirmation ledger and ownership fences"
+  ],
+  "replaced": [
+    "Family generation",
+    "Parallel automatic review",
+    "Combined executive summary/country context",
+    "Legacy 600-second model timeout",
+    "Implicit provider retries",
+    "Streamlit orchestration"
+  ],
+  "implementation_files": [
+    {
+      "path": "README.md",
+      "sha256": "2fe5bc5c36f0055c6952d5ea5b9affe5d8b0255c794c292c771d8bd461fd2e33"
+    },
+    {
+      "path": "backend/app/api.py",
+      "sha256": "ab482c0cc5e9ad93f2afa42157f8a045db1636a25df2ec538f97e2bcecf65de5"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/drafting.py",
+      "sha256": "bfe62e93b80adaba60187180eb336d3cea2630419bf5f6489ca9426e90de3845"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/graph.py",
+      "sha256": "51e49d8679f980a4c701018d4c270cca098bc0fe954fe29c4512b9dd58b13b92"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/nodes/assemble_unit_prompt.py",
+      "sha256": "9748d98c21496503127bf92e0c349a61a3144797215e2ad5fa13307e081411d6"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/nodes/commit_unit.py",
+      "sha256": "5090ae6be1b107c291a7e6c1889bc6e42d9f95375123e7091bd13564e1c1f62e"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/nodes/draft_unit.py",
+      "sha256": "be6143ebc5ddd6ca98ece60e33709dd7485041e21a164275d82bb8c381af4906"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/nodes/human_review.py",
+      "sha256": "c45b97de99ecb18887ed746bdfa353619225fb69c72d6f6ff7f5b753993d4f6e"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/nodes/prepare_workspace.py",
+      "sha256": "ae99e22b0e1116ce343c4541a5ad0d01e72e5bfda846a04fbd71b66ad5f038f9"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/nodes/select_unit.py",
+      "sha256": "3db7649492eb0f6b86d6fdf1c36ecb21ea02c6e5cc6b3fcd662111d261010792"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/nodes/validate_and_save_draft.py",
+      "sha256": "03a9f9982c95976eba6a02df80b6e5f021fcff6752c25663b4ead92fa4d35825"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/preparation_service.py",
+      "sha256": "3948f58bf2c567fa089663655f540e25a79db5de10dfd7850c49c03e6063836c"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/prompts.py",
+      "sha256": "a26a54225649dfb81d70e75ce6c906e9daf2b982b0bb2de1f3d985be316f720e"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/revisions.py",
+      "sha256": "028c6fe10d995da3f161c95efc10d6100a1a3435730ecec203dea4e8270b8a5e"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/router.py",
+      "sha256": "8c8fd544f0431b377ab2afa8ce96517f53097c63f25f132ef3635e1cad8f1e4d"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/schemas.py",
+      "sha256": "c8607c4c88ddcb5e79cb775093b106d44b3996dd6d54a8795ebfdb37302165df"
+    },
+    {
+      "path": "backend/app/shared/cloud/factory.py",
+      "sha256": "8fc7468b34b937053d753d265e4d9bb062336173bafec074bd1eb2e4c38c674e"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/.env.example",
+      "sha256": "c6d110e3ccdda5bad790649a27de36d91d627ee3336adfc912b1546279425802"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/README.md",
+      "sha256": "ec2cae3aa82d1328a1d85562ae200c7dedfcb8408a60b68d242698b86dbbf0d1"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/llm.py",
+      "sha256": "2e3db9690b0c67dc6d86fa1cf846393afb6f8efb35bed83e8f6d4c98e0ddf990"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/model_profiles.py",
+      "sha256": "2baa9cba08a15185ff57f2c8bc0f6735ab7db3c79925158e1d722eebe86516b0"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/requirements.in",
+      "sha256": "35b44e7c5a3aff882c7bc85a07989c75c27eb92df794816b36581eb1355eb949"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/requirements.lock",
+      "sha256": "43dffc938aa84ac68c1c995d4dee06fc454dd64036542b5e306ba0180f95cfe2"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/requirements.txt",
+      "sha256": "4817d2d8beccd6d5aacc1541ff49c2e018091dfb35d3d96a1e1d2ccf5477355b"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/response_schema.py",
+      "sha256": "b959c1cfe8988a2a8dd62afa0907c1dd31c798bf763d70583871f501634595fb"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/sdk_runner.py",
+      "sha256": "3225f6f8deccbdbccf14bfbaa90a9f399dc4aa109aac96d8958f7e92d116ea0f"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/tests/diagnose_live.py",
+      "sha256": "b7d248682feff355882f801f07241c1543a02a3e6c25ba5c8afb9ee8033fb6b8"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/tests/live_probe.py",
+      "sha256": "693b527cd31037e1559a9e1e83a29e9f9ca28341fed8584d39e39e5183a2f195"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/tests/test_gemini.py",
+      "sha256": "272974c2b2b3b00e2ce17fbb8ff05727d6c9b4e4a2c647c2674c0de9d7cb5de4"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/tests/test_response_schema.py",
+      "sha256": "b01605c7d41be0bb3b8fc4054093c92ba739a4c1dca107d4b61e247fac6655d4"
+    },
+    {
+      "path": "backend/app/shared/cloud/local/repository.py",
+      "sha256": "b85c458ddf64476f235b73840e2480fdbb4523be05098a0048f391c434f6a444"
+    },
+    {
+      "path": "backend/app/shared/runs/operations.py",
+      "sha256": "247662e8cdde3ddcf53693495555ff10a0c8998e7e48f528f53236457c283f19"
+    },
+    {
+      "path": "backend/app/worker.py",
+      "sha256": "54155ef49cfe15428dc2919e2c4dcf302a64af2b0e27b820c86d7f542a4b207b"
+    },
+    {
+      "path": "backend/tests/draft_model.py",
+      "sha256": "35c534edb667b8085c7519eeb9f48f8e21af448d08fcf8b86a986fd654c79e23"
+    },
+    {
+      "path": "backend/tests/drafting_process.py",
+      "sha256": "87d85e447edab4558f2f876a96ab57903f9967d26b59b96727afb50e4039c9ee"
+    },
+    {
+      "path": "backend/tests/durable_process.py",
+      "sha256": "bd4048f9adddd232708c4cc32aff39465c5a516a3b3e2ce53098fe44ec8040da"
+    },
+    {
+      "path": "backend/tests/preparation_process.py",
+      "sha256": "0b01fbe4f68e4f21d2b237cdc9c79d9d1c89cc1531f02a739877b879b086041b"
+    },
+    {
+      "path": "backend/tests/qa_server.py",
+      "sha256": "01553755ac655079f78b000afd46cd8e02e9013da0e7ebac916ec518bf12f62d"
+    },
+    {
+      "path": "backend/tests/subprocess_support.py",
+      "sha256": "5de5e2fd0a475083b733d5b37b912395dd0c45c93aaddfb6c715bb51e1a07ae3"
+    },
+    {
+      "path": "backend/tests/test_api_contracts.py",
+      "sha256": "e54fbf4c7e199b431313907b4d2a868b9d0bbc24ab40c896cbc2af411c91b865"
+    },
+    {
+      "path": "backend/tests/test_drafting.py",
+      "sha256": "4e681794df857dabd12d8a8849bd465798b1e13db4eaa3c28be7d8933c4f34d4"
+    },
+    {
+      "path": "backend/tests/test_drafting_recovery.py",
+      "sha256": "e45da5018aa3fb4dacef9ce6e17916e8b5bb6cd507eac840e2ddec0e018dd175"
+    },
+    {
+      "path": "backend/tests/test_durability.py",
+      "sha256": "185605656d798d42cba5af8c273a312bf75639b116dde45ecb6d6a1e7ed1df7d"
+    },
+    {
+      "path": "backend/tests/test_sources.py",
+      "sha256": "f47cc8f448f3890fdbace65c7e413e28589f30a1e82246e154c5566892f01cb9"
+    },
+    {
+      "path": "backend/tests/test_subprocess_support.py",
+      "sha256": "45940221d4fa84a6979e512d3417480000879915faf316b2ecdc10ca70630346"
+    },
+    {
+      "path": "contracts/fixtures/commands-v1.json",
+      "sha256": "ed6ece254f17c90e1f1a7fd97133f04941d3c3db9fedcfc0d292eb80ce7d0e77"
+    },
+    {
+      "path": "contracts/openapi-v1.json",
+      "sha256": "1d8c517f3ee2845af2e3860e857986b87138de222ed861beb8825a03eab1b609"
+    },
+    {
+      "path": "frontend/src/api/generated.ts",
+      "sha256": "94e3eafd12c2dc8d10807a37c5c27b4a976d50a212d9a921f5d04e8792c383b3"
+    },
+    {
+      "path": "frontend/src/api/workspace.ts",
+      "sha256": "e63373b7b56cb11b20d9f3e7ccfe19ade13de4ea3311a33146b59ba933a4f208"
+    },
+    {
+      "path": "frontend/src/app/App.tsx",
+      "sha256": "0d47170b688a3d140dd74d48e4675687f5261479a39039888c39b07e677cf024"
+    },
+    {
+      "path": "frontend/src/features/mfi-drafter/EditorProof.tsx",
+      "sha256": "dbc9a725b9922397f3f7c893108255f48f9389bbea608ade038ab9fea89d74cc"
+    },
+    {
+      "path": "frontend/src/features/mfi-drafter/EvidencePanel.tsx",
+      "sha256": "a6aa46b4e2faf268241e4c412cec692e3bf6cb1957bd2a381bff55994490343d"
+    },
+    {
+      "path": "frontend/src/features/mfi-drafter/SectionEditor.tsx",
+      "sha256": "d0a1fa10665770490a3e75bdfc1348786e38d5847ffddac28103c1dcf138343e"
+    },
+    {
+      "path": "frontend/src/features/mfi-drafter/Workspace.tsx",
+      "sha256": "cf08d3c3914357f7cf91bdb531a193a89bebe8d430565357b56eed8b9420623e"
+    },
+    {
+      "path": "frontend/src/styles/main.css",
+      "sha256": "184a021e90bcb6ae083f5cff3b04665f2b33f6b28f5838be1ee427e70e5951af"
+    },
+    {
+      "path": "frontend/tests/browser/editor.spec.ts",
+      "sha256": "a442e03a6d71b04eea62e4457b0a4c474fd4b66a2dfc55a299ad19c2262468ab"
+    },
+    {
+      "path": "frontend/tests/browser/save-order.spec.ts",
+      "sha256": "3534ec00f73c3b55ce17c74cb5a7205628ed1af93419c35cf44a79a337886767"
+    },
+    {
+      "path": "frontend/tests/browser/workspace.spec.ts",
+      "sha256": "ba1b778683f4a6ed75dfdf7e8fc46a95df04587cac0fdd4e5670c380061c6e9f"
+    },
+    {
+      "path": "frontend/tests/contract-fixtures.ts",
+      "sha256": "9cb5b2e2888239da2f8beaf76b7762c0f06c12e2a488e529837240f35c800769"
+    },
+    {
+      "path": "specs/MFI Drafter 2.0 - implementation plan.html",
+      "sha256": "b379933fe47920ae5644df13d23c8afab629a845f28af4186c59a74aeb3baf60"
+    },
+    {
+      "path": "specs/baseline/round-04-results.json",
+      "sha256": "c7a73c4f2db283699bb0c1e16881643b1f0ea2b7713e3885d205ade91cdd8dc1"
+    },
+    {
+      "path": "specs/implementation-progress.md",
+      "sha256": "f4fcbbc2b470cf4617fa0694ec9311d1f222a703f4e999b75a7c54976b9cf89a"
+    },
+    {
+      "path": "specs/p07-draft-review.md",
+      "sha256": "6b64c29bc1cfda9833b71ae3d21467f7ee0cf8f07256d348ab0a7e8df17dd37a"
+    },
+    {
+      "path": "specs/round-04-handover.md",
+      "sha256": "5b1564e7d504c40411ab11f74655c70d39cd7e025de200e7bc4b43c5183a7ef3"
+    }
+  ],
+  "new_code_not_claimed_as_exact_copy": true,
+  "private_data_or_credentials_committed": false,
+  "historical_implementation_files_2026_10_12": [
+    {
+      "path": "backend/app/api.py",
+      "sha256": "ab482c0cc5e9ad93f2afa42157f8a045db1636a25df2ec538f97e2bcecf65de5"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/drafting.py",
+      "sha256": "bfe62e93b80adaba60187180eb336d3cea2630419bf5f6489ca9426e90de3845"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/graph.py",
+      "sha256": "51e49d8679f980a4c701018d4c270cca098bc0fe954fe29c4512b9dd58b13b92"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/nodes/assemble_unit_prompt.py",
+      "sha256": "9748d98c21496503127bf92e0c349a61a3144797215e2ad5fa13307e081411d6"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/nodes/commit_unit.py",
+      "sha256": "5090ae6be1b107c291a7e6c1889bc6e42d9f95375123e7091bd13564e1c1f62e"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/nodes/draft_unit.py",
+      "sha256": "be6143ebc5ddd6ca98ece60e33709dd7485041e21a164275d82bb8c381af4906"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/nodes/human_review.py",
+      "sha256": "c45b97de99ecb18887ed746bdfa353619225fb69c72d6f6ff7f5b753993d4f6e"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/nodes/prepare_workspace.py",
+      "sha256": "ae99e22b0e1116ce343c4541a5ad0d01e72e5bfda846a04fbd71b66ad5f038f9"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/nodes/select_unit.py",
+      "sha256": "3db7649492eb0f6b86d6fdf1c36ecb21ea02c6e5cc6b3fcd662111d261010792"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/nodes/validate_and_save_draft.py",
+      "sha256": "03a9f9982c95976eba6a02df80b6e5f021fcff6752c25663b4ead92fa4d35825"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/preparation_service.py",
+      "sha256": "3948f58bf2c567fa089663655f540e25a79db5de10dfd7850c49c03e6063836c"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/prompts.py",
+      "sha256": "3c7a1b7343372dd8f47ec057236ad95211654f43416cab28f22ff8ba8e8ad683"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/revisions.py",
+      "sha256": "028c6fe10d995da3f161c95efc10d6100a1a3435730ecec203dea4e8270b8a5e"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/router.py",
+      "sha256": "8c8fd544f0431b377ab2afa8ce96517f53097c63f25f132ef3635e1cad8f1e4d"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/schemas.py",
+      "sha256": "daa32c29cb1e2e346d1feeb55c6bee06cb13f941c46a2088d641e0c9c1651c7d"
+    },
+    {
+      "path": "backend/app/shared/cloud/factory.py",
+      "sha256": "8fc7468b34b937053d753d265e4d9bb062336173bafec074bd1eb2e4c38c674e"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/.env.example",
+      "sha256": "cbda61365dec637c6360cfcff728f2fc6299ab35677129d5a41ab694487517e3"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/README.md",
+      "sha256": "032d8efaf3cc5cf8ed60889705e829cd286f9f16be85e132c6ed69f7aa23375b"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/llm.py",
+      "sha256": "918af4e981f2a921109a11dca07e6075ca537b828a28b2eb4b5745b6cafae9bb"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/model_profiles.py",
+      "sha256": "a3d834ff3774dff27de0aea4cbb467ca652b1e6bd951c6770f9dd1e97db99f2f"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/requirements.in",
+      "sha256": "35b44e7c5a3aff882c7bc85a07989c75c27eb92df794816b36581eb1355eb949"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/requirements.lock",
+      "sha256": "43dffc938aa84ac68c1c995d4dee06fc454dd64036542b5e306ba0180f95cfe2"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/requirements.txt",
+      "sha256": "4817d2d8beccd6d5aacc1541ff49c2e018091dfb35d3d96a1e1d2ccf5477355b"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/sdk_runner.py",
+      "sha256": "94d838d136711d48c1b117e1135e53d9e1aad7318b35df5f528f97257359b3af"
+    },
+    {
+      "path": "backend/app/shared/cloud/gcp/tests/test_gemini.py",
+      "sha256": "272974c2b2b3b00e2ce17fbb8ff05727d6c9b4e4a2c647c2674c0de9d7cb5de4"
+    },
+    {
+      "path": "backend/app/shared/cloud/local/repository.py",
+      "sha256": "b85c458ddf64476f235b73840e2480fdbb4523be05098a0048f391c434f6a444"
+    },
+    {
+      "path": "backend/app/shared/runs/operations.py",
+      "sha256": "247662e8cdde3ddcf53693495555ff10a0c8998e7e48f528f53236457c283f19"
+    },
+    {
+      "path": "backend/app/worker.py",
+      "sha256": "54155ef49cfe15428dc2919e2c4dcf302a64af2b0e27b820c86d7f542a4b207b"
+    },
+    {
+      "path": "backend/tests/draft_model.py",
+      "sha256": "35c534edb667b8085c7519eeb9f48f8e21af448d08fcf8b86a986fd654c79e23"
+    },
+    {
+      "path": "backend/tests/drafting_process.py",
+      "sha256": "f42753653d12417f58284cac8598c3e458d8d62a9a5483f6d331c7e4449aa835"
+    },
+    {
+      "path": "backend/tests/qa_server.py",
+      "sha256": "01553755ac655079f78b000afd46cd8e02e9013da0e7ebac916ec518bf12f62d"
+    },
+    {
+      "path": "backend/tests/test_api_contracts.py",
+      "sha256": "e54fbf4c7e199b431313907b4d2a868b9d0bbc24ab40c896cbc2af411c91b865"
+    },
+    {
+      "path": "backend/tests/test_drafting.py",
+      "sha256": "4e681794df857dabd12d8a8849bd465798b1e13db4eaa3c28be7d8933c4f34d4"
+    },
+    {
+      "path": "backend/tests/test_drafting_recovery.py",
+      "sha256": "692ef5a5d1ee6997940175b0d7d93c46c13f2feb274a8701619b75e9b51e7e41"
+    },
+    {
+      "path": "contracts/fixtures/commands-v1.json",
+      "sha256": "ed6ece254f17c90e1f1a7fd97133f04941d3c3db9fedcfc0d292eb80ce7d0e77"
+    },
+    {
+      "path": "contracts/openapi-v1.json",
+      "sha256": "6f025b2f6f3e28c98cb52fed6bc681a67cc3f1c4f983640fc1e2a8fd2789e840"
+    },
+    {
+      "path": "frontend/src/api/generated.ts",
+      "sha256": "b6fe7d3e0f48f10ccacddd1005abad2d2882cdb8e31c4b4643817cd3f8ee4da3"
+    },
+    {
+      "path": "frontend/src/api/workspace.ts",
+      "sha256": "e63373b7b56cb11b20d9f3e7ccfe19ade13de4ea3311a33146b59ba933a4f208"
+    },
+    {
+      "path": "frontend/src/app/App.tsx",
+      "sha256": "0d47170b688a3d140dd74d48e4675687f5261479a39039888c39b07e677cf024"
+    },
+    {
+      "path": "frontend/src/features/mfi-drafter/EditorProof.tsx",
+      "sha256": "dbc9a725b9922397f3f7c893108255f48f9389bbea608ade038ab9fea89d74cc"
+    },
+    {
+      "path": "frontend/src/features/mfi-drafter/EvidencePanel.tsx",
+      "sha256": "a6aa46b4e2faf268241e4c412cec692e3bf6cb1957bd2a381bff55994490343d"
+    },
+    {
+      "path": "frontend/src/features/mfi-drafter/SectionEditor.tsx",
+      "sha256": "d0a1fa10665770490a3e75bdfc1348786e38d5847ffddac28103c1dcf138343e"
+    },
+    {
+      "path": "frontend/src/features/mfi-drafter/Workspace.tsx",
+      "sha256": "cf08d3c3914357f7cf91bdb531a193a89bebe8d430565357b56eed8b9420623e"
+    },
+    {
+      "path": "frontend/src/styles/main.css",
+      "sha256": "184a021e90bcb6ae083f5cff3b04665f2b33f6b28f5838be1ee427e70e5951af"
+    },
+    {
+      "path": "frontend/tests/browser/editor.spec.ts",
+      "sha256": "a442e03a6d71b04eea62e4457b0a4c474fd4b66a2dfc55a299ad19c2262468ab"
+    },
+    {
+      "path": "frontend/tests/browser/save-order.spec.ts",
+      "sha256": "3534ec00f73c3b55ce17c74cb5a7205628ed1af93419c35cf44a79a337886767"
+    },
+    {
+      "path": "frontend/tests/browser/workspace.spec.ts",
+      "sha256": "217e52dda731092042a5f05e882fdb6a4ff1b02f419de2d60e75dd7280f2fd9a"
+    },
+    {
+      "path": "frontend/tests/contract-fixtures.ts",
+      "sha256": "9cb5b2e2888239da2f8beaf76b7762c0f06c12e2a488e529837240f35c800769"
+    },
+    {
+      "path": "specs/p07-draft-review.md",
+      "sha256": "048858dbb17b6d2756e61f90d3f8222574763b877cc87591ab5c611a89569c37"
+    }
+  ],
+  "completion_2026_10_13": {
+    "completed_acceptance": [
+      "P07.01-P07.09",
+      "P08.01-P08.08",
+      "M2"
+    ],
+    "results": "specs/baseline/round-04-results.json",
+    "handover": "specs/round-04-handover.md",
+    "new_modules": [
+      "backend/app/shared/cloud/gcp/response_schema.py",
+      "backend/tests/subprocess_support.py"
+    ],
+    "changed_protocol": "Provider-side native grammar projection; full original validation retained; optional nonsecret model snapshot metadata",
+    "canonical_document_and_domain_schema_versions_unchanged": true,
+    "preserved_frozen_evidence_and_preparation_namespaces": true,
+    "core_google_packages_installed": false,
+    "core_and_frontend_locks_changed_this_completion": false,
+    "p09_started": false,
+    "final_documentation_commit": "Recorded in local Git log; excluded here to avoid a self-referential manifest hash",
+    "source_credential_restoration_followup_verified": true
+  }
+}

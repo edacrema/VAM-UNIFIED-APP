@@ -1,0 +1,784 @@
+{
+  "round": 7,
+  "date": "2026-10-15",
+  "timezone": "Europe/Rome",
+  "status": "versioned_correction_verified_live_analyst_acceptance_pending",
+  "authorization": "User explicitly requested a separate versioned adverse-rate fix, preservation of existing sessions/reports, affected checks and testing with three supplied examples.",
+  "starting_commit": "1484385",
+  "implementation_commit": "24ddd761f662d29533351ea9029146d3712831f7",
+  "analysis_version": "mfi-analysis-phase2-v2",
+  "legacy_analysis_version": "mfi-analysis-phase2-v1",
+  "scope": "Only valid proportion metrics receive adverse rates. Invalid score rates/references are omitted; score annex rows show Not applicable (score). Missing proportions show Unavailable.",
+  "compatibility": {
+    "new_sessions": "Persisted v2 calculation contract",
+    "old_pending_preparations": "Missing calculation key selects legacy v1",
+    "saved_analysis": "Verified and reused without recalculation",
+    "historical_reports": "No migration or rewrite",
+    "analysis_schema": "2.1 unchanged",
+    "domain_schema": "1 unchanged",
+    "api_document_schema": "v1 unchanged",
+    "checkpoint_topologies": "unchanged",
+    "methodology_and_score_normalization": "unchanged"
+  },
+  "affected_backend": {
+    "collected": 422,
+    "passed": 422,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "scope": "Retained analytical suite (including supplied Benin/Haiti fixtures), 19 version/rate cases, preparation, reports and native report recovery. This is not a rerun of the entire core/provider suite.",
+    "receipt": "qa/round7/adverse-rate-v2/affected-02/results.xml"
+  },
+  "offline_inputs": {
+    "analysis_version": "mfi-analysis-phase2-v2",
+    "cases": [
+      {
+        "all_other_profile_values_exact": true,
+        "annex_only_rate_applicability_labels_changed": true,
+        "assessed_markets": 4,
+        "capture_sha256": {
+          "v1": {
+            "annex.json": "088c4e860b197e73e360a43e5cbf6864ecf53be322c20d843cee19ba88c3e360",
+            "coverage.json": "838bc55ccef1904f18a444b0b12fa4153ee09a11032bc0e563f2b746aba527a8",
+            "jobs.json": "f7910780158121beb00d6dcfa76400853abe4f1fc4d65f47076059da0db26c0f",
+            "mfi_canonical_tables.json": "a5aabcdc6cf1481e21b97975328eaa9cacb73691593b3c38117f5043d6a47f19",
+            "mfi_dimension_raw.csv": "a7cf73bd53d46d9c71937e7d212b45d72307dea18b49c2a6167fa6292a01ee6e",
+            "mfi_driver_raw.csv": "e679ac71b2b650a6f669d4bc0b77efb806e927b64ff9d7649df43370d7064d19",
+            "mfi_priority_market_raw.csv": "75a504a031e4fbc65a57ee741400dd6c3985c1ffa0665027f852ffec325724f1",
+            "mfi_regional_raw.csv": "d8e0cf65125baf02c976c8bc4ca72174818abb0021e8aca6b613e1c015adb465",
+            "mfi_relevant_item_raw.csv": "2f954370d87eb483d038275d2c73d5c14c82b6b5d0ab98452a67e09cd5eca690",
+            "mfi_subsection_raw.csv": "2bbeef966635038fc88426cf0294520dccb4322385f851fec4b66027cc88674e",
+            "profile.json": "7f28ef671ad762bbba4d239f006b677b1b7b213a303e8c22e43c9a281fc640cc",
+            "units.json": "53b12852a467b97b5928e84c63c26255d37b6b381d3b2c681f9bd72fc853eb1f"
+          },
+          "v2": {
+            "annex.json": "1717ab629203891ecfa4fce080b4c565cc4b49b9d26fc6982807bd3637b54282",
+            "coverage.json": "f7148fcf428db5d669e935004e8da4c56ee60f98ecef17fd4dd465946457e316",
+            "jobs.json": "f7910780158121beb00d6dcfa76400853abe4f1fc4d65f47076059da0db26c0f",
+            "mfi_canonical_tables.json": "af7dd62dc43ecb312697cca7f2e85f3e0b724487da2ce5d96a097d649a5f001a",
+            "mfi_dimension_raw.csv": "a7cf73bd53d46d9c71937e7d212b45d72307dea18b49c2a6167fa6292a01ee6e",
+            "mfi_driver_raw.csv": "e679ac71b2b650a6f669d4bc0b77efb806e927b64ff9d7649df43370d7064d19",
+            "mfi_priority_market_raw.csv": "75a504a031e4fbc65a57ee741400dd6c3985c1ffa0665027f852ffec325724f1",
+            "mfi_regional_raw.csv": "d8e0cf65125baf02c976c8bc4ca72174818abb0021e8aca6b613e1c015adb465",
+            "mfi_relevant_item_raw.csv": "2f954370d87eb483d038275d2c73d5c14c82b6b5d0ab98452a67e09cd5eca690",
+            "mfi_subsection_raw.csv": "5c490b377ea13923b63ee5006b5821861b801cfcf09102d1649b8f3e495b38ab",
+            "profile.json": "ad60075c4b9ba65f54e026a2398ba0e3fcccc9e5beba6ae6411a3b2c0c80f0c0",
+            "units.json": "53b12852a467b97b5928e84c63c26255d37b6b381d3b2c681f9bd72fc853eb1f"
+          }
+        },
+        "changed_files": [
+          "profile.json",
+          "annex.json",
+          "coverage.json",
+          "mfi_canonical_tables.json",
+          "mfi_subsection_raw.csv"
+        ],
+        "chart_inputs_and_unit_selection_exact": true,
+        "coverage_unchanged_except_removed_invalid_rate_references": true,
+        "excluded_markets": 0,
+        "input_bytes": 81202,
+        "input_file": "synthetic.csv",
+        "input_sha256": "2b3fb1b8d3e1fa906918702292a0d969d9e4e6079aa7dc099e0c5d15bf4b3088",
+        "removed_invalid_rate_ledger_entries": 17,
+        "status": "passed"
+      },
+      {
+        "all_other_profile_values_exact": true,
+        "annex_only_rate_applicability_labels_changed": true,
+        "assessed_markets": 27,
+        "capture_sha256": {
+          "v1": {
+            "annex.json": "49113ecb1d8e6a5973349afe070a9d454b46f451bd9d761271eb9819d9e229c6",
+            "coverage.json": "d3f8f334be46d9fd824fac2b9bc924cc5e93470d318b374bb6024644a00b7d39",
+            "jobs.json": "d434a16a9d377c0a426cab76f3762c4a4217beab9ada9ebbc54374cbc9284245",
+            "mfi_canonical_tables.json": "6ba99145001ecea50c2633fdb82710854b3dbcd29edc919166a517212ccc9fab",
+            "mfi_dimension_raw.csv": "061a4c5c705d51287b6f058fcfc467b447683a535a5471f92f23c5b6f608bb98",
+            "mfi_driver_raw.csv": "a052aec5255bd82cd421d6ac88072a6f69033a8217703976ae4f4bcbf551b644",
+            "mfi_priority_market_raw.csv": "8cf794e785773bb21ac57acca283f03dc83ba21baef6fcd7e23c20f7a53890f2",
+            "mfi_regional_raw.csv": "42b4bf8d381759d5d8d30d1be981510584b8fe54fa6955b28ee474dfe8973355",
+            "mfi_relevant_item_raw.csv": "9e42b9e9c36bd3dcad16de78abbb5a8d796517bb0bf58438f72b9b6a5b7f8d45",
+            "mfi_subsection_raw.csv": "69a2140368b3a938021cd3f6ace2f5f6a1275c79971e8e3917f9d2b18192067d",
+            "profile.json": "88d0cca4d5a3388bae73c936789847c7520e33968404acc5d5eb5f8fab5ded02",
+            "units.json": "ead3b84c84ff48519c7e50600999fa731a21a935a434fab1a38f88d344b356e8"
+          },
+          "v2": {
+            "annex.json": "459ae8771e46ac084f56a6d433e118d704983e80c76ea0adbd3fc127acbb6f03",
+            "coverage.json": "5538194366955b0358967bf0a8dedaf75164e5685df282769a573a51908bdaab",
+            "jobs.json": "d434a16a9d377c0a426cab76f3762c4a4217beab9ada9ebbc54374cbc9284245",
+            "mfi_canonical_tables.json": "a83d0c739804aac9a7f4e1a9788eb695fb1a2cf96aca556cef0e0a02d8158868",
+            "mfi_dimension_raw.csv": "061a4c5c705d51287b6f058fcfc467b447683a535a5471f92f23c5b6f608bb98",
+            "mfi_driver_raw.csv": "a052aec5255bd82cd421d6ac88072a6f69033a8217703976ae4f4bcbf551b644",
+            "mfi_priority_market_raw.csv": "8cf794e785773bb21ac57acca283f03dc83ba21baef6fcd7e23c20f7a53890f2",
+            "mfi_regional_raw.csv": "42b4bf8d381759d5d8d30d1be981510584b8fe54fa6955b28ee474dfe8973355",
+            "mfi_relevant_item_raw.csv": "9e42b9e9c36bd3dcad16de78abbb5a8d796517bb0bf58438f72b9b6a5b7f8d45",
+            "mfi_subsection_raw.csv": "2d954786382cc3c37f648e149a0d2fc787708873f8686636b05c424ade145626",
+            "profile.json": "aecb494535b6fe57ae4a9aebac1040129c80503ba94e969d1fae54b97dce1ccf",
+            "units.json": "ead3b84c84ff48519c7e50600999fa731a21a935a434fab1a38f88d344b356e8"
+          }
+        },
+        "changed_files": [
+          "profile.json",
+          "annex.json",
+          "coverage.json",
+          "mfi_canonical_tables.json",
+          "mfi_subsection_raw.csv"
+        ],
+        "chart_inputs_and_unit_selection_exact": true,
+        "coverage_unchanged_except_removed_invalid_rate_references": true,
+        "excluded_markets": 0,
+        "input_bytes": 2663788,
+        "input_file": "download (7).csv",
+        "input_sha256": "376576ae644a30b42aa12f3a9bbcdf3c612d82f50ec85146d8f2e0e878d79f85",
+        "removed_invalid_rate_ledger_entries": 17,
+        "status": "passed"
+      },
+      {
+        "all_other_profile_values_exact": true,
+        "annex_only_rate_applicability_labels_changed": true,
+        "assessed_markets": 53,
+        "capture_sha256": {
+          "v1": {
+            "annex.json": "4a664d7c25732011400cd3a6d034e8c8b21d110ecb1f559b8154d893904417e9",
+            "coverage.json": "c4d9342ab9d7aeb6291c799a6ab36fa1c5b6ee6396f1ee0c231763c4fe198a6e",
+            "jobs.json": "44cb04a7222d091553efb11a4e58b88da152c920a4098575c8316be1a0ca283d",
+            "mfi_canonical_tables.json": "668ed58d00d603e2f646e8a202510fcbe3474278d8e5431efd74eefe490f61e9",
+            "mfi_dimension_raw.csv": "31c9eea067bb0aa61df9954144064537b9e629dddf66be4ad639e897a09819e2",
+            "mfi_driver_raw.csv": "62dd66ec2926ee708087cdaaf5d159cdfab31651b7a834760853c614dc9966d1",
+            "mfi_priority_market_raw.csv": "7b56df0af2323e365c0e731d1fd8269d9c9924c513224d9435978ef939f56656",
+            "mfi_regional_raw.csv": "30001eb43f38c44421aee5dc624a5176bfeaf3145d0e556716e09edd9890c124",
+            "mfi_relevant_item_raw.csv": "f958cfaa0c01c8bae6c7bb6e04cd9fa23274e485e3a31aa0ce6bce9b56cc41a4",
+            "mfi_subsection_raw.csv": "8b96fcf3db3e55c146996e77fadd40fa9c920df38be4cba7fb7eea02707bf7cc",
+            "profile.json": "d354c0a626b4d74370a0a3fbee58bd4fd2ff92c7fb7fe7a2ddebd46b0d43d0ce",
+            "units.json": "ce7be761724d5d311906351df3ddadbe597d6d8061b5f957aab7b72b48b5b099"
+          },
+          "v2": {
+            "annex.json": "c0a1c4d54b4b65a24a6fdc687db148a64d00c183a7b6226e0ef3488e75b82098",
+            "coverage.json": "61dd74597fdb9e044e461435294fd77ea6ca16c423be7876d7aeb534d3b048ea",
+            "jobs.json": "44cb04a7222d091553efb11a4e58b88da152c920a4098575c8316be1a0ca283d",
+            "mfi_canonical_tables.json": "1f70dd5f35bb650ae6b092de31b540bff2b46461d9ff797641723d7b9bcd8b60",
+            "mfi_dimension_raw.csv": "31c9eea067bb0aa61df9954144064537b9e629dddf66be4ad639e897a09819e2",
+            "mfi_driver_raw.csv": "62dd66ec2926ee708087cdaaf5d159cdfab31651b7a834760853c614dc9966d1",
+            "mfi_priority_market_raw.csv": "7b56df0af2323e365c0e731d1fd8269d9c9924c513224d9435978ef939f56656",
+            "mfi_regional_raw.csv": "30001eb43f38c44421aee5dc624a5176bfeaf3145d0e556716e09edd9890c124",
+            "mfi_relevant_item_raw.csv": "f958cfaa0c01c8bae6c7bb6e04cd9fa23274e485e3a31aa0ce6bce9b56cc41a4",
+            "mfi_subsection_raw.csv": "89bf6a9a65d338bfea25f8edf84dfa6d7bb45cc37984108b9d4505c3c10e70f6",
+            "profile.json": "d7836430d548c70d52558397f67333079d944c6ad91308bed822949fa73c43e1",
+            "units.json": "ce7be761724d5d311906351df3ddadbe597d6d8061b5f957aab7b72b48b5b099"
+          }
+        },
+        "changed_files": [
+          "profile.json",
+          "annex.json",
+          "coverage.json",
+          "mfi_canonical_tables.json",
+          "mfi_subsection_raw.csv"
+        ],
+        "chart_inputs_and_unit_selection_exact": true,
+        "coverage_unchanged_except_removed_invalid_rate_references": true,
+        "excluded_markets": 0,
+        "input_bytes": 4744254,
+        "input_file": "MFI_Full_Benin_surveyid5896.csv",
+        "input_sha256": "16f7a134937ffd3e9b06975e8f3100e2e88fab986b6ef2f59644229ee97ff7d1",
+        "removed_invalid_rate_ledger_entries": 17,
+        "status": "passed"
+      },
+      {
+        "all_other_profile_values_exact": true,
+        "annex_only_rate_applicability_labels_changed": true,
+        "assessed_markets": 68,
+        "capture_sha256": {
+          "v1": {
+            "annex.json": "4b26354317c27c014336b7252b6ff4497b871a36b69e3ea1f16f6587363a7ae6",
+            "coverage.json": "0430e1a4ff0889c4129388b39c029c0c0398077582066e1521ee18de57de47e2",
+            "jobs.json": "c105513fa14d77e465a5fc062264c4a9de2cbf1c23dcb0454be4be87311836d8",
+            "mfi_canonical_tables.json": "15d0a956da74a7454ddf7c4958d81b93b3b850b15473d9618f7c630c50e7a319",
+            "mfi_dimension_raw.csv": "b3836e91730b64f5bf8916ff8601b0a44b4581e3615389f321696454056d1df9",
+            "mfi_driver_raw.csv": "660cb6cf528135f197fc78b1a9a98fd536f2e909037e1ddd93fd6cb66f14a79b",
+            "mfi_priority_market_raw.csv": "be771121ebe2a836dfea0e0486d36bb023fb7b67e61ee6ce084376c7bb88f7a9",
+            "mfi_regional_raw.csv": "45200705eba4a610b473f950647a852837a379221a9b3d3618b6375afe26755b",
+            "mfi_relevant_item_raw.csv": "d2bcccb303d5ec48a6770a0337fcac02b31b9341a46b59d8ea2292111ceb805d",
+            "mfi_subsection_raw.csv": "253340b79f8bbcc5900ec614b67cff660e2ee8caf1c3e0cfca8ca16fd9d41a3c",
+            "profile.json": "150a9a571800d297058342802a28f89a95b8af942a2847acfd671a2a3a1d435d",
+            "units.json": "513ac41ed76f3999332617e7e47d5043b132aa0208d03593b95a30dc942dfc79"
+          },
+          "v2": {
+            "annex.json": "75fc582788825704bbb71e80adb5ce8318af5530bf9047b4da9e7de2939e1546",
+            "coverage.json": "68a669a2dc6841364ffcd47cb60cbda5100b64fcc6a59c5ddc40976db489b83b",
+            "jobs.json": "c105513fa14d77e465a5fc062264c4a9de2cbf1c23dcb0454be4be87311836d8",
+            "mfi_canonical_tables.json": "839c5294ce31c5833eb5db6890f350e8c9eb19425039ca328c83c81efac370eb",
+            "mfi_dimension_raw.csv": "b3836e91730b64f5bf8916ff8601b0a44b4581e3615389f321696454056d1df9",
+            "mfi_driver_raw.csv": "660cb6cf528135f197fc78b1a9a98fd536f2e909037e1ddd93fd6cb66f14a79b",
+            "mfi_priority_market_raw.csv": "be771121ebe2a836dfea0e0486d36bb023fb7b67e61ee6ce084376c7bb88f7a9",
+            "mfi_regional_raw.csv": "45200705eba4a610b473f950647a852837a379221a9b3d3618b6375afe26755b",
+            "mfi_relevant_item_raw.csv": "d2bcccb303d5ec48a6770a0337fcac02b31b9341a46b59d8ea2292111ceb805d",
+            "mfi_subsection_raw.csv": "63a81f63d946460e9bd93c3ae196db05b693c8b5387a3ceb64e2362794de10d7",
+            "profile.json": "ea3175e7e2bddea24912266135efbc29a612c9cb8d553cd92b2fb9b58d2b1d1e",
+            "units.json": "513ac41ed76f3999332617e7e47d5043b132aa0208d03593b95a30dc942dfc79"
+          }
+        },
+        "changed_files": [
+          "profile.json",
+          "annex.json",
+          "coverage.json",
+          "mfi_canonical_tables.json",
+          "mfi_subsection_raw.csv"
+        ],
+        "chart_inputs_and_unit_selection_exact": true,
+        "coverage_unchanged_except_removed_invalid_rate_references": true,
+        "excluded_markets": 6,
+        "input_bytes": 7162864,
+        "input_file": "MFI_Full_Haiti_surveyid5899.csv",
+        "input_sha256": "0e2d1c3ff6e61fd185102043ee4a147ca94f2d3a140515bd5e86d16a4f6147e9",
+        "removed_invalid_rate_ledger_entries": 17,
+        "status": "passed"
+      }
+    ],
+    "legacy_version": "mfi-analysis-phase2-v1",
+    "live_calls": 0,
+    "status": "passed"
+  },
+  "legacy_parity": {
+    "status": "passed",
+    "p00_dataframe_outputs": 3,
+    "pinned_csv_outputs": 12,
+    "tolerance": "none",
+    "historical_receipts_replaced": false
+  },
+  "historical_preservation": {
+    "status": "passed",
+    "historical_analysis_version": "mfi-analysis-phase2-v1",
+    "snapshots": 2,
+    "exports": [
+      {
+        "export_id": "4c4688bc-1cca-43f5-9661-72eaf8e5f882",
+        "sha256": "863228307bc06e87213726c039950f389fb7d25e3d87274e84d5b9b96dbc491e"
+      },
+      {
+        "export_id": "795e2d19-977b-4c6e-b213-4db6f00f2f62",
+        "sha256": "3894e54ee4d1b0a88a2e5617743e26b0fd41b8a4dc7d25f10f2f321d89913dbd"
+      },
+      {
+        "export_id": "82072d2c-20d5-4e04-a363-a51f8c3dd217",
+        "sha256": "193eab223eb2d1c50255c76496a092d96b6f96c68658913d5a1073c3cf949634"
+      }
+    ],
+    "artifact_files_unchanged": 381,
+    "all_records_and_commands_unchanged": true,
+    "saved_analysis_reused": true,
+    "live_calls": 0
+  },
+  "static_frontend": {
+    "gate": "fast",
+    "category": "controlled",
+    "real_provider_calls_authorized": false,
+    "head": "24ddd761f662d29533351ea9029146d3712831f7",
+    "checks": [
+      {
+        "name": "ruff",
+        "status": "passed",
+        "command": [
+          "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp\\backend\\.venv\\Scripts\\python.exe",
+          "-m",
+          "ruff",
+          "check",
+          "."
+        ],
+        "cwd": "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp\\backend",
+        "log": "ruff.log",
+        "exit_code": 0,
+        "wall_seconds": 0.359
+      },
+      {
+        "name": "ruff-format",
+        "status": "passed",
+        "command": [
+          "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp\\backend\\.venv\\Scripts\\python.exe",
+          "-m",
+          "ruff",
+          "format",
+          "--check",
+          "."
+        ],
+        "cwd": "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp\\backend",
+        "log": "ruff-format.log",
+        "exit_code": 0,
+        "wall_seconds": 0.297
+      },
+      {
+        "name": "check_architecture",
+        "status": "passed",
+        "command": [
+          "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp\\backend\\.venv\\Scripts\\python.exe",
+          "scripts/check_architecture.py"
+        ],
+        "cwd": "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp",
+        "log": "check_architecture.log",
+        "exit_code": 0,
+        "wall_seconds": 1.109
+      },
+      {
+        "name": "export_contracts",
+        "status": "passed",
+        "command": [
+          "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp\\backend\\.venv\\Scripts\\python.exe",
+          "scripts/export_contracts.py",
+          "--check"
+        ],
+        "cwd": "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp",
+        "log": "export_contracts.log",
+        "exit_code": 0,
+        "wall_seconds": 6.797
+      },
+      {
+        "name": "build_contract_fixtures",
+        "status": "passed",
+        "command": [
+          "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp\\backend\\.venv\\Scripts\\python.exe",
+          "scripts/build_contract_fixtures.py",
+          "--check"
+        ],
+        "cwd": "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp",
+        "log": "build_contract_fixtures.log",
+        "exit_code": 0,
+        "wall_seconds": 1.375
+      },
+      {
+        "name": "contracts:check",
+        "status": "passed",
+        "command": [
+          "C:\\Program Files\\nodejs\\npm.cmd",
+          "run",
+          "contracts:check"
+        ],
+        "cwd": "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp\\frontend",
+        "log": "contracts-check.log",
+        "exit_code": 0,
+        "wall_seconds": 11.25
+      },
+      {
+        "name": "lint",
+        "status": "passed",
+        "command": [
+          "C:\\Program Files\\nodejs\\npm.cmd",
+          "run",
+          "lint"
+        ],
+        "cwd": "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp\\frontend",
+        "log": "lint.log",
+        "exit_code": 0,
+        "wall_seconds": 23.375
+      },
+      {
+        "name": "format:check",
+        "status": "passed",
+        "command": [
+          "C:\\Program Files\\nodejs\\npm.cmd",
+          "run",
+          "format:check"
+        ],
+        "cwd": "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp\\frontend",
+        "log": "format-check.log",
+        "exit_code": 0,
+        "wall_seconds": 3.391
+      },
+      {
+        "name": "typecheck",
+        "status": "passed",
+        "command": [
+          "C:\\Program Files\\nodejs\\npm.cmd",
+          "run",
+          "typecheck"
+        ],
+        "cwd": "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp\\frontend",
+        "log": "typecheck.log",
+        "exit_code": 0,
+        "wall_seconds": 16.25
+      },
+      {
+        "name": "test",
+        "status": "passed",
+        "command": [
+          "C:\\Program Files\\nodejs\\npm.cmd",
+          "run",
+          "test"
+        ],
+        "cwd": "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp\\frontend",
+        "log": "test.log",
+        "exit_code": 0,
+        "wall_seconds": 4.609
+      },
+      {
+        "name": "build",
+        "status": "passed",
+        "command": [
+          "C:\\Program Files\\nodejs\\npm.cmd",
+          "run",
+          "build"
+        ],
+        "cwd": "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp\\frontend",
+        "log": "build.log",
+        "exit_code": 0,
+        "wall_seconds": 11.781
+      },
+      {
+        "name": "diff",
+        "status": "passed",
+        "command": [
+          "git",
+          "diff",
+          "--check"
+        ],
+        "cwd": "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp",
+        "log": "diff.log",
+        "exit_code": 0,
+        "wall_seconds": 0.203
+      }
+    ],
+    "status": "passed"
+  },
+  "browser": {
+    "status": "passed_after_focused_recheck",
+    "distinct_cases_passed": 12,
+    "initial_full_run": {
+      "gate": "browser",
+      "category": "controlled",
+      "real_provider_calls_authorized": false,
+      "head": "24ddd761f662d29533351ea9029146d3712831f7",
+      "checks": [
+        {
+          "name": "browser",
+          "status": "failed",
+          "command": [
+            "C:\\Program Files\\nodejs\\node.EXE",
+            "node_modules/@playwright/test/cli.js",
+            "test",
+            "--workers=1",
+            "--retries=0",
+            "--reporter=list,json"
+          ],
+          "cwd": "C:\\Users\\eugen\\VAM LLM Materials\\vam-llm\\VAM LLM - Prototypes\\MFI Drafter 2.0 - mvp\\frontend",
+          "log": "browser.log",
+          "exit_code": 1,
+          "wall_seconds": 838.516,
+          "browser_stats": {
+            "startTime": "2026-10-15T08:49:57.296Z",
+            "duration": 834854.632,
+            "expected": 10,
+            "skipped": 1,
+            "unexpected": 1,
+            "flaky": 0
+          }
+        }
+      ],
+      "status": "failed"
+    },
+    "focused_recheck": {
+      "status": "passed",
+      "category": "controlled",
+      "head": "24ddd761f662d29533351ea9029146d3712831f7",
+      "scope": "Only the failed 30-second UI wait case and the unreached final case from browser-01",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.EXE",
+        "node_modules/@playwright/test/cli.js",
+        "test",
+        "tests/browser/workspace.spec.ts",
+        "--grep",
+        "explicit source Continue|source Retry",
+        "--workers=1",
+        "--retries=0",
+        "--reporter=list,json"
+      ],
+      "assertions_timeouts_production_code_unchanged": true,
+      "live_calls": 0,
+      "exit_code": 0,
+      "wall_seconds": 125.969,
+      "browser_stats": {
+        "startTime": "2026-10-15T09:06:49.093Z",
+        "duration": 124644.91799999999,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      }
+    },
+    "initial_failure": "The source-Continue/authorization-failure case exceeded its unchanged 30-second UI wait. Persisted records show one confirmation and the expected model_authorization_failed after 33.312 seconds. The last case was not reached. Both were rerun in fresh services without changes to code, assertions or timeouts.",
+    "single_full_suite_green_claimed": false
+  },
+  "download_verification": {
+    "status": "passed",
+    "category": "controlled",
+    "visual_acceptance": "separate",
+    "downloads": [
+      {
+        "version": 1,
+        "snapshot_id": "82043e55-79c8-4110-841b-9e55354c1b60",
+        "export_id": "b29d64ad-4561-40f6-a721-b1e81037c271",
+        "sha256": "4c6e3a2a74665138c38df690eeb7d6e0e1878fec632f0543ae404785ebf98642",
+        "exact_ordered_paragraphs_and_cells": 1854,
+        "exact_embedded_image_hashes": 21,
+        "reference_targets": 2,
+        "external_links_match_frozen_targets": true,
+        "country_change_only_in_v2": true,
+        "extraction_includes_hyperlinks_breaks_tabs": true
+      },
+      {
+        "version": 2,
+        "snapshot_id": "5d1fd018-3603-4565-87f9-2ad5dfa58874",
+        "export_id": "087fcd81-60d8-4965-828a-3ded93076882",
+        "sha256": "6539a00b7233f501fa2ece8f12187ad7fce3487d07fadeb263babfbf86c64e62",
+        "exact_ordered_paragraphs_and_cells": 1854,
+        "exact_embedded_image_hashes": 21,
+        "reference_targets": 2,
+        "external_links_match_frozen_targets": true,
+        "country_change_only_in_v2": true,
+        "extraction_includes_hyperlinks_breaks_tabs": true
+      }
+    ]
+  },
+  "visual_inspection": {
+    "status": "passed",
+    "category": "controlled_rendered_visual_inspection",
+    "reviewer": "Codex",
+    "human_analyst_acceptance": false,
+    "docx_sha256": "6539a00b7233f501fa2ece8f12187ad7fce3487d07fadeb263babfbf86c64e62",
+    "pdf_sha256": "e48811419fc17717701cf81c511b7bf8638dd951be75982af2387e4ff17d7b38",
+    "renderer": "Microsoft Word via pywin32 DispatchEx; bundled Poppler 140 DPI",
+    "word_version": "16.0",
+    "inspected_pages": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28
+    ],
+    "all_pages_inspected_at_original_resolution": true,
+    "observations": [
+      "Pages 1-15: title, summary, country context, dimension/market text and charts are readable; no clipped content or overlapping labels observed.",
+      "Page 16: Assortment breadth remains raw 4.36 and normalized 4.80; adverse column clearly reads Not applicable (score). Neighboring valid proportion rates remain 52.0%.",
+      "Pages 17-27: continued tables repeat headers; score applicability labels wrap cleanly; numeric cells, coverage and evidence text remain readable.",
+      "Page 25: raw service scores of 0.60 correctly show Not applicable (score), demonstrating that unit, not observed numeric range alone, governs the derivation.",
+      "Page 28: methodology, limitations and both references remain complete and readable."
+    ],
+    "limitations": [
+      "Synthetic controlled report, not live analytical prose acceptance.",
+      "One installed Word version; no Office compatibility matrix claimed."
+    ],
+    "page_sha256": {
+      "page-01.png": "29c72e101879e8d026dd8b7ce9ead0266fb9479b3e14bfdfeab23ce3f9e11844",
+      "page-02.png": "0cd8494c10275e754fe6a0ccd5aa4311c9f9537f31b8a1a685e19ec0dd65ed05",
+      "page-03.png": "52d191d3222cd92a6e7906f055002ca042ca28bfaa38debab9b0036a96f98305",
+      "page-04.png": "7eef2ae0a287b383b7543592b0200aa403130eb1564a973a5b95f47b098ebc03",
+      "page-05.png": "6579e3ea37b388587d07d86f032192d96f15297aeee4e9946c4ff515757e1f09",
+      "page-06.png": "2cb04e8db90b1b8d76d1d4a79dabfe2c8ee53f274acb16c8fd7c8dfe18496c18",
+      "page-07.png": "aa250a04715f7f574fa11c0702189a834384a0ae82f1e79e2ad342bf181b25e7",
+      "page-08.png": "db6ba38b22653df8858b274616458bbd8d9daeba594ab87c44102f9762187e31",
+      "page-09.png": "196a4e3a823fb4316a9ab16b285c2ccad6a0dccc7d883f828277011de701506c",
+      "page-10.png": "57c1bdf662ccbf58573b24284727cb94c4556cfd5e3b21bd1863ceeab9fe6719",
+      "page-11.png": "aa4d3bd9c53640349a11c673a050e570fbe56ba5e7b08b0d6b05c0aa1dcc88fe",
+      "page-12.png": "757db4dda8df35ce2aa00eb3242630613d64196536fc1fc08fd02fc20cda70ca",
+      "page-13.png": "6c6bfc63071134949abf325f89d08df81a1f5148e2c2052c8459c4ab7ff0909e",
+      "page-14.png": "8209d418379854631fbf52d9db7138a12808703588a0176668b97c827486d078",
+      "page-15.png": "6fd99b0bf2ec41036729292c2eee96d65d33f568a9da6121d23e2b130e9e7819",
+      "page-16.png": "5dff7ad7b55b6c73e78d30a3f10c9f2466c9630333f0b487174bffc0e31f51af",
+      "page-17.png": "0c161f73563674152d31bf69efcdf7e86e0d09fab419d0d1dfa67d5459fb95ab",
+      "page-18.png": "8ac42fa1ca07701c13c1af7c6aa3692c23e4839a644814950ee74d7ef2c7bfe5",
+      "page-19.png": "a5309497a32374d7d8301cbb94706612de18e829b0dc0888daacd3693693e6da",
+      "page-20.png": "f98761f0d3806ddcc355a2000eb4999d832935136e7e5f1bdc9c1d67b2c9ab83",
+      "page-21.png": "3ddcbbe34aeb08be82a3750b567f5608f0bf69425f9714f180ea6b99c285f61e",
+      "page-22.png": "0b6428a8bc1e4da15484b844e1721ead58857652abf315f43c392ab7e2428c63",
+      "page-23.png": "0fde1804d856a59b27257c0e51dd43d0c5e6c09d96967a77629a1eb3f0d467d3",
+      "page-24.png": "e8623dad30e2644e7ea05db25020787d2980abeefb71edf036a9d5099a4e1752",
+      "page-25.png": "4df46ecb139167940f2acf628100d9a06506b05e39f1775ed2b7e93c3c7d40ba",
+      "page-26.png": "4fc4da68a52af11b44ff13c5858fffcf59f738ac062db9d30a0b30a1844dc258",
+      "page-27.png": "066bd431a3fcb7c0618bf6164c998607ef1e857cfc097e969a52c58ef4bc655f",
+      "page-28.png": "63992ee94511dff8179b20d27208d7709c1bbbaa1b296c6fa626ffcfc771565e"
+    },
+    "process_cleanup_check": {
+      "owned_word_pid": 39768,
+      "owned_word_process_exited": true,
+      "preexisting_word_pids_still_running": [
+        3980
+      ]
+    }
+  },
+  "superseded_attempts": [
+    {
+      "run": "unit-01",
+      "result": {
+        "collected": 19,
+        "passed": 14,
+        "failed": 1,
+        "errors": 4,
+        "skipped": 0
+      },
+      "cause": "New test oracle initially omitted coverage-manifest references; missing pytest temporary parent caused setup errors."
+    },
+    {
+      "run": "examples-01",
+      "status": "failed",
+      "cause": "Same new oracle omission; corrected reference whitelist."
+    },
+    {
+      "run": "examples-02",
+      "status": "failed",
+      "cause": "New verifier initially required coverage bytes unchanged although authorized invalid-rate references are removed."
+    },
+    {
+      "run": "unit-02",
+      "status": "interrupted",
+      "receipt": {
+        "status": "interrupted",
+        "reason": "Compatibility test stalled before any domain records were published; CPU unchanged across checks. Restarting with native permissions and pytest stack diagnostics.",
+        "native_pid": 48788,
+        "runner_completion_exit_code": -1,
+        "partial_terminal_output_after_interruption": "..............F",
+        "completed_junit_result": false
+      },
+      "cause": "Sandboxed API fixture stalled before domain publication. Only verified owned native test PID was stopped; native rerun completed. Partial terminal output includes a failure; no completed suite result is claimed."
+    },
+    {
+      "run": "unit-03",
+      "result": {
+        "collected": 19,
+        "passed": 18,
+        "failed": 1,
+        "errors": 0,
+        "skipped": 0
+      },
+      "cause": "New test compared version-dependent diagnostic run IDs. Fixed comparison to use the same explicit run ID; affected-02 passes."
+    },
+    {
+      "run": "affected-01",
+      "status": "native_interpreter_crash",
+      "exit_code": -1073741819,
+      "windows_exception": "access violation",
+      "collected": 422,
+      "final_junit_available": false,
+      "location": "Report reviewed_seed fixture, following retained/version/preparation progress. Diagnostic 120-second traceback preceded the native failure.",
+      "root_cause": "Not established; no completed suite result is claimed.",
+      "follow_up": "Repeat the same tests with the existing gate runner's isolated settings: plugin autoload disabled, OPENBLAS_NUM_THREADS=1, and no extra timed traceback. No production timeout, assertion or package changed.",
+      "log": "qa/round7/adverse-rate-v2/affected-01/pytest.log"
+    },
+    {
+      "run": "browser-01",
+      "status": "failed",
+      "passed": 10,
+      "failed": 1,
+      "not_run": 1,
+      "cause": "30-second UI wait expired before the expected controlled authorization failure became visible; durable section confirmation preserved exactly once. See workspace-failure-diagnostic.json and focused unchanged recheck."
+    }
+  ],
+  "acceptance_updates": {
+    "P12-ANALYTICAL-01": "Corrected for fresh v2 preparations, verified; historical v1 finding remains documented",
+    "A17": "Passed controlled legacy parity and explicitly authorized v2 delta checks",
+    "A21": "Pending configured live assessment, actual analyst decision and live DOCX inspection",
+    "P12.08_live_P12.09_M3": "pending",
+    "P13_P15": "not started; out of scope"
+  },
+  "live_model_retrieval_calls": 0,
+  "integrity": {
+    "approved_spec_sha256": "e13dacdf0862080ba3901be448c671ca7257a077ee981d55da53c6bc8cf1da11",
+    "approved_work_items_unchanged": 123,
+    "lock_sha256": {
+      "backend/uv.lock": "7cb9301c5f0d51653e921381df00909cab9bf860ec25ebe9b805f02fd099c666",
+      "frontend/package-lock.json": "450e038d4aefba0a38e3eae6863433de031112bbf3961cf3c36f1e7e57391712",
+      "backend/app/shared/cloud/gcp/requirements.lock": "43dffc938aa84ac68c1c995d4dee06fc454dd64036542b5e306ba0180f95cfe2"
+    },
+    "reference_commit": "0c143c40281155e2be54725848508d9ab2d9de48",
+    "reference_clean": true,
+    "remote_push_or_deployment": false
+  },
+  "receipts": [
+    {
+      "path": "qa/round7/adverse-rate-v2/affected-02/results.xml",
+      "sha256": "294f2cecc4909ba9cee06c09327e71b4248f7f62b7c7299701184a63232d64c1"
+    },
+    {
+      "path": "qa/round7/adverse-rate-v2/affected-02/pytest.log",
+      "sha256": "8907fcd1412d62ebbba11a09bfa628e48f7c4c35cdece10f1bc4ab6701dfad15"
+    },
+    {
+      "path": "qa/round7/adverse-rate-v2/examples-03/results.json",
+      "sha256": "b85a5eb27bb517195a59a2692abf50a6a819a04aed929ceb8b46c6cbd0b64497"
+    },
+    {
+      "path": "qa/round7/adverse-rate-v2/history-01/results.json",
+      "sha256": "79e3bd850336fef681e75714a2bfc6b2b48dff2aab3860dfdb24d15c0ccdcb64"
+    },
+    {
+      "path": "qa/round7/adverse-rate-v2/parity-01/results.json",
+      "sha256": "a19e0a465461e041b929d207f881761fa188d773f2c451a267030ce51fefabce"
+    },
+    {
+      "path": "qa/round7/adverse-rate-v2/parity-01/parity.json",
+      "sha256": "70f2901e40c5eacfb3de1f03ee0485d96d2ae0de8bce95c214327a1950ff818d"
+    },
+    {
+      "path": "qa/round7/adverse-rate-v2/parity-01/analysis-v2/results.json",
+      "sha256": "6408d13826ab72e96b3a2f6a1120f4a4d3302d42b36fdc14e3982ee32270a137"
+    },
+    {
+      "path": "qa/round7/adverse-rate-v2/fast-01/results.json",
+      "sha256": "39f8bb09a1ae9d58998f257a1ec9718074cee45a26460ced0bcbd5508b81e8cd"
+    },
+    {
+      "path": "qa/round7/adverse-rate-v2/browser-01/results.json",
+      "sha256": "1e22f47227d048ce437d1b0cc012aaae640c4f2ce2f3604aa6b4f190e74e31d2"
+    },
+    {
+      "path": "qa/round7/adverse-rate-v2/browser-01/browser-results.json",
+      "sha256": "3ce10b1098610435bb58ad7d7d7b1d3f91b18e9f79ba2369d135e405515e7296"
+    },
+    {
+      "path": "qa/round7/adverse-rate-v2/browser-01/download-verification.json",
+      "sha256": "9dbeca5f26135105dbcb5a2787e1e3d0ed498354726bc41d79f54a182c623f56"
+    },
+    {
+      "path": "qa/round7/adverse-rate-v2/browser-01/analysis-version-verification.json",
+      "sha256": "f012a75bcb50cc43fc2465285bc1c552e156d87b45586c5cd2f2f3d784541134"
+    },
+    {
+      "path": "qa/round7/adverse-rate-v2/render-final/render.json",
+      "sha256": "67801b1ec4b04b32bee98015a5e9fa13d0222bc19a01b8a220078c028221fd30"
+    },
+    {
+      "path": "qa/round7/adverse-rate-v2/render-final/visual-inspection.json",
+      "sha256": "ff0ae9264573b4bf7341e22e9c05889bef80130848b25470ab6677e9c7a9d66e"
+    },
+    {
+      "path": "qa/round7/adverse-rate-v2/browser-01/workspace-failure-diagnostic.json",
+      "sha256": "8334ab718c689350c6e4d6b2b8ce2f609d67424d4640a840e2fa803f44a5cbf1"
+    },
+    {
+      "path": "qa/round7/adverse-rate-v2/browser-followup-01/results.json",
+      "sha256": "a3bf70814a11c553543de7c7a0703918c1f60aea6c416fdd65da34736af2599d"
+    },
+    {
+      "path": "qa/round7/adverse-rate-v2/browser-followup-01/browser-results.json",
+      "sha256": "295910b37fa193399d38f5e5b70f995f18b4c10fa42db6bc2b25616fd5617954"
+    }
+  ]
+}

@@ -1,17 +1,56 @@
-"""The FastAPI application: every endpoint of the three drafters.
+"""The FastAPI application: unified VAM host plus standalone MFI factory.
 
-HTTP clients reach it through `main.py` (`uvicorn main:app`); the Streamlit pages reach the same application
-in-process, through `app.streamlit_backend.dispatcher`. Importing it does not load the environment or configure
-logging: the entry points do that first.
+HTTP clients reach the unified host through `main.py` (`uvicorn main:app`); MFI
+standalone tooling and isolated `mfi_tests` reach `create_app` without importing
+or initializing sibling drafter resources.
 """
 import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.bootstrap import bootstrap
+from app.mfi_host import configure_optional_mfi
 from app.services.market_monitor.router import router as market_monitor_router
-from app.services.mfi_drafter.router import router as mfi_drafter_router
+from app.services.mfi_drafter.http import (
+    DESCRIPTION,
+    TITLE,
+    VERSION,
+    MfiHttpConfig,
+    canonical_openapi,
+    configure_cors,
+    create_mfi_app,
+    install_documentation,
+    mount_mfi,
+)
+from app.services.mfi_drafter.runtime import MfiRuntime
 from app.services.seasonal_outlook.router import router as seasonal_outlook_router
+from app.shared.infrastructure.config import Settings
+
+
+def create_app(
+    settings: Settings | None = None, dependencies: MfiRuntime | None = None
+) -> FastAPI:
+    """Standalone MFI factory preserved for isolated MFI tests and local harness."""
+    application = bootstrap(settings, dependencies)
+    service = create_mfi_app(
+        application.dependencies, MfiHttpConfig(application.settings.mode, None)
+    )
+    standalone = FastAPI(title=TITLE, version=VERSION, description=DESCRIPTION, openapi_url=None)
+    standalone.state.settings = application.settings
+    standalone.state.mfi_http = service
+    configure_cors(standalone, application.settings.frontend_origin)
+
+    def openapi():
+        if standalone.openapi_schema is None:
+            standalone.openapi_schema = canonical_openapi(service)
+        return standalone.openapi_schema
+
+    standalone.openapi = openapi
+    install_documentation(standalone)
+    mount_mfi(standalone, service)
+    return standalone
+
 
 _fastapi_root_path = (os.getenv("FASTAPI_ROOT_PATH") or "").strip()
 
@@ -44,7 +83,6 @@ app.add_middleware(
 )
 
 app.include_router(market_monitor_router, prefix="/market-monitor", tags=["Market Monitor"])
-app.include_router(mfi_drafter_router, prefix="/mfi-drafter", tags=["MFI Drafter"])
 app.include_router(seasonal_outlook_router, prefix="/seasonal-outlook", tags=["Seasonal Outlook"])
 
 
@@ -54,12 +92,15 @@ def root():
         "status": "ok",
         "services": [
             {"id": "market-monitor", "name": "Market Monitor Generator", "endpoint": "/market-monitor/generate"},
-            {"id": "mfi-drafter", "name": "MFI Report Generator", "endpoint": "/mfi-drafter/generate"},
-            {"id": "seasonal-outlook", "name": "Seasonal Outlook Drafter", "endpoint": "/seasonal-outlook/info"}
-        ]
+            {"id": "mfi-drafter", "name": "MFI Human Review", "endpoint": "/api/v1/mfi/sessions"},
+            {"id": "seasonal-outlook", "name": "Seasonal Outlook Drafter", "endpoint": "/seasonal-outlook/info"},
+        ],
     }
 
 
 @app.get("/health")
 def health():
     return {"status": "healthy"}
+
+
+configure_optional_mfi(app, None)

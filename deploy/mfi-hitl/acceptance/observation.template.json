@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "run_id": null,
+  "case_id": null,
+  "environment": null,
+  "source_commit": null,
+  "manifest_sha256": null,
+  "started_at": null,
+  "ended_at": null,
+  "target": {
+    "project_id": null,
+    "project_number": null,
+    "region": null,
+    "environment_id": null
+  },
+  "images": [
+    {
+      "role": null,
+      "source_commit": null,
+      "local_image_id": null,
+      "registry_digest": null,
+      "deployed_digest": null
+    }
+  ],
+  "revisions": [
+    {
+      "role": null,
+      "name": null,
+      "configuration_sha256": null
+    }
+  ],
+  "versions": {},
+  "identities": [
+    {
+      "role": null,
+      "expected_email": null,
+      "observed_email": null,
+      "expected_subject": null,
+      "observed_subject": null,
+      "audience": null,
+      "issuer": null,
+      "verification": null,
+      "evidence_id": null
+    }
+  ],
+  "events": [
+    {
+      "id": null,
+      "observer": null,
+      "sequence": null,
+      "at": null,
+      "kind": null,
+      "operation_id": null,
+      "session_id": null,
+      "dispatch_generation": null,
+      "application_attempt": null,
+      "evidence_id": null
+    }
+  ],
+  "calls": {
+    "model_started": null,
+    "model_saved": null,
+    "retrieval_started": null,
+    "retrieval_saved": null,
+    "evidence_ids": []
+  },
+  "outcomes": [
+    {
+      "operation_id": null,
+      "status": null,
+      "application_attempt": null,
+      "dispatch_generation": null,
+      "evidence_id": null
+    }
+  ],
+  "measurements": {
+    "duration_seconds": null,
+    "observed_cost": null,
+    "currency": null,
+    "cost_complete": false,
+    "cost_evidence_id": null
+  },
+  "artifacts": [
+    {
+      "id": null,
+      "kind": null,
+      "path": null
+    }
+  ],
+  "human_review": {
+    "status": "not_run",
+    "reviewer_ref": null,
+    "evidence_id": null
+  },
+  "limitations": [
+    "Incomplete template. Not an observation or proof of acceptance."
+  ]
+}

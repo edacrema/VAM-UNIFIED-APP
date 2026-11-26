@@ -1,0 +1,94 @@
+{
+  "date": "2026-10-08",
+  "phase_tasks": [
+    "P05.01-P05.07",
+    "P06.01-P06.08"
+  ],
+  "verification": "Controlled HTTP and explicitly injected model; production repository, artifact store, executor, worker and checkpoints",
+  "final_distinct_backend": {
+    "passed": 486,
+    "skipped": 23,
+    "failures": 0,
+    "errors": 0
+  },
+  "gates": [
+    {
+      "path": "qa/p06/combined-gate.xml",
+      "tests": 125,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 125,
+      "seconds": 626.901
+    },
+    {
+      "path": "qa/p06/retained-final.xml",
+      "tests": 375,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 23,
+      "passed": 352,
+      "seconds": 76.25
+    },
+    {
+      "path": "qa/p06/edges-final-v3.xml",
+      "tests": 9,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 9,
+      "seconds": 58.0
+    },
+    {
+      "path": "qa/p06/reuse-final.xml",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 5,
+      "seconds": 109.208
+    }
+  ],
+  "frontend": {
+    "vitest_passed": 3,
+    "chromium_passed": 4,
+    "browser_evidence": "qa/p06/browser-final",
+    "build_passed": true,
+    "chunk_advisory_kb": 626.55
+  },
+  "static_checks": [
+    "Ruff lint/format",
+    "Architecture",
+    "OpenAPI drift",
+    "Shared fixture drift",
+    "TypeScript contract drift",
+    "Frontend lint/format/types",
+    "Git diff check"
+  ],
+  "analytical_parity": {
+    "p00_dataframe_outputs_exact": 3,
+    "pinned_csv_outputs_byte_identical": 12,
+    "methodology_changed": false,
+    "tolerances_added": false
+  },
+  "reference": {
+    "repository": "https://github.com/edacrema/VAM-UNIFIED-APP.git",
+    "branch": "VAM-LLM-Sep2026",
+    "commit": "0c143c40281155e2be54725848508d9ab2d9de48",
+    "read_only": true
+  },
+  "product_spec_sha256": "e13dacdf0862080ba3901be448c671ca7257a077ee981d55da53c6bc8cf1da11",
+  "live_article_calls": false,
+  "live_model_calls": false,
+  "cloud_or_deployment": false,
+  "model_production_fallback": false,
+  "limitations": [
+    "23 Benin/Haiti unavailable-private-fixture skips",
+    "No live Gemini adapter until P07.09",
+    "Live source authentication/pagination unverified",
+    "No P07 drafting or full P08 UI",
+    "Office rendering not repeated",
+    "Vite chunk-size advisory"
+  ],
+  "retained_earlier_failures": "See specs/round-03-handover.md; earlier QA runs preserved; no unresolved required gate"
+}

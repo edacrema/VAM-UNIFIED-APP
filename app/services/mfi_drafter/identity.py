@@ -1,9 +1,10 @@
 """Stable, application-owned tokens for the names used in analytical fact identifiers."""
+
 from __future__ import annotations
 
-from hashlib import sha256
 import re
 import unicodedata
+from hashlib import sha256
 
 
 def normalized_slug(value: str) -> str:

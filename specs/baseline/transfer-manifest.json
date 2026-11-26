@@ -1,0 +1,1781 @@
+[
+  {
+    "source": "app/services/mfi_drafter/__init__.py",
+    "sha256": "8f54d3ccd508fa0d7b4e2ced8bdfe869e8dfa9a3a5d61f0dcaf0a49d8913f3f7",
+    "destination": "backend/app/services/mfi_drafter/__init__.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "app.services.mfi_drafter.router",
+      "importlib"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.analysis",
+      "app.services.mfi_drafter.compatibility",
+      "app.services.mfi_drafter.context_status",
+      "app.services.mfi_drafter.contracts",
+      "app.services.mfi_drafter.coverage",
+      "app.services.mfi_drafter.data_loader",
+      "app.services.mfi_drafter.errors",
+      "app.services.mfi_drafter.evidence",
+      "app.services.mfi_drafter.facts",
+      "app.services.mfi_drafter.features",
+      "app.services.mfi_drafter.graph",
+      "app.services.mfi_drafter.identity",
+      "app.services.mfi_drafter.input_validation",
+      "app.services.mfi_drafter.map_basemap",
+      "app.services.mfi_drafter.map_rendering",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.nodes.assemble_report",
+      "app.services.mfi_drafter.nodes.charts",
+      "app.services.mfi_drafter.nodes.context_retrieval",
+      "app.services.mfi_drafter.nodes.correct",
+      "app.services.mfi_drafter.nodes.draft",
+      "app.services.mfi_drafter.nodes.executive_summary",
+      "app.services.mfi_drafter.nodes.prepare_analysis",
+      "app.services.mfi_drafter.nodes.review",
+      "app.services.mfi_drafter.prompts",
+      "app.services.mfi_drafter.reliable_contracts",
+      "app.services.mfi_drafter.render_worker",
+      "app.services.mfi_drafter.report",
+      "app.services.mfi_drafter.report_layout",
+      "app.services.mfi_drafter.router",
+      "app.services.mfi_drafter.runtime",
+      "app.services.mfi_drafter.schemas",
+      "app.services.mfi_drafter.sections",
+      "app.services.mfi_drafter.service",
+      "app.services.mfi_drafter.visualization",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.context.news",
+      "app.shared.context.retrievers",
+      "app.shared.countries",
+      "app.shared.documents.blocks",
+      "app.shared.documents.docx",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.runs.executor",
+      "app.shared.runs.live_outputs",
+      "app.shared.runs.report_runs",
+      "app.shared.runs.store",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.api_core.exceptions",
+      "google.auth",
+      "google.auth.transport.requests",
+      "google.cloud",
+      "google.cloud.firestore_v1.base_query",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/analysis.py",
+    "sha256": "755842f5a6560ffd52f29a06ac6a8d8b9e711426f4b5aeb7214f6e9a9edda1e8",
+    "destination": "backend/app/services/mfi_drafter/analysis.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.facts",
+      "app.services.mfi_drafter.identity",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.schemas",
+      "math",
+      "pydantic",
+      "re",
+      "statistics",
+      "typing",
+      "unicodedata"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.facts",
+      "app.services.mfi_drafter.identity",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.reliable_contracts",
+      "app.services.mfi_drafter.schemas",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.documents.blocks",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/compatibility.py",
+    "sha256": "d997a014e8b038a3cea458d0cc8c073e60b8f4980a244b8368214b0e12cb5513",
+    "destination": "backend/app/services/mfi_drafter/compatibility.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.schemas",
+      "copy",
+      "typing"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.schemas",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.documents.blocks",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/context_status.py",
+    "sha256": "5c78efdf79fec5233bc8beb6bba9657acd2592ca5fe89c21ca0a80f359079498",
+    "destination": "backend/app/services/mfi_drafter/context_status.py",
+    "phase": "P05/P06",
+    "behavior": "Preserve source scope, normalization, deduplication and provenance; replace optional-failure flow.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.schemas",
+      "collections",
+      "typing"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.schemas",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.documents.blocks",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/contracts.py",
+    "sha256": "0cc36172570ddce4d642e1067603f8905d3801ea8cb2074481ee20eafd848e7a",
+    "destination": "backend/app/services/mfi_drafter/contracts.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "app.shared.llm",
+      "copy",
+      "functools",
+      "json",
+      "pydantic",
+      "re"
+    ],
+    "transitive_local_imports": [
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/coverage.py",
+    "sha256": "e10ae64de4cd365d7d3b07837fcc2d500f696f066a1ec77afd99fa2074944635",
+    "destination": "backend/app/services/mfi_drafter/coverage.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "app.shared.documents.blocks",
+      "copy"
+    ],
+    "transitive_local_imports": [
+      "app.shared.documents.blocks"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/services/mfi_drafter/data_loader.py",
+    "sha256": "d9dd755b3c446861c6ede39366f93009bc3c855871ad01e466cb3aa6cb0289da",
+    "destination": "backend/app/services/mfi_drafter/data_loader.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.input_validation",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.reliable_contracts",
+      "app.services.mfi_drafter.schemas",
+      "collections",
+      "io",
+      "logging",
+      "math",
+      "pandas",
+      "pathlib",
+      "typing"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.input_validation",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.reliable_contracts",
+      "app.services.mfi_drafter.schemas",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.documents.blocks",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/errors.py",
+    "sha256": "4e290d4704eb4da38a8929e3cfcdfcbc6df4ae8bd3de74036e1102b6adbf6bc1",
+    "destination": "backend/app/services/mfi_drafter/errors.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__"
+    ],
+    "transitive_local_imports": [],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/services/mfi_drafter/evidence.py",
+    "sha256": "8ce66c95efc7906ba070dc8affdb828efbcae0c7738a1950e6d43421b8ecaa8b",
+    "destination": "backend/app/services/mfi_drafter/evidence.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.methodology",
+      "collections",
+      "copy",
+      "functools",
+      "typing"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.methodology"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/services/mfi_drafter/facts.py",
+    "sha256": "103a94a0960214eff2041a14d8dfcf5199dc849b0b21b2ad6a8f62357f41ac71",
+    "destination": "backend/app/services/mfi_drafter/facts.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.identity",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.reliable_contracts",
+      "copy"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.identity",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.reliable_contracts"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/services/mfi_drafter/features.py",
+    "sha256": "285445bc8b7c8fc6bb86dbd9a6417cf608ffcd26494adc4daca71685690a1e6e",
+    "destination": "backend/app/services/mfi_drafter/features.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.schemas",
+      "os",
+      "typing"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.schemas",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.documents.blocks",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/identity.py",
+    "sha256": "c002c7dcb9a81f07c59ba2fe807bb1929cfa363c7c9b06a716e62e656e38954c",
+    "destination": "backend/app/services/mfi_drafter/identity.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "hashlib",
+      "re",
+      "unicodedata"
+    ],
+    "transitive_local_imports": [],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/services/mfi_drafter/input_validation.py",
+    "sha256": "b0a43145b9506276e5a46b80dc28b339d2fac335d9550ec218970871301b6c09",
+    "destination": "backend/app/services/mfi_drafter/input_validation.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.reliable_contracts",
+      "datetime",
+      "math",
+      "pandas",
+      "typing",
+      "unicodedata"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.reliable_contracts"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/services/mfi_drafter/map_basemap.py",
+    "sha256": "9301c0f4af503e25813fd85aa5aa40429bc6834ac784d56f9f9119c5c5eb06ed",
+    "destination": "backend/app/services/mfi_drafter/map_basemap.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "functools",
+      "gzip",
+      "hashlib",
+      "json",
+      "math",
+      "pathlib"
+    ],
+    "transitive_local_imports": [],
+    "assets": [
+      "app/services/mfi_drafter/assets/basemap/{countries.geojson.gz,manifest.json,README.md}"
+    ],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/services/mfi_drafter/map_rendering.py",
+    "sha256": "16aea5c3dd1221f6a087634a2dfe394fc11e626f202ca99b60cfce28e6b4e310",
+    "destination": "backend/app/services/mfi_drafter/map_rendering.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "app.services.mfi_drafter.map_basemap",
+      "app.services.mfi_drafter.visualization",
+      "app.shared.countries",
+      "dataclasses",
+      "math",
+      "matplotlib.patches",
+      "matplotlib.path",
+      "matplotlib.ticker",
+      "numpy",
+      "textwrap"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.map_basemap",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.schemas",
+      "app.services.mfi_drafter.visualization",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.countries",
+      "app.shared.documents.blocks",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [
+      "app/services/mfi_drafter/assets/basemap/{countries.geojson.gz,manifest.json,README.md}"
+    ],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/methodology.py",
+    "sha256": "af4e000835d37eb347042ffceec386a0f34fe31ea4a7acedb020c1891034db83",
+    "destination": "backend/app/services/mfi_drafter/methodology.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "dataclasses",
+      "math",
+      "types",
+      "typing"
+    ],
+    "transitive_local_imports": [],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/services/mfi_drafter/nodes/__init__.py",
+    "sha256": "2081f55aab7cd4cda007d949f2c27689bafc9d3ec3608fc439101b5bad0e8cc1",
+    "destination": "backend/app/services/mfi_drafter/nodes/__init__.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [],
+    "transitive_local_imports": [],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/services/mfi_drafter/nodes/assemble_report.py",
+    "sha256": "ca2f99b112f9a5c7dc4ffc04c274aff29b359204066ac86ec0aff320367d184a",
+    "destination": "backend/app/services/mfi_drafter/nodes/assemble_report.py",
+    "phase": "P11",
+    "behavior": "Preserve report/annex blocks, references, styles and figure placement; consume confirmed rich text.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.report",
+      "app.services.mfi_drafter.sections"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.compatibility",
+      "app.services.mfi_drafter.contracts",
+      "app.services.mfi_drafter.coverage",
+      "app.services.mfi_drafter.errors",
+      "app.services.mfi_drafter.evidence",
+      "app.services.mfi_drafter.map_basemap",
+      "app.services.mfi_drafter.map_rendering",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.prompts",
+      "app.services.mfi_drafter.reliable_contracts",
+      "app.services.mfi_drafter.report",
+      "app.services.mfi_drafter.report_layout",
+      "app.services.mfi_drafter.runtime",
+      "app.services.mfi_drafter.schemas",
+      "app.services.mfi_drafter.sections",
+      "app.services.mfi_drafter.visualization",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.countries",
+      "app.shared.documents.blocks",
+      "app.shared.documents.docx",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/nodes/charts.py",
+    "sha256": "ce36409ec7ff3af4ed82aef7781220f8c7e688e0894c86f146d1f0c7d7ccd2bb",
+    "destination": "backend/app/services/mfi_drafter/nodes/charts.py",
+    "phase": "P04",
+    "behavior": "Adapt orchestration only; retain evidence/validation rules; replace legacy parallel/family review.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.render_worker"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.map_basemap",
+      "app.services.mfi_drafter.map_rendering",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.reliable_contracts",
+      "app.services.mfi_drafter.render_worker",
+      "app.services.mfi_drafter.schemas",
+      "app.services.mfi_drafter.visualization",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.countries",
+      "app.shared.documents.blocks",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/nodes/context_retrieval.py",
+    "sha256": "db1cf4dacb28397336013c9a9356962cff834cdc25c865cd896a8e5e4f0df736",
+    "destination": "backend/app/services/mfi_drafter/nodes/context_retrieval.py",
+    "phase": "P05/P06",
+    "behavior": "Preserve source scope, normalization, deduplication and provenance; replace optional-failure flow.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.context_status",
+      "app.services.mfi_drafter.evidence",
+      "app.shared.context.news",
+      "app.shared.context.retrievers",
+      "logging",
+      "typing"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.context_status",
+      "app.services.mfi_drafter.evidence",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.schemas",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.context.news",
+      "app.shared.context.retrievers",
+      "app.shared.countries",
+      "app.shared.documents.blocks",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.runs.executor",
+      "app.shared.runs.live_outputs",
+      "app.shared.runs.report_runs",
+      "app.shared.runs.store",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.api_core.exceptions",
+      "google.auth",
+      "google.auth.transport.requests",
+      "google.cloud",
+      "google.cloud.firestore_v1.base_query",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/nodes/correct.py",
+    "sha256": "27a87101959869f49a399d29057a058b676dfd1df5c71b925d50c0e8ee19ffe4",
+    "destination": "backend/app/services/mfi_drafter/nodes/correct.py",
+    "phase": "P07/P09",
+    "behavior": "Adapt orchestration only; retain evidence/validation rules; replace legacy parallel/family review.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.sections"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.contracts",
+      "app.services.mfi_drafter.errors",
+      "app.services.mfi_drafter.evidence",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.prompts",
+      "app.services.mfi_drafter.reliable_contracts",
+      "app.services.mfi_drafter.runtime",
+      "app.services.mfi_drafter.sections",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/nodes/draft.py",
+    "sha256": "f497e18d784f5a1e87b1899f4d459b32aeeae420c2bdcb72d363568db1802744",
+    "destination": "backend/app/services/mfi_drafter/nodes/draft.py",
+    "phase": "P07/P09",
+    "behavior": "Adapt orchestration only; retain evidence/validation rules; replace legacy parallel/family review.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.sections"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.contracts",
+      "app.services.mfi_drafter.errors",
+      "app.services.mfi_drafter.evidence",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.prompts",
+      "app.services.mfi_drafter.reliable_contracts",
+      "app.services.mfi_drafter.runtime",
+      "app.services.mfi_drafter.sections",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/nodes/executive_summary.py",
+    "sha256": "e6f539247a4a785b2c3435901262b5862d7da7cf848e2a2325a0bf9ff5161a8a",
+    "destination": "backend/app/services/mfi_drafter/nodes/executive_summary.py",
+    "phase": "P07/P09",
+    "behavior": "Adapt orchestration only; retain evidence/validation rules; replace legacy parallel/family review.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.evidence",
+      "app.services.mfi_drafter.sections"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.contracts",
+      "app.services.mfi_drafter.errors",
+      "app.services.mfi_drafter.evidence",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.prompts",
+      "app.services.mfi_drafter.reliable_contracts",
+      "app.services.mfi_drafter.runtime",
+      "app.services.mfi_drafter.sections",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/nodes/prepare_analysis.py",
+    "sha256": "bcc258a2d24d75671a1c50f37cbe5cbf334f77809c6f682fbb38e7dcc03aaa3d",
+    "destination": "backend/app/services/mfi_drafter/nodes/prepare_analysis.py",
+    "phase": "P04",
+    "behavior": "Adapt orchestration only; retain evidence/validation rules; replace legacy parallel/family review.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.analysis",
+      "app.services.mfi_drafter.contracts",
+      "copy"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.analysis",
+      "app.services.mfi_drafter.contracts",
+      "app.services.mfi_drafter.facts",
+      "app.services.mfi_drafter.identity",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.reliable_contracts",
+      "app.services.mfi_drafter.schemas",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.documents.blocks",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/nodes/review.py",
+    "sha256": "010f5f4af0cda424facad6ff6807a0e04b64a15659c71fd66f234c5df8263978",
+    "destination": "backend/app/services/mfi_drafter/nodes/review.py",
+    "phase": "P07/P09",
+    "behavior": "Adapt orchestration only; retain evidence/validation rules; replace legacy parallel/family review.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.sections"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.contracts",
+      "app.services.mfi_drafter.errors",
+      "app.services.mfi_drafter.evidence",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.prompts",
+      "app.services.mfi_drafter.reliable_contracts",
+      "app.services.mfi_drafter.runtime",
+      "app.services.mfi_drafter.sections",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/prompts.py",
+    "sha256": "06a78d8df1afc95ff25f7f919b7fa034828836029d51348af848f542c0c71af5",
+    "destination": "backend/app/services/mfi_drafter/prompts.py",
+    "phase": "P06/P07/P09",
+    "behavior": "Retain methodology/writing rules; split calls by review unit; all prompt text centralized.",
+    "direct_imports": [],
+    "transitive_local_imports": [],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/services/mfi_drafter/reliable_contracts.py",
+    "sha256": "a4eb997b06dd195af778634b941e6d16e70773de8fb10cca2e959ab5cf46aa45",
+    "destination": "backend/app/services/mfi_drafter/reliable_contracts.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "hashlib",
+      "json",
+      "math",
+      "pydantic",
+      "typing"
+    ],
+    "transitive_local_imports": [],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/services/mfi_drafter/render_worker.py",
+    "sha256": "2ff49f3e22dbc36b167ee97a9f443977acba3e94ed66baf65cc236e1c76ea545",
+    "destination": "backend/app/services/mfi_drafter/render_worker.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.map_basemap",
+      "app.services.mfi_drafter.map_rendering",
+      "app.services.mfi_drafter.reliable_contracts",
+      "app.services.mfi_drafter.visualization",
+      "base64",
+      "io",
+      "json",
+      "math",
+      "matplotlib",
+      "matplotlib.backends.backend_agg",
+      "matplotlib.figure",
+      "numpy",
+      "pathlib",
+      "queue",
+      "re",
+      "subprocess",
+      "sys",
+      "threading"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.map_basemap",
+      "app.services.mfi_drafter.map_rendering",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.reliable_contracts",
+      "app.services.mfi_drafter.schemas",
+      "app.services.mfi_drafter.visualization",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.countries",
+      "app.shared.documents.blocks",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [
+      "app/services/mfi_drafter/assets/basemap/{countries.geojson.gz,manifest.json,README.md}"
+    ],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/report.py",
+    "sha256": "2819973d5f043a28b77ba801925bb6ef2f61858131523f47f2a72b70288567dc",
+    "destination": "backend/app/services/mfi_drafter/report.py",
+    "phase": "P11",
+    "behavior": "Preserve report/annex blocks, references, styles and figure placement; consume confirmed rich text.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.compatibility",
+      "app.services.mfi_drafter.coverage",
+      "app.services.mfi_drafter.evidence",
+      "app.services.mfi_drafter.map_rendering",
+      "app.services.mfi_drafter.report_layout",
+      "app.shared.documents.blocks",
+      "re"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.compatibility",
+      "app.services.mfi_drafter.coverage",
+      "app.services.mfi_drafter.evidence",
+      "app.services.mfi_drafter.map_basemap",
+      "app.services.mfi_drafter.map_rendering",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.report_layout",
+      "app.services.mfi_drafter.schemas",
+      "app.services.mfi_drafter.visualization",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.countries",
+      "app.shared.documents.blocks",
+      "app.shared.documents.docx",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [
+      "app/shared/assets/wfp_logo.png (retain attribution/layout; inspect at P11)"
+    ],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/report_layout.py",
+    "sha256": "5eb560071831ad47bc87ea93febb40cca96cb463e2a9a05adfdc1ea6e3ecd336",
+    "destination": "backend/app/services/mfi_drafter/report_layout.py",
+    "phase": "P11",
+    "behavior": "Preserve report/annex blocks, references, styles and figure placement; consume confirmed rich text.",
+    "direct_imports": [
+      "__future__",
+      "app.shared.documents.blocks",
+      "app.shared.documents.docx",
+      "docx.enum.table",
+      "docx.enum.text",
+      "docx.shared",
+      "pydantic",
+      "typing"
+    ],
+    "transitive_local_imports": [
+      "app.shared.documents.blocks",
+      "app.shared.documents.docx"
+    ],
+    "assets": [
+      "app/shared/assets/wfp_logo.png (retain attribution/layout; inspect at P11)"
+    ],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/services/mfi_drafter/schemas.py",
+    "sha256": "509ee2d6d3ec2e656b952ccbd440a257f5faee37562d68aa7f0c358a965d0f84",
+    "destination": "backend/app/services/mfi_drafter/schemas.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.methodology",
+      "app.shared.documents.blocks",
+      "app.shared.llm",
+      "pydantic",
+      "typing"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.methodology",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.documents.blocks",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/sections.py",
+    "sha256": "9f9414690e9f86ccbfbf61a99355f026c40de349de1d04fdeb1cf8c042af073d",
+    "destination": "backend/app/services/mfi_drafter/sections.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.evidence",
+      "app.services.mfi_drafter.reliable_contracts",
+      "app.services.mfi_drafter.runtime"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.contracts",
+      "app.services.mfi_drafter.errors",
+      "app.services.mfi_drafter.evidence",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.prompts",
+      "app.services.mfi_drafter.reliable_contracts",
+      "app.services.mfi_drafter.runtime",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/synthetic_fixtures.py",
+    "sha256": "2548ed23f1b7089344c5999bced92aa8b76e9c2100369cca740f5a53e6ecd0bb",
+    "destination": "backend/tests/fixtures/synthetic_mfi.py",
+    "phase": "P04",
+    "behavior": "Retain independent synthetic oracle and defect cases.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.analysis",
+      "app.services.mfi_drafter.data_loader",
+      "app.services.mfi_drafter.methodology",
+      "dataclasses",
+      "math",
+      "pandas",
+      "typing"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.analysis",
+      "app.services.mfi_drafter.data_loader",
+      "app.services.mfi_drafter.facts",
+      "app.services.mfi_drafter.identity",
+      "app.services.mfi_drafter.input_validation",
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.reliable_contracts",
+      "app.services.mfi_drafter.schemas",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.documents.blocks",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/services/mfi_drafter/table_projection.py",
+    "sha256": "b25eb5914e7a2a42eb9ff8fc1b516d20cf80554054c56c2faf914f68ca28dfb8",
+    "destination": "backend/app/services/mfi_drafter/table_projection.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "csv",
+      "io",
+      "json",
+      "math",
+      "pydantic",
+      "types",
+      "typing"
+    ],
+    "transitive_local_imports": [],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/services/mfi_drafter/visualization.py",
+    "sha256": "bd95b12182708b5e735c7a94c3ec8d7a42aa1479a4ff6107da92c3b29aed1c0e",
+    "destination": "backend/app/services/mfi_drafter/visualization.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "app.services.mfi_drafter.schemas",
+      "dataclasses",
+      "math",
+      "pydantic",
+      "typing"
+    ],
+    "transitive_local_imports": [
+      "app.services.mfi_drafter.methodology",
+      "app.services.mfi_drafter.schemas",
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.documents.blocks",
+      "app.shared.llm",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [
+      "app/services/mfi_drafter/assets/basemap/{countries.geojson.gz,manifest.json,README.md}"
+    ],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/shared/cloud.py",
+    "sha256": "e6ccaa7550817a542dcbd8d51044be6d53d610e7844236403b3fe9bdaf7cad84",
+    "destination": "backend/app/shared/cloud/gcp/clients.py",
+    "phase": "P03/P07/P13",
+    "behavior": "Extract neutral contracts; replace legacy storage/execution; isolate vendor implementation.",
+    "direct_imports": [
+      "__future__",
+      "functools",
+      "google.cloud",
+      "typing"
+    ],
+    "transitive_local_imports": [],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google.cloud"
+    ]
+  },
+  {
+    "source": "app/shared/config.py",
+    "sha256": "1d06e8627bdb230e919f9f1752aab1a122d00bb39101fa973c18c9a4a2e778a9",
+    "destination": "backend/app/shared/config.py",
+    "phase": "P03/P07/P13",
+    "behavior": "Extract neutral contracts; replace legacy storage/execution; isolate vendor implementation.",
+    "direct_imports": [
+      "dotenv",
+      "google.auth",
+      "logging",
+      "os"
+    ],
+    "transitive_local_imports": [],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google.auth"
+    ]
+  },
+  {
+    "source": "app/shared/context/__init__.py",
+    "sha256": "bd6048efe95c6f106477cd6b383935d2506bf63614f9b74f6462eb9a1e659dc7",
+    "destination": "backend/app/shared/context/__init__.py",
+    "phase": "P05/P06",
+    "behavior": "Preserve source scope, normalization, deduplication and provenance; replace optional-failure flow.",
+    "direct_imports": [],
+    "transitive_local_imports": [],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/shared/context/news.py",
+    "sha256": "73085e3f773d0e44a9ccf0fb8d1abb8922c315fa2dc4618b57e0f1487c880bf3",
+    "destination": "backend/app/shared/context/news.py",
+    "phase": "P05/P06",
+    "behavior": "Preserve source scope, normalization, deduplication and provenance; replace optional-failure flow.",
+    "direct_imports": [
+      "__future__",
+      "app.shared.runs.live_outputs",
+      "collections",
+      "dataclasses",
+      "typing"
+    ],
+    "transitive_local_imports": [
+      "app.shared.cloud",
+      "app.shared.runs.executor",
+      "app.shared.runs.live_outputs",
+      "app.shared.runs.report_runs",
+      "app.shared.runs.store"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google.api_core.exceptions",
+      "google.auth",
+      "google.auth.transport.requests",
+      "google.cloud",
+      "google.cloud.firestore_v1.base_query"
+    ]
+  },
+  {
+    "source": "app/shared/context/retrievers.py",
+    "sha256": "390a27a4e4cf04a6c58dca3336c660fb2a5200335414a00451dc54169b3f3f7d",
+    "destination": "backend/app/shared/context/retrievers.py",
+    "phase": "P05/P06",
+    "behavior": "Preserve source scope, normalization, deduplication and provenance; replace optional-failure flow.",
+    "direct_imports": [
+      "__future__",
+      "app.shared.countries",
+      "dataclasses",
+      "datetime",
+      "json",
+      "logging",
+      "os",
+      "re",
+      "requests",
+      "time",
+      "typing"
+    ],
+    "transitive_local_imports": [
+      "app.shared.countries"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/shared/countries.py",
+    "sha256": "20a1e42f86173c8fb8cc7268f48ac495b9e09d76debdae6275aa638b1cc6f5d2",
+    "destination": "backend/app/shared/countries.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "__future__",
+      "typing"
+    ],
+    "transitive_local_imports": [],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/shared/documents/__init__.py",
+    "sha256": "189d9abea1605c3d89e0729e58dac73714f57d5b4185a408e7b45b2172628957",
+    "destination": "backend/app/shared/documents/__init__.py",
+    "phase": "P11",
+    "behavior": "Preserve report/annex blocks, references, styles and figure placement; consume confirmed rich text.",
+    "direct_imports": [],
+    "transitive_local_imports": [],
+    "assets": [
+      "app/shared/assets/wfp_logo.png (retain attribution/layout; inspect at P11)"
+    ],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/shared/documents/blocks.py",
+    "sha256": "d4172531f2de863e73eef6d22ea4b7ea0128fcc699a1ae9b583b46553cf77015",
+    "destination": "backend/app/shared/documents/blocks.py",
+    "phase": "P11",
+    "behavior": "Preserve report/annex blocks, references, styles and figure placement; consume confirmed rich text.",
+    "direct_imports": [
+      "__future__",
+      "pydantic",
+      "typing"
+    ],
+    "transitive_local_imports": [],
+    "assets": [
+      "app/shared/assets/wfp_logo.png (retain attribution/layout; inspect at P11)"
+    ],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/shared/documents/docx.py",
+    "sha256": "17019aaf760adc31e95a4b09411e823510a21cb8aed3e4ee2526f0345329b29e",
+    "destination": "backend/app/shared/documents/docx.py",
+    "phase": "P11",
+    "behavior": "Preserve report/annex blocks, references, styles and figure placement; consume confirmed rich text.",
+    "direct_imports": [
+      "__future__",
+      "app.shared.documents.blocks",
+      "base64",
+      "dataclasses",
+      "docx",
+      "docx.enum.style",
+      "docx.enum.text",
+      "docx.oxml",
+      "docx.oxml.ns",
+      "docx.shared",
+      "io",
+      "re",
+      "typing"
+    ],
+    "transitive_local_imports": [
+      "app.shared.documents.blocks"
+    ],
+    "assets": [
+      "app/shared/assets/wfp_logo.png (retain attribution/layout; inspect at P11)"
+    ],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/shared/llm/__init__.py",
+    "sha256": "d58d2cdad96c64f753dd67eb54e150a5e441d85292d130254a8c0ac09b46fab6",
+    "destination": "backend/app/shared/llm/__init__.py",
+    "phase": "P03/P07/P13",
+    "behavior": "Extract neutral contracts; replace legacy storage/execution; isolate vendor implementation.",
+    "direct_imports": [
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex"
+    ],
+    "transitive_local_imports": [
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.llm.client",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/shared/llm/client.py",
+    "sha256": "303549b9cceca9958dab59dbc5773a75117ed0980950b2eea7abc732dc39b18e",
+    "destination": "backend/app/shared/llm/client.py",
+    "phase": "P03/P07/P13",
+    "behavior": "Extract neutral contracts; replace legacy storage/execution; isolate vendor implementation.",
+    "direct_imports": [
+      "__future__",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "threading",
+      "time",
+      "typing"
+    ],
+    "transitive_local_imports": [
+      "app.shared.cloud",
+      "app.shared.config",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.schema",
+      "app.shared.llm.settings",
+      "app.shared.llm.tracing",
+      "app.shared.llm.vertex",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/shared/llm/errors.py",
+    "sha256": "c9cae0a9dc9f218f28b2dd3f4db66c8002b290bfaf6b62d5a93a106a4577be25",
+    "destination": "backend/app/shared/llm/errors.py",
+    "phase": "P03/P07/P13",
+    "behavior": "Extract neutral contracts; replace legacy storage/execution; isolate vendor implementation.",
+    "direct_imports": [
+      "__future__",
+      "google.genai",
+      "httpx",
+      "typing"
+    ],
+    "transitive_local_imports": [],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/shared/llm/profiles.py",
+    "sha256": "44ef50afa47f7f1820d34a3ea3d7a9e77411a3181ed2d8cc537c1336d130d5a4",
+    "destination": "backend/app/shared/llm/profiles.py",
+    "phase": "P03/P07/P13",
+    "behavior": "Extract neutral contracts; replace legacy storage/execution; isolate vendor implementation.",
+    "direct_imports": [
+      "__future__",
+      "app.shared.llm.settings",
+      "dataclasses",
+      "typing"
+    ],
+    "transitive_local_imports": [
+      "app.shared.llm.settings"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/shared/llm/protocol.py",
+    "sha256": "a56e30f9b6eb89ebd9893903a9e51a2ef20258e0271f7a761fcdeefa3cb4fe2e",
+    "destination": "backend/app/shared/llm/protocol.py",
+    "phase": "P03/P07/P13",
+    "behavior": "Extract neutral contracts; replace legacy storage/execution; isolate vendor implementation.",
+    "direct_imports": [
+      "__future__",
+      "dataclasses",
+      "typing"
+    ],
+    "transitive_local_imports": [],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/shared/llm/schema.py",
+    "sha256": "8457cec1e29ccc8afdda76881b430ab05e1c2d98e66f4faec8590d526656adbd",
+    "destination": "backend/app/shared/llm/schema.py",
+    "phase": "P03/P07/P13",
+    "behavior": "Extract neutral contracts; replace legacy storage/execution; isolate vendor implementation.",
+    "direct_imports": [
+      "__future__",
+      "json",
+      "re",
+      "typing"
+    ],
+    "transitive_local_imports": [],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/shared/llm/settings.py",
+    "sha256": "28e2ea65c8d59a3bc9be6b9d8c47b7c31f933c788cd17f1c91400f7e28fb2240",
+    "destination": "backend/app/shared/llm/settings.py",
+    "phase": "P03/P07/P13",
+    "behavior": "Extract neutral contracts; replace legacy storage/execution; isolate vendor implementation.",
+    "direct_imports": [
+      "__future__",
+      "math",
+      "os",
+      "pydantic",
+      "typing"
+    ],
+    "transitive_local_imports": [],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/shared/llm/tracing.py",
+    "sha256": "08afedda2ec7b2e335a24cd1d73a6a2bcce0e0e73a1bc7bdfe5f7c61d8be400e",
+    "destination": "backend/app/shared/llm/tracing.py",
+    "phase": "P03/P07/P13",
+    "behavior": "Extract neutral contracts; replace legacy storage/execution; isolate vendor implementation.",
+    "direct_imports": [
+      "__future__",
+      "app.shared.cloud",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.util",
+      "contextlib",
+      "contextvars",
+      "datetime",
+      "gzip",
+      "hashlib",
+      "json",
+      "logging",
+      "os",
+      "pydantic",
+      "re",
+      "threading",
+      "time",
+      "typing",
+      "uuid"
+    ],
+    "transitive_local_imports": [
+      "app.shared.cloud",
+      "app.shared.llm.errors",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.settings",
+      "app.shared.util"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google.cloud",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/shared/llm/vertex.py",
+    "sha256": "9790eee54415b8f5f241cfb92d0ec64499dd627559f3a288d1687d6b43fb800a",
+    "destination": "backend/app/shared/cloud/gcp/llm.py",
+    "phase": "P03/P07/P13",
+    "behavior": "Extract neutral contracts; replace legacy storage/execution; isolate vendor implementation.",
+    "direct_imports": [
+      "__future__",
+      "app.shared.config",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "copy",
+      "google",
+      "google.genai",
+      "threading",
+      "typing",
+      "warnings"
+    ],
+    "transitive_local_imports": [
+      "app.shared.config",
+      "app.shared.llm.profiles",
+      "app.shared.llm.protocol",
+      "app.shared.llm.settings"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google",
+      "google.auth",
+      "google.genai"
+    ]
+  },
+  {
+    "source": "app/shared/runs/__init__.py",
+    "sha256": "89c5989409938f413d27d0a47555cf1e7993cded161dc7e2c6dc8ece4b792eeb",
+    "destination": "backend/app/shared/runs/__init__.py",
+    "phase": "P03/P07/P13",
+    "behavior": "Extract neutral contracts; replace legacy storage/execution; isolate vendor implementation.",
+    "direct_imports": [],
+    "transitive_local_imports": [],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  },
+  {
+    "source": "app/shared/runs/executor.py",
+    "sha256": "07c6dd517bd1034f189dfddd3f8fdec8472e455f2034b665de3e0836ef2932b0",
+    "destination": "backend/app/shared/runs/executor.py",
+    "phase": "P03/P07/P13",
+    "behavior": "Extract neutral contracts; replace legacy storage/execution; isolate vendor implementation.",
+    "direct_imports": [
+      "app.shared.runs.store",
+      "logging",
+      "threading"
+    ],
+    "transitive_local_imports": [
+      "app.shared.cloud",
+      "app.shared.runs.store"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google.api_core.exceptions",
+      "google.auth",
+      "google.auth.transport.requests",
+      "google.cloud",
+      "google.cloud.firestore_v1.base_query"
+    ]
+  },
+  {
+    "source": "app/shared/runs/live_outputs.py",
+    "sha256": "94cb98425d2037901edf1f0ce7018c004a6d709995a2839ddf9748f7c238f4c7",
+    "destination": "backend/app/shared/runs/live_outputs.py",
+    "phase": "P03/P07/P13",
+    "behavior": "Extract neutral contracts; replace legacy storage/execution; isolate vendor implementation.",
+    "direct_imports": [
+      "__future__",
+      "app.shared.runs.report_runs",
+      "csv",
+      "datetime",
+      "io",
+      "json",
+      "numpy",
+      "re",
+      "typing"
+    ],
+    "transitive_local_imports": [
+      "app.shared.cloud",
+      "app.shared.runs.executor",
+      "app.shared.runs.report_runs",
+      "app.shared.runs.store"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google.api_core.exceptions",
+      "google.auth",
+      "google.auth.transport.requests",
+      "google.cloud",
+      "google.cloud.firestore_v1.base_query"
+    ]
+  },
+  {
+    "source": "app/shared/runs/report_runs.py",
+    "sha256": "aac47530ae29bf51436db750f7a188b5f7b8c3bca8d17bf8f5e687e6b3049ff9",
+    "destination": "backend/app/shared/runs/report_runs.py",
+    "phase": "P03/P07/P13",
+    "behavior": "Extract neutral contracts; replace legacy storage/execution; isolate vendor implementation.",
+    "direct_imports": [
+      "__future__",
+      "app.shared.cloud",
+      "app.shared.runs.executor",
+      "app.shared.runs.store",
+      "base64",
+      "dataclasses",
+      "json",
+      "logging",
+      "os",
+      "threading",
+      "time",
+      "typing",
+      "uuid"
+    ],
+    "transitive_local_imports": [
+      "app.shared.cloud",
+      "app.shared.runs.executor",
+      "app.shared.runs.store"
+    ],
+    "assets": [
+      "app/shared/assets/wfp_logo.png (retain attribution/layout; inspect at P11)"
+    ],
+    "gcp_dependencies_to_isolate": [
+      "google.api_core.exceptions",
+      "google.auth",
+      "google.auth.transport.requests",
+      "google.cloud",
+      "google.cloud.firestore_v1.base_query"
+    ]
+  },
+  {
+    "source": "app/shared/runs/store.py",
+    "sha256": "45c1806adfac3f85b7826c86caf43df377847a309e58bf0537e9767ed77bea58",
+    "destination": "backend/app/shared/runs/store.py",
+    "phase": "P03/P07/P13",
+    "behavior": "Extract neutral contracts; replace legacy storage/execution; isolate vendor implementation.",
+    "direct_imports": [
+      "app.shared.cloud",
+      "copy",
+      "datetime",
+      "google.api_core.exceptions",
+      "google.auth",
+      "google.auth.transport.requests",
+      "google.cloud",
+      "google.cloud.firestore_v1.base_query",
+      "hashlib",
+      "json",
+      "threading"
+    ],
+    "transitive_local_imports": [
+      "app.shared.cloud"
+    ],
+    "assets": [],
+    "gcp_dependencies_to_isolate": [
+      "google.api_core.exceptions",
+      "google.auth",
+      "google.auth.transport.requests",
+      "google.cloud",
+      "google.cloud.firestore_v1.base_query"
+    ]
+  },
+  {
+    "source": "app/shared/util.py",
+    "sha256": "01587480116e8ecc94c6239cefd95adbbf1506eb28425d5ee11f27c1195b1e83",
+    "destination": "backend/app/shared/util.py",
+    "phase": "P04",
+    "behavior": "Preserve analytical scores, identities, ordering, coverage and validation.",
+    "direct_imports": [
+      "re"
+    ],
+    "transitive_local_imports": [],
+    "assets": [],
+    "gcp_dependencies_to_isolate": []
+  }
+]

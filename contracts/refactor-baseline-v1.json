@@ -1,0 +1,2212 @@
+{
+  "existing_contracts": {
+    "contracts/fixtures/commands-v1.json": "a8d67e0035bd23f9081a256a7e4a430e44264be861599415e7f9e720f8631b33",
+    "contracts/fixtures/editor-v1.json": "9bd379a373604e935f426196ab1679023da2837ae860ba112ce5d746ffe61b3d",
+    "contracts/openapi-v1.json": "07010073d52e3363b70e506ec05c8d52f4c42fcf408d8d66cf4a9eefcd6424bf"
+  },
+  "graphs": {
+    "mfi-full-review-v1": {
+      "conditional_routes": {
+        "__start__": {
+          "initial": "select_unit",
+          "reopen": "reopen_unit"
+        },
+        "human_review": {
+          "confirm": "commit_unit",
+          "reopen": "reopen_unit",
+          "rewrite": "rewrite_unit"
+        },
+        "select_unit": {
+          "awaiting_review": "human_review",
+          "complete": "__end__",
+          "needs_review": "human_review",
+          "pending": "assemble_unit_prompt"
+        }
+      },
+      "edges": [
+        [
+          "assemble_unit_prompt",
+          "draft_unit"
+        ],
+        [
+          "commit_unit",
+          "select_unit"
+        ],
+        [
+          "draft_unit",
+          "validate_and_save_draft"
+        ],
+        [
+          "reopen_unit",
+          "human_review"
+        ],
+        [
+          "rewrite_unit",
+          "validate_and_save_draft"
+        ],
+        [
+          "validate_and_save_draft",
+          "human_review"
+        ]
+      ],
+      "nodes": [
+        "assemble_unit_prompt",
+        "commit_unit",
+        "draft_unit",
+        "human_review",
+        "reopen_unit",
+        "rewrite_unit",
+        "select_unit",
+        "validate_and_save_draft"
+      ]
+    },
+    "mfi-preparation-v1": {
+      "conditional_routes": {},
+      "edges": [
+        [
+          "__start__",
+          "prepare_analysis"
+        ],
+        [
+          "charts",
+          "__end__"
+        ],
+        [
+          "prepare_analysis",
+          "charts"
+        ]
+      ],
+      "nodes": [
+        "charts",
+        "prepare_analysis"
+      ]
+    },
+    "mfi-preparation-v3": {
+      "conditional_routes": {
+        "context_retrieval": {
+          "available": "prepare_workspace",
+          "failed": "resolve_context_failure"
+        },
+        "resolve_context_failure": {
+          "continue_available": "prepare_workspace",
+          "retry_failed": "context_retrieval"
+        }
+      },
+      "edges": [
+        [
+          "__start__",
+          "prepare_analysis"
+        ],
+        [
+          "charts",
+          "context_retrieval"
+        ],
+        [
+          "prepare_analysis",
+          "charts"
+        ],
+        [
+          "prepare_workspace",
+          "__end__"
+        ]
+      ],
+      "nodes": [
+        "charts",
+        "context_retrieval",
+        "prepare_analysis",
+        "prepare_workspace",
+        "resolve_context_failure"
+      ]
+    },
+    "mfi-review-slice-v1": {
+      "conditional_routes": {
+        "select_unit": {
+          "awaiting_review": "human_review",
+          "complete": "__end__",
+          "needs_review": "assemble_unit_prompt",
+          "pending": "assemble_unit_prompt"
+        }
+      },
+      "edges": [
+        [
+          "__start__",
+          "select_unit"
+        ],
+        [
+          "assemble_unit_prompt",
+          "draft_unit"
+        ],
+        [
+          "commit_unit",
+          "select_unit"
+        ],
+        [
+          "draft_unit",
+          "validate_and_save_draft"
+        ],
+        [
+          "human_review",
+          "commit_unit"
+        ],
+        [
+          "validate_and_save_draft",
+          "human_review"
+        ]
+      ],
+      "nodes": [
+        "assemble_unit_prompt",
+        "commit_unit",
+        "draft_unit",
+        "human_review",
+        "select_unit",
+        "validate_and_save_draft"
+      ]
+    }
+  },
+  "normalization": "No request fields removed. Fixed synthetic UUIDs, dates, text and quantities; runtime call IDs/timestamps are not request fields. JSON schema and stored JSON hashes use canonical sorted compact UTF-8; instructions and input_text use exact UTF-8; repository text reads normalize CRLF to LF.",
+  "persistent_identity": {
+    "analysis_schema": "2.1",
+    "analysis_versions": {
+      "ANALYSIS_SCHEMA_VERSION": "2.1",
+      "ANALYSIS_VERSION": "mfi-analysis-phase2-v2",
+      "LEGACY_ANALYSIS_VERSION": "mfi-analysis-phase2-v1",
+      "METHODOLOGY_VERSION": "databridge-current"
+    },
+    "artifact": {
+      "artifact_id": "d66bfc41-ac86-5806-9d03-e8376907bcd9",
+      "mime_type": "text/plain",
+      "schema_version": "1",
+      "sha256": "b9fa66d1e30cb959a2d27c64adcea156b0f2a9ccad09154094dd5f310b551f92",
+      "size": 16
+    },
+    "evidence_uuid5": [
+      "uuid5(UUID(context.session_id), 'frozen-evidence-v1')"
+    ],
+    "interrupts": {
+      "full_review": [
+        "interrupt({'type': 'human_review', 'review_id': review['review_id'], 'unit_id': unit_id})"
+      ],
+      "human_review": [
+        "interrupt({'type': 'human_review', 'review_id': str(detail.review_id), 'unit_id': unit_id})"
+      ],
+      "source_decision": [
+        "interrupt({'kind': 'source_decision', 'failed_sources': [{'outcome_id': str(i), 'revision': rev} for i, rev in sorted(failed, key=str)], 'actions': ['retry_failed', 'continue_available']})"
+      ]
+    },
+    "market_context_tokens": {
+      "Cafe": "cafe_0d5f2e74",
+      "Café": "cafe_73473dcc",
+      "Market A": "market_a_570744d0"
+    },
+    "methodology": "databridge-current",
+    "python_names": {
+      "ArtifactRef": "app.shared.types.ArtifactRef",
+      "CanonicalDocument": "app.shared.documents.rich_text.schema.CanonicalDocument",
+      "ConfirmationEvent": "app.services.mfi_drafter.schemas.ConfirmationEvent",
+      "DraftState": "app.services.mfi_drafter.state.DraftState",
+      "Interrupt": "langgraph.types.Interrupt",
+      "PreparationState": "app.services.mfi_drafter.state.PreparationState",
+      "ReviewAction": "app.services.mfi_drafter.schemas.ReviewAction",
+      "TextRevision": "app.services.mfi_drafter.schemas.TextRevision"
+    },
+    "review_uuid5": [
+      "uuid5(unit.unit_id, str(revision.revision_id))"
+    ],
+    "thread_config": {
+      "configurable": {
+        "checkpoint_ns": "",
+        "thread_id": "60000000-0000-4000-8000-000000000001"
+      }
+    },
+    "unit_plan": [
+      {
+        "document_position": 2,
+        "drafting_position": 0,
+        "kind": "dimension",
+        "unit_id": "37ea39d6-705e-511e-987f-677a7847ca60"
+      },
+      {
+        "document_position": 3,
+        "drafting_position": 1,
+        "kind": "market",
+        "unit_id": "e09e7038-53f0-5661-a3ef-992f7e7b25fa"
+      },
+      {
+        "document_position": 1,
+        "drafting_position": 2,
+        "kind": "country_context",
+        "unit_id": "f1a2cc77-cfeb-5807-b35c-c0f7cb842bfc"
+      },
+      {
+        "document_position": 0,
+        "drafting_position": 3,
+        "kind": "executive_summary",
+        "unit_id": "e44bc834-afca-5bb1-943e-b98ad849ba6b"
+      }
+    ]
+  },
+  "prompt_blocks": {
+    "DRAFT_POLICY": {
+      "characters": 1795,
+      "sha256_utf8": "d17c1ee664ba0fafdb2670538eeb031f9c53c5d890848220621a863a2f91e82b"
+    },
+    "DRAFT_REPAIR": {
+      "characters": 234,
+      "sha256_utf8": "13ff5b8f0ee732021424c85649c7154415113bd73e94a7bcc69657c6363cf452"
+    },
+    "DRAFT_VERSION": {
+      "characters": 18,
+      "sha256_utf8": "a7b2fc23cc2728edc4777e11a34f473a3acd45b3378e9edd21b1b40e629d61c1"
+    },
+    "INTEGRATED_CONTEXT_POLICY": {
+      "characters": 1180,
+      "sha256_utf8": "720981a21bb3da22dc83044c26b5a21b5c2d6c1aad897328b07b7fb29d41a0fe"
+    },
+    "REWRITE_POLICY": {
+      "characters": 504,
+      "sha256_utf8": "8bd20ff91b7bbb094dc99b0991cfe8220ff08a5dcfabfb53bf694e672f0166f3"
+    },
+    "UNIT_GUIDANCE": {
+      "country_context": {
+        "characters": 504,
+        "sha256_utf8": "9d54a042c67a0e3437c31c98425418436a7db5972f490fa29a3d73bb18426965"
+      },
+      "dimension": {
+        "characters": 877,
+        "sha256_utf8": "a9904d84fe0e242eab9b504da8cd45b39229f8f95cb6bbc58052f8de5cdbdf70"
+      },
+      "executive_summary": {
+        "characters": 732,
+        "sha256_utf8": "ef105a92e22d4e830a5cd2025d00e9041d083a67ba3d2766b35ce9563f05e690"
+      },
+      "market": {
+        "characters": 556,
+        "sha256_utf8": "ea3862e733e124c8af3e3e747df8b98a20fcf30f7aeb740b8d3dbd537cdf862f"
+      }
+    }
+  },
+  "requests": {
+    "integrated/country_context/draft": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "ac37a6458d51d631fac3c7ca27db9c1008b445601915541aa19e57a9dabab00f",
+        "instructions_characters": 3479,
+        "instructions_sha256": "71b0f40fed0fc9754957df400f7e8fde3d9ab948943800a5161cd9ffcfb5510a",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "21e45c1f29eeacb9ba0091ddaf94d8cd31cd51e49bce02e4f5cef5ae911a2bcc",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_sources_single_unit_v1",
+        "payload_template": "mfi-full-unit-v1+integrated-context-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "21e45c1f29eeacb9ba0091ddaf94d8cd31cd51e49bce02e4f5cef5ae911a2bcc"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "ac37a6458d51d631fac3c7ca27db9c1008b445601915541aa19e57a9dabab00f",
+        "instructions_characters": 3713,
+        "instructions_sha256": "d50f1026ebf33965b6789bc1475291bff00d0ad66827589b5a25220f76fbf54c",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "0341ff0418dadfe8679a670fd1f5348034014ccbd3df2e8d8ec0e5746c79c311",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "integrated/country_context/rewrite": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "3b264e56027bf1c44cfca4926553e5e299bec93bbe00944d930a0050715b98b1",
+        "instructions_characters": 3983,
+        "instructions_sha256": "9eefc0965ea034dae5555fd1dfc31c71c4fe2de448797033f0aa5304af18f26f",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "126eef9a89ee06d4995b1121569abdb6769f7ec48f69cf79d003a262275df4ca",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_sources_single_unit_v1",
+        "payload_template": "mfi-full-unit-v1+integrated-context-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "126eef9a89ee06d4995b1121569abdb6769f7ec48f69cf79d003a262275df4ca"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "3b264e56027bf1c44cfca4926553e5e299bec93bbe00944d930a0050715b98b1",
+        "instructions_characters": 4217,
+        "instructions_sha256": "1c998de5dfe791ba20de514cf0065c100fa6cdb8e99f8313a7583211e9d548cf",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "f42b666ef359ea3e39aa11053d0e3149878977cf29fc0f1dae91629411b29f68",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "integrated/dimension/draft": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "a799c3b6340277b695a2cb71fb27f07291d9aa93f9024bc32a61d1b5b48e5f4a",
+        "instructions_characters": 3852,
+        "instructions_sha256": "a821858151f6ff6b372506dd18f64d94639a6b29eb8009a033f27adb7c872871",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "417877960e459cfa75fbb28a75e6007aca4c01f518d5dda8d217f415bd2a57a0",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_sources_single_unit_v1",
+        "payload_template": "mfi-full-unit-v1+integrated-context-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "417877960e459cfa75fbb28a75e6007aca4c01f518d5dda8d217f415bd2a57a0"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "a799c3b6340277b695a2cb71fb27f07291d9aa93f9024bc32a61d1b5b48e5f4a",
+        "instructions_characters": 4086,
+        "instructions_sha256": "2321363bfa0b3ac94206a1c76f2ebed891e54aee924e57f60e3ede24f611766c",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "6c72976c19bc3655b64578a9f9f94fbb847e3b0380d00c04e140df177ee92719",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "integrated/dimension/rewrite": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "cf39c1c36d26ebc87ccc37fae655c65902c29643602e7eb07f2679acdd2cc9c4",
+        "instructions_characters": 4356,
+        "instructions_sha256": "e4c1c8df1791cc2094206f4500a258a455ed8431ecc67fd68811078f82b30943",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "b3c45731b3cee3c89c700d827d5240f6a27c2d9f9f3589b1fc0389ba2ee6b4d1",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_sources_single_unit_v1",
+        "payload_template": "mfi-full-unit-v1+integrated-context-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "b3c45731b3cee3c89c700d827d5240f6a27c2d9f9f3589b1fc0389ba2ee6b4d1"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "cf39c1c36d26ebc87ccc37fae655c65902c29643602e7eb07f2679acdd2cc9c4",
+        "instructions_characters": 4590,
+        "instructions_sha256": "b003bef69317c0feab964a4111ebb216fc28de4f75582eb3f9af63eb98fd71ad",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "afe28665e0b7a64134e962c8d4422edea8e573419c0fdfa9fc5ada30a09c2abe",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "integrated/executive_summary/draft": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "f18d3780b313cdaf54187e47243e55f145f8dcb2e5086e19935decaffb8291f3",
+        "instructions_characters": 3707,
+        "instructions_sha256": "021bdc7b6f33eeb300ec85364c1c419692ba952931a72f84121685e721a78d28",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "0a785d5bd36253a31959645c90904712b2c6702848d2528c5427cba24e7c7d26",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_sources_single_unit_v1",
+        "payload_template": "mfi-full-unit-v1+integrated-context-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "0a785d5bd36253a31959645c90904712b2c6702848d2528c5427cba24e7c7d26"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "f18d3780b313cdaf54187e47243e55f145f8dcb2e5086e19935decaffb8291f3",
+        "instructions_characters": 3941,
+        "instructions_sha256": "e43d729f5262192e33cd83f40e25987fb3b8847b0050166c1c5885ccd7eb42ea",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "2a9c2d411a81000d480f27067918ef04c897df3a12fa46185e5f6f338c8968cb",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "integrated/executive_summary/rewrite": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "3ec3053b4f067b9a93f89a63d9d74641e6862262c002e247a3486dd91e0ab439",
+        "instructions_characters": 4211,
+        "instructions_sha256": "7c0cf63e164897140fb042de6b964168d3d01c57d59d5d64201ccd721430a979",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "24328bc4d1e11526bef1a53ffc7ed86e69f61c062acc9fd19b3ca7b5cea1a647",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_sources_single_unit_v1",
+        "payload_template": "mfi-full-unit-v1+integrated-context-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "24328bc4d1e11526bef1a53ffc7ed86e69f61c062acc9fd19b3ca7b5cea1a647"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "3ec3053b4f067b9a93f89a63d9d74641e6862262c002e247a3486dd91e0ab439",
+        "instructions_characters": 4445,
+        "instructions_sha256": "e36b3ba27ae89232e93161207abd51e52083f7bd549c49b48eab5fd6d11604e8",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "00c368b80471dc221d600d630e24d2e613c62fa2bb990b5bf1f73ffe7c2561e7",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "integrated/market/draft": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "ca6b176bcc19c06eb51f4370dc6a7d48a499e336287597d011afc03957a27907",
+        "instructions_characters": 3531,
+        "instructions_sha256": "044935afcb43e0e304ca2ea5d59d3c26a7d4df4eab557e9f7da4bd56b291c820",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "ea6684b6617d4a950388d05caf644cdb167fbc621f11773506cfa6541454b764",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_sources_single_unit_v1",
+        "payload_template": "mfi-full-unit-v1+integrated-context-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "ea6684b6617d4a950388d05caf644cdb167fbc621f11773506cfa6541454b764"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "ca6b176bcc19c06eb51f4370dc6a7d48a499e336287597d011afc03957a27907",
+        "instructions_characters": 3765,
+        "instructions_sha256": "080de0b68368f3bde3241cb8bb97b655b30a645ddf1bd404cb9956e48ec7e993",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "1095c7dbad0903a901ae7187461dbf78434ec551da2cc8ee742897dd87342a25",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "integrated/market/rewrite": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "1c325d959faef6e1bb4e15f014669926b15da2cd89e896fe5e044a95b58fa9e3",
+        "instructions_characters": 4035,
+        "instructions_sha256": "5f9b7172ac1bdad1b578bd516bb1fb7eb0d5081985691700cfbe37450df05ece",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "123cbae6a38d8a49d185314811aca5f90a8fef0374994920bceb545bcd644cfc",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_sources_single_unit_v1",
+        "payload_template": "mfi-full-unit-v1+integrated-context-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "123cbae6a38d8a49d185314811aca5f90a8fef0374994920bceb545bcd644cfc"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "1c325d959faef6e1bb4e15f014669926b15da2cd89e896fe5e044a95b58fa9e3",
+        "instructions_characters": 4269,
+        "instructions_sha256": "5ec1cecac41ebaf0901705f72d761ac4b5a70643a17021c6dfe1d4a8e958bc39",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "45ed03a2b35312ebd42ba0145acede05fd197ded3d21258671d10d3a14b1afad",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "integrated/slice/draft": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "42a5bb6743841c7165f3725d084729a464fb9e79055821d6052771906ab8d59f",
+        "instructions_characters": 2975,
+        "instructions_sha256": "3791bae0f5a8c20d72522ec883d0d9efc41d00b6195ede214fe8016359832ef8",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "5dad7f0c006aec75d724d0a2c9d5fab982541102a5697965750eb4b637d6068a",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_sources_single_unit_v1",
+        "payload_template": "mfi-single-unit-v1+integrated-context-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "5dad7f0c006aec75d724d0a2c9d5fab982541102a5697965750eb4b637d6068a"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "42a5bb6743841c7165f3725d084729a464fb9e79055821d6052771906ab8d59f",
+        "instructions_characters": 3209,
+        "instructions_sha256": "3e4a0b49998a1e2fa40c9b776123d98f03b31e2bc58e156ea44bb3f4b1ebe898",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "d8fc6274f13c4a83674174f992f7188a8bae3e1282781886daa7fe56aba7e565",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "integrated/slice/rewrite": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "4f4dfb271e045576e9b7259a8d0cdc850140a56ba58cc4ff949395633832fcaf",
+        "instructions_characters": 3479,
+        "instructions_sha256": "4cb8246e5022ca9ff95a7df2556a8b608b818d486d7e2ce7067276e83b2aa2fa",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "63ea358c8dad22ad27727b7709940ca8145f6d52424309157b2df37a43c6fdeb",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_sources_single_unit_v1",
+        "payload_template": "mfi-single-unit-v1+integrated-context-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "63ea358c8dad22ad27727b7709940ca8145f6d52424309157b2df37a43c6fdeb"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "4f4dfb271e045576e9b7259a8d0cdc850140a56ba58cc4ff949395633832fcaf",
+        "instructions_characters": 3713,
+        "instructions_sha256": "c74934de73bfd50a2aaa09f08691f000d688adf6806b41b78623640d8feaf8e6",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "f7f4e4003d7768c2d65496d7310515cb2064768f479b1fed21902a564c9c963f",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "preclassified/country_context/draft": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "7e53c02a37023c524f85fbe5e8f67af7a79be679edc8e281327781d87c00772d",
+        "instructions_characters": 2299,
+        "instructions_sha256": "f15ff3f4404958a583e3d41ee1bdb12d935eacee7ec22847cbfb1b47eb377742",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "504cb61f38ec1b6ea837ce26423bc2526e2ea6241a445e1f0221ffa4f368dbf8",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_single_unit_projection_v2",
+        "payload_template": "mfi-full-unit-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "504cb61f38ec1b6ea837ce26423bc2526e2ea6241a445e1f0221ffa4f368dbf8"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "7e53c02a37023c524f85fbe5e8f67af7a79be679edc8e281327781d87c00772d",
+        "instructions_characters": 2533,
+        "instructions_sha256": "44c90ad689fc9a4158d23dd74f0f80aaaccfa6677f7fbacac43f17322d9d4d8b",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "03a83a8bddae20d1ec27b72769158ed89b2b460b567ac038eef2c880e8092beb",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "preclassified/country_context/rewrite": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "08f06245717eb6b6dfc493fbabb1db94b5cdd3f7b8ebf1fc61229c37d2c275bd",
+        "instructions_characters": 2803,
+        "instructions_sha256": "60257062166ccb0a88b854d5f18361a5d1f0369d51cfbbe3f4f4744b6d3353c6",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "f1eac9efb3b3e62965e34b5110d214cf5fb00de304042db25628f1de660b49a4",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_single_unit_projection_v2",
+        "payload_template": "mfi-full-unit-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "f1eac9efb3b3e62965e34b5110d214cf5fb00de304042db25628f1de660b49a4"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "08f06245717eb6b6dfc493fbabb1db94b5cdd3f7b8ebf1fc61229c37d2c275bd",
+        "instructions_characters": 3037,
+        "instructions_sha256": "f7fa6ec8a7de1c3064604bb40c2e0fd2387e5f99f4cadea1328f57d0d0c4dfe5",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "34fbe2b32aa77b40287af278a7753c811c9a7bcb0705d2525361b74358df80e4",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "preclassified/dimension/draft": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "effc49d7ab7f8c8d18db3ae5aed26e27d0845b38a24225f746723fb75834ba7b",
+        "instructions_characters": 2672,
+        "instructions_sha256": "0f693594fe6e86d510406eb173c2f44183874f889a97eef204b4b83dfa7bf158",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "c0954bbe2913d89a20c2fc953a34fce535e9f8fcaf1ff6b5c2bcf6735d960f69",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_single_unit_projection_v2",
+        "payload_template": "mfi-full-unit-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "c0954bbe2913d89a20c2fc953a34fce535e9f8fcaf1ff6b5c2bcf6735d960f69"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "effc49d7ab7f8c8d18db3ae5aed26e27d0845b38a24225f746723fb75834ba7b",
+        "instructions_characters": 2906,
+        "instructions_sha256": "69fc3232867ada3c193a15e093407fd15c4f88dc7922c5f29a79b6cb23337fbe",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "a6b5d1ca781fb6febde5d62b33022de261c454cbac99194ddc370ba33aece8d5",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "preclassified/dimension/rewrite": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "e9857065735333b768dde8aa997d7bb9e6f00e4cbbbd21e45c9c1f8f0fd69059",
+        "instructions_characters": 3176,
+        "instructions_sha256": "50c6071536e25ac6f6233c3c6f4f2502246fc42c97a71370a3e5071b1a632c47",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "06f0b876d420568c40cf995fc8e609c72c329f08b72cd4d098a97dfdede84a23",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_single_unit_projection_v2",
+        "payload_template": "mfi-full-unit-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "06f0b876d420568c40cf995fc8e609c72c329f08b72cd4d098a97dfdede84a23"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "e9857065735333b768dde8aa997d7bb9e6f00e4cbbbd21e45c9c1f8f0fd69059",
+        "instructions_characters": 3410,
+        "instructions_sha256": "9f31beaa05f41532fcf989a75a4a2fdb49a2da5fb06f3e7f8b6ef919356e8505",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "e7885d1548e31a0aa3cd81091ab3b83418e33b15121af946733e9323b8d90f35",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "preclassified/executive_summary/draft": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "345ba94b9b375a510c2928c813fc10b4af447997b8eba3fef22a78052686e28b",
+        "instructions_characters": 2527,
+        "instructions_sha256": "23671ab4bb4cdbcbabd72aa650f4831925be694ce0ef7952d17083ee61c24f27",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "ac2ff480b460480d5463ff20745136c24f457a43483131f220857dec7c6cbdc7",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_single_unit_projection_v2",
+        "payload_template": "mfi-full-unit-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "ac2ff480b460480d5463ff20745136c24f457a43483131f220857dec7c6cbdc7"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "345ba94b9b375a510c2928c813fc10b4af447997b8eba3fef22a78052686e28b",
+        "instructions_characters": 2761,
+        "instructions_sha256": "8ecd6629eb80d3f7594a0dce9615fa8b7e85b59ef3ec7adc48bd8f4b601a3b75",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "2bfe13aa60aa7376cf718d0b1651c740a9c9cfa5e2672ceef2e737829a4a9760",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "preclassified/executive_summary/rewrite": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "27a4a0d8e3a5c7f083ac930275497867ddfc60ca37246e1a3ffd94a52b709d8a",
+        "instructions_characters": 3031,
+        "instructions_sha256": "c4fe2684d164997896202c943c63dda2bfbf3c061228c66af64e5af246b76ce8",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "4b0008bc4d72f2d0e5707e9318a4da6a90d86674d06b66ccf58949ca1131d6ba",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_single_unit_projection_v2",
+        "payload_template": "mfi-full-unit-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "4b0008bc4d72f2d0e5707e9318a4da6a90d86674d06b66ccf58949ca1131d6ba"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "27a4a0d8e3a5c7f083ac930275497867ddfc60ca37246e1a3ffd94a52b709d8a",
+        "instructions_characters": 3265,
+        "instructions_sha256": "a192ed09b663cdb81a0c3f8b08b7f0ccf64f6f59c3c8082ea81918046aef3d43",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "d7439549eeeead74114b9d641d4a809a19b0b640f5639095ef19d9132a391484",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "preclassified/market/draft": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "c7e0244909e19ab79bee03ca9006db74a4a89ab065a53611861e58aeefdfd821",
+        "instructions_characters": 2351,
+        "instructions_sha256": "90d19da03eaedb4ab03e4145256ebee8da65f09fde3e485fdfe94a94317f05d7",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "65992dccc0ea19d316d7aae81b2bcf2aa1701a122354c65a590466082b7c6f22",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_single_unit_projection_v2",
+        "payload_template": "mfi-full-unit-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "65992dccc0ea19d316d7aae81b2bcf2aa1701a122354c65a590466082b7c6f22"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "c7e0244909e19ab79bee03ca9006db74a4a89ab065a53611861e58aeefdfd821",
+        "instructions_characters": 2585,
+        "instructions_sha256": "e02e9c401f9d810369af13f02aaf0ae62ae028c346304d04f12ef1f4f59a81c7",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "f6818f448e6ed9a1e465c94ee6e31827d241f47ee6e52e86b0853d9069730569",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "preclassified/market/rewrite": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "73ad2d006a8f90f44cb36328484cb1830a48e92f277dc27382db923dd96f0d66",
+        "instructions_characters": 2855,
+        "instructions_sha256": "db7ca15d6982710609d39d5900f188a0cf8a891e463cf6b735801a4cfcce31be",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "606c1eb7bbc478cbd80311c87dafd3d8d4ae6074bbc1883d286ef136dea6587d",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_single_unit_projection_v2",
+        "payload_template": "mfi-full-unit-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "606c1eb7bbc478cbd80311c87dafd3d8d4ae6074bbc1883d286ef136dea6587d"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "73ad2d006a8f90f44cb36328484cb1830a48e92f277dc27382db923dd96f0d66",
+        "instructions_characters": 3089,
+        "instructions_sha256": "74df80df52f7c17cc577dfcfb4860d574e36c501aa5611ca89f852343ccc113a",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "17956e9b1845d9126291137708ef1950a08a5e17a839865df0fdd58243e1b95c",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "preclassified/slice/draft": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "c7c0416d4e67607f7d6de1366ffd68a1378d125a595679fab7cb1761db108bd0",
+        "instructions_characters": 1795,
+        "instructions_sha256": "d17c1ee664ba0fafdb2670538eeb031f9c53c5d890848220621a863a2f91e82b",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "eb41b68b553d5147ac95265699c4f6eccb0370049a3b476979d482ffca25a493",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_single_dimension_projection_v1",
+        "payload_template": "mfi-single-unit-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "eb41b68b553d5147ac95265699c4f6eccb0370049a3b476979d482ffca25a493"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "c7c0416d4e67607f7d6de1366ffd68a1378d125a595679fab7cb1761db108bd0",
+        "instructions_characters": 2029,
+        "instructions_sha256": "d818be110b4ea1e13752328ccef8526b4b0a17684df97eec8d12479fe7a52182",
+        "max_output_tokens": 4096,
+        "profile": "mfi_draft",
+        "request_sha256": "56661d0a28f2149c349138eb8d5c7ceacaa21dec5da1305884d42d0d8ed1d570",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    },
+    "preclassified/slice/rewrite": {
+      "base": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "29c0a3386150bfe5fe01db1f685b8e62f09646f86e288dcb16e1d348c911b46f",
+        "instructions_characters": 2299,
+        "instructions_sha256": "939a0fac2ea83613321c2d1288cc9b4d3f72fdab0bc760fb9ea556f1763247e6",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "be33ab93aa35c29d68c424901b4ff241482879fb8ba72fe214b9c87537abc96a",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      },
+      "metadata": {
+        "configuration": {
+          "max_input_characters": 240000,
+          "max_input_tokens": 240000,
+          "max_output_tokens": 4096,
+          "schema_version": "1",
+          "template_version": "mfi-single-unit-v1",
+          "timeout_seconds": 60
+        },
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "packaging_policy": "retained_single_dimension_projection_v1",
+        "payload_template": "mfi-single-unit-v1",
+        "recorded_call_templates": [
+          "mfi-single-unit-v1",
+          "mfi-single-unit-v1"
+        ],
+        "request_fingerprint": "be33ab93aa35c29d68c424901b4ff241482879fb8ba72fe214b9c87537abc96a"
+      },
+      "repair": {
+        "input_fields": [
+          "analytical_constraints_sha256",
+          "assessment_period",
+          "citations",
+          "confirmed_body_revision_vector",
+          "context_policy",
+          "country",
+          "earlier_confirmed_narrative",
+          "evidence_version_id",
+          "findings",
+          "limitations",
+          "packaging_policy",
+          "quantitative_evidence",
+          "rewrite_input",
+          "schema_version",
+          "sources",
+          "template_version",
+          "unit"
+        ],
+        "input_sha256": "29c0a3386150bfe5fe01db1f685b8e62f09646f86e288dcb16e1d348c911b46f",
+        "instructions_characters": 2533,
+        "instructions_sha256": "debeae3287357c58888723991cf11cf4e2eda47676a9c91cd90de0299d9e5dd1",
+        "max_output_tokens": 4096,
+        "profile": "mfi_rewrite",
+        "request_sha256": "68f2c53a6a2251f97f1ee5e89f6b69ab20b4545ac269d15396db82429a355428",
+        "schema_sha256": "3c6f08b130ef47bb7895c3654a61a0f7b5b0abb5f96b729e51e327592673efee",
+        "timeout_seconds": 60
+      }
+    }
+  },
+  "schema_version": 1,
+  "source_commit": "81dd7c2b78ea588b739feca8bedfa69fce20cc51"
+}

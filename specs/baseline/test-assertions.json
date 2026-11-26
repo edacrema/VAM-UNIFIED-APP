@@ -1,0 +1,1702 @@
+[
+  {
+    "source": "tests/test_mfi_analysis.py",
+    "tests": [
+      {
+        "name": "test_statistics_use_unweighted_linear_quartiles_without_rounding",
+        "line": 94,
+        "assertions": [
+          "result.mean_mfi_across_assessed_markets == 2.5",
+          "stats.model_dump(exclude={'coverage'}) == {'mean': 2.5, 'median': 2.5, 'minimum': 1.0, 'maximum': 4.0, 'q1': 1.75, 'q3': 3.25, 'iqr': 1.5, 'score_range': 3.0, 'numerator': 10.0, 'denominator': 4}",
+          "stats.coverage.coverage_ratio == 1.0"
+        ]
+      },
+      {
+        "name": "test_priority_dimensions_are_relative_and_record_both_reasons",
+        "line": 119,
+        "assertions": [
+          "result.priority_dimension_names == list(DISPLAY_DIMENSIONS[:3])",
+          "by_name['Assortment'].priority_reasons == ['bottom_rank', 'below_profile_mean']",
+          "by_name['Availability'].profile_rank == 2",
+          "by_name['Price'].profile_rank == 3",
+          "by_name['Resilience'].is_priority is False"
+        ]
+      },
+      {
+        "name": "test_dimension_boundary_ties_are_included_even_beyond_four_positions",
+        "line": 141,
+        "assertions": [
+          "result.priority_dimension_names == list(DISPLAY_DIMENSIONS[:5])",
+          "result.dimensions[3].profile_rank == result.dimensions[4].profile_rank"
+        ]
+      },
+      {
+        "name": "test_market_cap_is_strict_fifteen_while_equal_scores_share_rank",
+        "line": 151,
+        "assertions": [
+          "len(result.priority_market_names) == 15",
+          "result.priority_market_names == [f'Market {index:02d}' for index in range(1, 16)]",
+          "{market.score_rank for market in result.markets} == {1}",
+          "result.markets[-1].market_name == 'Market 16'",
+          "result.markets[-1].is_priority_market is False"
+        ]
+      },
+      {
+        "name": "test_market_bottom_three_includes_ties_at_third_position",
+        "line": 168,
+        "assertions": [
+          "[item.dimension for item in market.weak_dimensions] == list(DISPLAY_DIMENSIONS[:4])",
+          "market.weak_dimensions[2].rank == market.weak_dimensions[3].rank"
+        ]
+      },
+      {
+        "name": "test_missing_region_and_excluded_mfir_records_are_explicit_limitations",
+        "line": 185,
+        "assertions": [
+          "'assessment_scope_not_representative' in limitations",
+          "'incomplete_regional_coverage' in limitations",
+          "'mfir_records_excluded' in limitations",
+          "result.excluded_market_count == 2",
+          "all((not dimension.regional_summaries for dimension in result.dimensions))"
+        ]
+      },
+      {
+        "name": "test_localized_patterns_cover_regions_lowest_markets_and_full_ordering",
+        "line": 196,
+        "assertions": [
+          "service.localized_patterns.regions_where_bottom_one == ['North']",
+          "service.localized_patterns.regions_where_bottom_two == ['North']",
+          "service.localized_patterns.markets_where_lowest == ['North strong', 'North weak']",
+          "[market.name for market in service.localized_patterns.ordered_markets] == ['North weak', 'North strong', 'South weak']",
+          "[market.rank for market in service.localized_patterns.ordered_markets] == [1, 2, 3]"
+        ]
+      },
+      {
+        "name": "test_single_market_all_equal_scores_uses_semantic_ties",
+        "line": 236,
+        "assertions": [
+          "result.priority_dimension_names == list(DISPLAY_DIMENSIONS)",
+          "{dimension.profile_rank for dimension in result.dimensions} == {1}",
+          "{dimension.dimension for dimension in result.markets[0].weak_dimensions} == set(DISPLAY_DIMENSIONS)"
+        ]
+      },
+      {
+        "name": "test_driver_unfavorable_rates_follow_orientation_and_descriptive_is_unranked",
+        "line": 247,
+        "assertions": [
+          "metrics['availability.scarcity.category.cereal_food'].unfavorable_rate == pytest.approx(0.2)",
+          "metrics['availability.scarcity.item.cereal_food.barley'].unfavorable_rate == 0.6",
+          "metrics['availability.scarcity.category.cereal_food'].weakness_rank == 1",
+          "metrics['availability.scarcity.item.cereal_food.barley'].weakness_rank == 1",
+          "metrics['assortment.sku_class.1_50'].unfavorable_rate is None",
+          "metrics['assortment.sku_class.1_50'].weakness_rank is None"
+        ]
+      },
+      {
+        "name": "test_quality_retains_measure_maximum_but_ranks_question_drivers",
+        "line": 298,
+        "assertions": [
+          "{metric.metric_id for metric in quality.subsections} == {'quality.measure', 'quality.maximum'}",
+          "all((metric.weakness_rank is None for metric in quality.subsections))",
+          "[metric.metric_id for metric in quality.drivers if metric.weakness_rank == 1] == ['quality.condition.food_protection']"
+        ]
+      },
+      {
+        "name": "test_item_relevance_thresholds_and_top_three_are_deterministic",
+        "line": 348,
+        "assertions": [
+          "items['availability.scarcity.item.cereal_food.barley'].item_relevant is False",
+          "items['availability.scarcity.item.cereal_food.barley'].relevance_reasons == ['insufficient_market_coverage']",
+          "items['availability.scarcity.item.cereal_food.bread'].item_relevant is False",
+          "'insufficient_category_contrast' in items['availability.scarcity.item.cereal_food.bread'].relevance_reasons",
+          "items['availability.scarcity.item.cereal_food.flour'].item_relevant is False",
+          "'outside_group_top_limit' in items['availability.scarcity.item.cereal_food.flour'].relevance_reasons",
+          "{metric.metric_id for metric in items.values() if metric.item_relevant} == {'availability.scarcity.item.cereal_food.maize', 'availability.scarcity.item.cereal_food.millet', 'availability.scarcity.item.cereal_food.other'}",
+          "exact.item_relevant is True"
+        ]
+      },
+      {
+        "name": "test_ledger_ids_and_table_references_are_unique_and_deterministic",
+        "line": 440,
+        "assertions": [
+          "first.model_dump() == second.model_dump()",
+          "len(first.metric_ledger) == len(set(first.metric_ledger))",
+          "len(market_ids) == 2",
+          "len(set(market_ids)) == 2",
+          "set(row['ledger_metric_ids']) <= set(first.metric_ledger)"
+        ]
+      },
+      {
+        "name": "test_configuration_validation_rejects_invalid_thresholds",
+        "line": 464,
+        "assertions": []
+      },
+      {
+        "name": "test_unavailable_evidence_degrades_to_limitations_without_fabricated_values",
+        "line": 473,
+        "assertions": [
+          "metric.mean_raw_value is None",
+          "metric.mean_normalized_value is None",
+          "metric.weakness_rank is None",
+          "metric.coverage.available_market_count == 0",
+          "metric.coverage.coverage_ratio == 0.0",
+          "limitation.metric_ids == ['service.shopping']"
+        ]
+      },
+      {
+        "name": "test_analysis_does_not_mutate_authoritative_inputs",
+        "line": 502,
+        "assertions": [
+          "markets == original",
+          "result.markets[0].overall_mfi == 4.123456789",
+          "result.mean_mfi_across_assessed_markets == 4.123456789"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_benchmark_regression.py",
+    "tests": [
+      {
+        "name": "test_local_databridge_benchmark_regression",
+        "line": 62,
+        "assertions": [
+          "len(result['markets_data']) == expected_full",
+          "len(result['excluded_market_records']) == expected_mfir",
+          "sum((warning['code'] == 'mfir_records_excluded' for warning in result['methodology_warnings'])) == (1 if expected_mfir else 0)",
+          "not {'dimension_formula_mismatch', 'overall_formula_mismatch'} & {warning['code'] for warning in result['methodology_warnings']}",
+          "canonical == float(stored)"
+        ]
+      },
+      {
+        "name": "test_local_benchmark_exact_category_quality_and_competition_semantics",
+        "line": 98,
+        "assertions": [
+          "all((metric['orientation'] == 'higher_is_better' for metric in competition.values()))",
+          "quality_metric['raw_value'] is None",
+          "quality_metric['applicability_status'] == 'not_applicable'",
+          "quality_metric['raw_value'] == float(quality_rows.iloc[0])",
+          "quality_metric['applicability_status'] == 'available'",
+          "metric['raw_value'] is None",
+          "metric['raw_value'] == float(rows.iloc[0])"
+        ]
+      },
+      {
+        "name": "test_local_benchmark_phase2_priority_dimensions",
+        "line": 178,
+        "assertions": [
+          "profile.priority_dimension_names == expected_priorities",
+          "len(profile.priority_market_names) == 15",
+          "profile.mean_mfi_across_assessed_markets == sum((market.overall_mfi for market in profile.markets)) / profile.assessed_market_count"
+        ]
+      },
+      {
+        "name": "test_local_haiti_phase2_price_subsection_regression",
+        "line": 189,
+        "assertions": [
+          "subsections['price.increase'].mean_normalized_value == pytest.approx(9.240196 / 10 * 10, abs=1e-06)",
+          "subsections['price.stability'].mean_normalized_value == pytest.approx(1.691176 / 10 * 10, abs=1e-06)"
+        ]
+      },
+      {
+        "name": "test_local_benchmark_relevant_items_meet_coverage_and_contrast",
+        "line": 208,
+        "assertions": [
+          "metric.coverage.available_market_count >= required_markets",
+          "metric.unfavorable_rate is not None",
+          "category.unfavorable_rate is not None",
+          "metric.unfavorable_rate - category.unfavorable_rate >= 0.1 - 1e-06"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_context.py",
+    "tests": [
+      {
+        "name": "test_context_uses_the_shared_retrievers",
+        "line": 53,
+        "assertions": [
+          "context.ReliefWebRetriever is ReliefWebRetriever",
+          "context.SeeristRetriever is SeeristRetriever"
+        ]
+      },
+      {
+        "name": "test_documents_are_merged_deduplicated_and_counted",
+        "line": 58,
+        "assertions": [
+          "result['context_counts'] == {'Seerist': 2, 'ReliefWeb': 1, 'total': 3}",
+          "[d['doc_id'] for d in result['contextual_documents']] == ['rw_1', 'seerist_1', 'seerist_2']",
+          "result['contextual_documents'][1]['content'] == 'Seerist title 1'",
+          "result['document_references'][0] == {'doc_id': 'rw_1', 'source': 'ReliefWeb', 'title': 'ReliefWeb update', 'url': 'https://reliefweb.test/report-1', 'date': '2025-01-01'}",
+          "[t['retriever'] for t in result['retriever_traces']] == ['ReliefWeb', 'Seerist']",
+          "{name: r['status'] for name, r in result['context_status']['retrievers'].items()} == {'ReliefWeb': 'completed', 'Seerist': 'completed'}"
+        ]
+      },
+      {
+        "name": "test_unavailable_seerist_falls_back_to_reliefweb",
+        "line": 72,
+        "assertions": [
+          "result['context_counts'] == {'Seerist': 0, 'ReliefWeb': 1, 'total': 1}",
+          "result['context_status']['limitation_code'] == 'context_partial_retrieval_unavailable'",
+          "result['context_status']['retrievers']['Seerist']['status'] == 'failed'",
+          "result['retriever_traces'][1]['error'] == 'Missing SEERIST_API_KEY.'"
+        ]
+      },
+      {
+        "name": "test_raw_retriever_error_stays_in_the_trace",
+        "line": 82,
+        "assertions": [
+          "result['context_status']['status'] == 'no_accepted_statements'",
+          "result['context_status']['limitation_code'] == 'context_partial_retrieval_unavailable'",
+          "result['retriever_traces'][0]['error'] == 'provider secret detail'",
+          "'warnings' not in result"
+        ]
+      },
+      {
+        "name": "test_light_workflow_maps_documents_to_sources",
+        "line": 92,
+        "assertions": [
+          "set(result['sources']) == {'S1', 'S2', 'S3'}",
+          "result['context_status']['status'] == 'available'",
+          "result['context_status']['total_documents'] == 3",
+          "result['context_limitation'] is None",
+          "all((ref['source_id'] in result['sources'] for ref in result['document_references']))"
+        ]
+      },
+      {
+        "name": "test_light_workflow_keeps_context_optional_when_retrieval_fails",
+        "line": 103,
+        "assertions": [
+          "result['sources'] == {} and result['document_references'] == []",
+          "result['retriever_traces'] == [{'retriever': 'context', 'error': 'RuntimeError'}]",
+          "result['context_limitation'].startswith('No usable external context')"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_coverage.py",
+    "tests": [
+      {
+        "name": "test_coverage_counts_only_requirements_satisfied_by_visible_blocks",
+        "line": 4,
+        "assertions": [
+          "not evaluate_coverage(profile, [])['complete']",
+          "coverage['complete'] and coverage['covered'] == coverage['total'] == 1",
+          "coverage['requirements'][0]['satisfied_by'] == ['block:0']"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_csv_validation.py",
+    "tests": [
+      {
+        "name": "test_csv_validation_requires_valid_collection_dates",
+        "line": 119,
+        "assertions": [
+          "result['valid'] is False",
+          "result['missing_metadata_fields'] == ['StartDate', 'EndDate']",
+          "'Missing or invalid required collection metadata' in result['errors'][0]"
+        ]
+      },
+      {
+        "name": "test_csv_validation_accepts_complete_full_mfi",
+        "line": 135,
+        "assertions": [
+          "result['valid'] is True",
+          "result['missing_metadata_fields'] == []",
+          "result['errors'] == []"
+        ]
+      },
+      {
+        "name": "test_csv_validation_reads_beyond_the_old_one_thousand_row_limit",
+        "line": 143,
+        "assertions": [
+          "result['valid'] is True",
+          "result['has_normalized_scores'] is True"
+        ]
+      },
+      {
+        "name": "test_loader_preserves_authoritative_scores_and_has_no_internal_alias",
+        "line": 164,
+        "assertions": [
+          "market['overall_mfi'] == official",
+          "'sub_scores' not in market",
+          "result['analysis_schema_version'] == '2.1'",
+          "result['methodology_version'] == 'databridge-current'",
+          "result['score_authority'] == 'databridge_level_1'"
+        ]
+      },
+      {
+        "name": "test_loader_rejects_missing_dates_without_overrides",
+        "line": 178,
+        "assertions": []
+      },
+      {
+        "name": "test_loader_accepts_api_date_overrides_when_csv_dates_are_missing",
+        "line": 185,
+        "assertions": [
+          "result['data_collection_start'] == '2026-02-01'",
+          "result['data_collection_end'] == '2026-02-28'"
+        ]
+      },
+      {
+        "name": "test_loader_rejects_invalid_api_date_override",
+        "line": 198,
+        "assertions": []
+      },
+      {
+        "name": "test_loader_rejects_invalid_authoritative_level_one",
+        "line": 207,
+        "assertions": []
+      },
+      {
+        "name": "test_mfir_only_record_is_excluded_with_structured_summary_warning",
+        "line": 224,
+        "assertions": [
+          "result['markets'] == ['Juba']",
+          "result['excluded_market_records'][0]['market_name'] == 'MFIr Market'",
+          "result['excluded_market_records'][0]['detected_record_type'] == 'mfir_only'",
+          "[warning['code'] for warning in result['methodology_warnings']] == ['mfir_records_excluded']"
+        ]
+      },
+      {
+        "name": "test_missing_required_subsection_degrades_without_replacing_official_score",
+        "line": 250,
+        "assertions": [
+          "result['markets_data'][0]['dimension_scores']['Availability'] == official",
+          "metric['raw_value'] is None",
+          "metric['normalized_value'] is None",
+          "metric['applicability_status'] == 'missing'",
+          "metric['validation_status'] == 'missing'",
+          "any((warning['code'] == 'evidence_missing' for warning in result['methodology_warnings']))"
+        ]
+      },
+      {
+        "name": "test_out_of_range_and_duplicate_subsections_preserve_raw_audit_values",
+        "line": 273,
+        "assertions": [
+          "metric['validation_status'] == 'duplicate'",
+          "metric['normalized_value'] is None",
+          "metric['observed_raw_values'] == [7.0, 2.0]"
+        ]
+      },
+      {
+        "name": "test_formula_mismatch_marks_evidence_unusable_but_retains_official_score",
+        "line": 291,
+        "assertions": [
+          "result['markets_data'][0]['dimension_scores']['Availability'] == official",
+          "scarcity['raw_value'] == 2.0",
+          "scarcity['normalized_value'] is None",
+          "scarcity['validation_status'] == 'formula_mismatch'",
+          "runout['validation_status'] == 'formula_mismatch'",
+          "warning['actual_value'] == official",
+          "warning['expected_value'] != official",
+          "warning['tolerance'] == 1e-06"
+        ]
+      },
+      {
+        "name": "test_overall_formula_mismatch_never_replaces_stored_mfi",
+        "line": 323,
+        "assertions": [
+          "result['markets_data'][0]['overall_mfi'] == 4.25",
+          "warning['actual_value'] == 4.25",
+          "warning['expected_value'] != 4.25"
+        ]
+      },
+      {
+        "name": "test_missing_driver_applicability_is_null_aware_and_never_defaulted",
+        "line": 339,
+        "assertions": [
+          "(quality['raw_value'], quality['normalized_value']) == (None, None)",
+          "quality['applicability_status'] == 'missing'",
+          "quality['applicability_basis'] == 'unknown'",
+          "optional_item['applicability_status'] == 'missing'",
+          "optional_item['applicability'] == 'unknown'",
+          "fixed['applicability_status'] == 'missing'"
+        ]
+      },
+      {
+        "name": "test_exact_category_and_item_metrics_do_not_collide",
+        "line": 367,
+        "assertions": [
+          "category['raw_value'] == 0.8",
+          "item['raw_value'] == 0.2"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_drafter_ui.py",
+    "tests": [
+      {
+        "name": "test_mfi_form_removes_override_controls",
+        "line": 135,
+        "assertions": [
+          "not app.exception",
+          "_element(app.button, 'Generate report')",
+          "not [field for field in app.text_input if 'Override' in field.label]",
+          "not [box for box in app.checkbox if 'Override' in box.label]",
+          "not [field for field in app.date_input if 'Override' in field.label]"
+        ]
+      },
+      {
+        "name": "test_phase4_disabled_deployment_disables_generation_but_keeps_page",
+        "line": 145,
+        "assertions": [
+          "not app.exception",
+          "button.disabled is True",
+          "any(('not enabled in this deployment' in warning.value for warning in app.warning))",
+          "backend.runs == []"
+        ]
+      },
+      {
+        "name": "test_invalid_mfi_metadata_opens_dialog_and_does_not_start_run",
+        "line": 164,
+        "assertions": [
+          "not app.exception",
+          "backend.requests",
+          "backend.runs == []",
+          "any(('StartDate, EndDate' in error.value for error in app.error))",
+          "any(('corrected final processed MFI CSV' in info.value for info in app.info))"
+        ]
+      },
+      {
+        "name": "test_valid_mfi_metadata_starts_async_generation_without_overrides",
+        "line": 185,
+        "assertions": [
+          "not app.exception",
+          "len(backend.runs) == 1",
+          "backend.runs[0]['data'] == {}",
+          "'country_override' not in backend.runs[0]['data']",
+          "'data_collection_start_override' not in backend.runs[0]['data']",
+          "'data_collection_end_override' not in backend.runs[0]['data']"
+        ]
+      },
+      {
+        "name": "test_methodology_warning_is_prominent_in_result_view",
+        "line": 199,
+        "assertions": [
+          "not app.exception",
+          "any(('Excluded six MFIr-only records' in warning.value for warning in app.warning))",
+          "any(('Excluded MFIr-only records: Hinche, Jacmel' in caption.value for caption in app.caption))"
+        ]
+      },
+      {
+        "name": "test_mean_priorities_limitations_and_review_outcome_are_visible",
+        "line": 234,
+        "assertions": [
+          "not app.exception",
+          "metrics['Mean MFI across assessed markets'] == '6.23/10'",
+          "metrics['Narrative QA'] == 'Completed'",
+          "metrics['Dimensions review'] == 'Corrected'",
+          "metrics['Markets review'] == 'No changes requested'",
+          "metrics['Model calls'] == '6'",
+          "any(('Priority dimensions: Service, Infrastructure' in info.value for info in app.info))",
+          "any(('Regional coverage is incomplete' in warning.value for warning in app.warning))"
+        ]
+      },
+      {
+        "name": "test_r7_context_status_is_informational_or_warning_in_technical_details",
+        "line": 280,
+        "assertions": [
+          "any(('Context evidence status: no results' in item.value for item in neutral.info))",
+          "any(('context_retrieval_unavailable' in item.value for item in failed.warning))"
+        ]
+      },
+      {
+        "name": "test_failed_run_shows_phase_progress_and_offers_no_recovery_actions",
+        "line": 317,
+        "assertions": [
+          "not app.exception",
+          "any(('Attempts exhausted' in error.value for error in app.error))",
+          "any(('Generate it again' in caption.value for caption in app.caption))",
+          "not [button for button in app.button if button.label in {'Resume', 'Prepare incomplete draft', 'Prepare analytical download'}]",
+          "'/mfi-drafter/status/mfi-run-7' in paths",
+          "not [path for path in paths if any((part in path for part in ('/resume/', '/draft/', '/analysis/')))]"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_identity.py",
+    "tests": [
+      {
+        "name": "test_market_context_tokens_prevent_slug_case_and_unicode_collisions",
+        "line": 6,
+        "assertions": [
+          "len(tokens) == len(set(tokens))",
+          "all((token.startswith('cafe_') for token in tokens))"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_light_runtime.py",
+    "tests": [
+      {
+        "name": "test_shared_policy_change_is_recorded_in_the_effective_contract",
+        "line": 62,
+        "assertions": [
+          "new_contract['schema_hashes'] == old_contract['schema_hashes']",
+          "len(new_contract['prompt_hashes']) == 7",
+          "all((value != old_contract['prompt_hashes'][node] for node, value in new_contract['prompt_hashes'].items()))"
+        ]
+      },
+      {
+        "name": "test_repairs_only_invalid_sections",
+        "line": 75,
+        "assertions": [
+          "client.calls[1]['requested_sections'] == ['B']",
+          "output['sections'][0]['text_markdown'] == 'Original valid prose stays.'",
+          "len(client.calls) == 2",
+          "(failed['status'], failed['disposition']) == ('recovered', 'recovered_by_repair')",
+          "(repair['repair_of'], repair['attempt'], repair['status']) == (failed['call_id'], 2, 'succeeded')",
+          "failed['work_item'] == repair['work_item'] == next(iter(ledger.read()['light_work']))"
+        ]
+      },
+      {
+        "name": "test_syntax_then_schema_error_has_no_third_attempt",
+        "line": 95,
+        "assertions": [
+          "isinstance(caught.value.__cause__, mfi_runtime.InvalidResponse)",
+          "len(client.calls) == 2",
+          "client.calls[1]['response_errors'] == ['Model output is not valid JSON']",
+          "work['status'] == 'failed'",
+          "[(c['status'], c['failure_code']) for c in calls(model)] == [('failed', 'llm_invalid_json'), ('failed', 'llm_response_contract_error')]"
+        ]
+      },
+      {
+        "name": "test_truncation_and_unreadable_response_bounded",
+        "line": 109,
+        "assertions": [
+          "len(invoke(runtime(ledger, client))['sections']) == 2",
+          "len(client.calls) == 2"
+        ]
+      },
+      {
+        "name": "test_transient_error_is_retried_once_with_the_same_request",
+        "line": 115,
+        "assertions": [
+          "len(invoke(model)['sections']) == 2",
+          "client.calls[0] == client.calls[1]",
+          "(failed['status'], failed['disposition'], failed['transient']) == ('recovered', 'recovered_by_retry', True)",
+          "(retry['retry_of'], retry['repair_of'], retry['attempt']) == (failed['call_id'], None, 2)"
+        ]
+      },
+      {
+        "name": "test_two_transient_errors_fail_the_work_without_a_third_attempt",
+        "line": 125,
+        "assertions": [
+          "(caught.value.failure_code, caught.value.transient) == ('llm_transport_error', True)",
+          "len(client.calls) == 2"
+        ]
+      },
+      {
+        "name": "test_access_error_is_not_a_format_retry",
+        "line": 132,
+        "assertions": [
+          "(caught.value.stage, caught.value.transient) == ('transport', False)",
+          "len(client.calls) == 1"
+        ]
+      },
+      {
+        "name": "test_no_new_call_starts_once_another_step_has_failed",
+        "line": 141,
+        "assertions": [
+          "client.calls == [] and client.counts == 0"
+        ]
+      },
+      {
+        "name": "test_a_repair_is_not_started_after_another_step_failed",
+        "line": 148,
+        "assertions": [
+          "len(client.calls) == 1"
+        ]
+      },
+      {
+        "name": "test_diagnostics_describe_calls_without_response_text",
+        "line": 159,
+        "assertions": [
+          "len(invoke(model)['sections']) == 2",
+          "call['status'] == 'succeeded' and call['finish_reason'] == 'STOP'",
+          "diagnostics['llm_diagnostics']['status'] == 'running'",
+          "diagnostics['model_attempt_total'] == diagnostics['batches'][0]['attempt_count'] == 1",
+          "'Confidential drafted prose' not in json.dumps(diagnostics)"
+        ]
+      },
+      {
+        "name": "test_token_counts_are_cached_within_a_run",
+        "line": 171,
+        "assertions": [
+          "client.counts == 1 and ledger.read()['light_token_count_requests'] == 1"
+        ]
+      },
+      {
+        "name": "test_requests_on_the_wire_keep_the_mfi_contract",
+        "line": 180,
+        "assertions": [
+          "len(invoke(model)['sections']) == 2",
+          "model_path + ':countTokens' in count['url'] and model_path + ':generateContent' in draft['url']",
+          "(count['timeout'], draft['timeout']) == (30.0, 600.0)",
+          "{k: v for k, v in config.items() if k != 'responseSchema'} == {'temperature': 1.0, 'candidateCount': 1, 'maxOutputTokens': 65536, 'responseMimeType': 'application/json'}",
+          "schema.get('propertyOrdering', schema.get('property_ordering')) == ['notes', 'sections']",
+          "draft['body']['contents'] == count['body']['contents']",
+          "count['body']['generationConfig']['responseSchema'] == config['responseSchema']",
+          "'systemInstruction' not in draft['body']",
+          "'evidence overrides' in instructions('correct_dimensions')"
+        ]
+      },
+      {
+        "name": "test_unknown_identifiers_and_scalar_notes_are_not_silently_accepted",
+        "line": 204,
+        "assertions": [
+          "set(valid) == {'A'} and len(issues) == 3"
+        ]
+      },
+      {
+        "name": "test_schema_compilation_never_returns_shared_mutable_dictionary",
+        "line": 211,
+        "assertions": [
+          "provider_schema(SectionsResponse)['properties']['sections']['type'] == 'array'"
+        ]
+      },
+      {
+        "name": "test_provider_schemas_pin_the_alphabetical_property_order",
+        "line": 218,
+        "assertions": [
+          "response_schema()['properties']['sections']['items']['propertyOrdering'] == ['section_id', 'text_markdown']",
+          "response_schema(review)['propertyOrdering'] == order"
+        ]
+      },
+      {
+        "name": "test_unknown_provider_schema_construct_is_configuration_error",
+        "line": 225,
+        "assertions": []
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_light_workflow.py",
+    "tests": [
+      {
+        "name": "test_five_six_seven_calls_and_complete_report",
+        "line": 72,
+        "assertions": [
+          "sum(provider.calls.values()) == result['llm_calls'] == expected",
+          "len(phases) == 11 and all((p['status'] == 'succeeded' for p in phases))",
+          "result['generation_diagnostics']['progress_pct'] == 100",
+          "result['llm_diagnostics']['status'] == 'completed'",
+          "result['coverage']['complete']",
+          "len(result['light_narrative']['dimensions']) == 9",
+          "len(result['light_narrative']['markets']) == 2",
+          "result['workflow_revision'] == 'mfi-light-v1'",
+          "result['narrative_schema_version'] == '3.0'",
+          "p['ORIGINAL_DRAFT'] and p['REVIEW_REPORT']['needs_revision'] and p['EVIDENCE']"
+        ]
+      },
+      {
+        "name": "test_failed_phase_is_reported_and_the_whole_report_fails",
+        "line": 90,
+        "assertions": [
+          "(caught.value.failure_code, caught.value.node) == ('llm_transport_error', 'review_dimensions')",
+          "provider.calls['review_dimensions'] == 2",
+          "provider.calls['correct_dimensions'] == 0 and provider.calls['draft_summary'] == 0",
+          "phases['review_dimensions'] == 'failed'",
+          "phases['draft_dimensions'] == phases['draft_markets'] == 'succeeded'",
+          "phases['executive_summary'] == phases['assemble_report'] == 'pending'",
+          "traces[-1]['status'] == 'failed' and [call['node'] for call in failed] == ['review_dimensions'] * 2",
+          "failed[1]['retry_of'] == failed[0]['call_id']"
+        ]
+      },
+      {
+        "name": "test_charts_render_alongside_the_drafts",
+        "line": 109,
+        "assertions": [
+          "mfi_service.run_mfi_report_generation(**args, provider=Drafting())['success']",
+          "drafting.wait(20)",
+          "charting.wait(20)"
+        ]
+      },
+      {
+        "name": "test_report_blocks_come_only_from_the_stored_result",
+        "line": 127,
+        "assertions": [
+          "[block.text for block in resolve_mfi_report_blocks({'report_blocks': stored})] == ['Validated']"
+        ]
+      },
+      {
+        "name": "test_disabled_release_stops_before_the_graph_is_built",
+        "line": 136,
+        "assertions": [
+          "not provider.calls"
+        ]
+      },
+      {
+        "name": "test_supplied_release_snapshot_outlives_a_later_configuration_change",
+        "line": 148,
+        "assertions": [
+          "result['release_control']['analysis_version'] == '2'",
+          "result['release_control']['deployment_revision'] == 'candidate-7'"
+        ]
+      },
+      {
+        "name": "test_map_preflight_reports_same_configuration_error_in_api_and_streamlit",
+        "line": 157,
+        "assertions": [
+          "reply.status_code == 503 and 'cartography' in reply.json()['detail']",
+          "local.status_code == 503 and local.json() == reply.json()"
+        ]
+      },
+      {
+        "name": "test_http_and_streamlit_share_results_and_recovery_endpoints_are_gone",
+        "line": 169,
+        "assertions": [
+          "reply.status_code == 200",
+          "reply.json()['narrative_schema_version'] == '3.0'",
+          "json.loads(local.content)['light_narrative'] == reply.json()['light_narrative']",
+          "status['status'] == 'completed' and status['progress_pct'] == 100",
+          "not {'resumable', 'draft_available', 'recovery_limitation', 'light_progress'} & set(status)",
+          "response.status_code == 200",
+          "'Analytical annex' in text and 'INCOMPLETE' not in text",
+          "all((d in text for d in result['light_narrative']['dimensions']))",
+          "getattr(api, method)(f'/mfi-drafter/{path}/{args['run_id']}').status_code == 404",
+          "dispatcher.dispatch_request(method.upper(), f'/mfi-drafter/{path}/{args['run_id']}').status_code == 404"
+        ]
+      },
+      {
+        "name": "test_results_of_the_previous_workflow_are_gone_from_both_backends",
+        "line": 195,
+        "assertions": [
+          "reply.status_code == local.status_code == 410",
+          "'previous MFI workflow' in reply.json()['detail'] and 'previous MFI workflow' in local.json()['detail']"
+        ]
+      },
+      {
+        "name": "test_failed_async_run_is_reported_without_a_result",
+        "line": 208,
+        "assertions": [
+          "status['status'] == 'failed' and 'llm_transport_error' in status['error']",
+          "phases['review_markets'] == 'failed'",
+          "trace['status'] == 'failed' and failed",
+          "{call['error_message'] for call in failed} == {'injected transient provider failure'}",
+          "api.get(f'/mfi-drafter/result/{run_id}').status_code == 400"
+        ]
+      },
+      {
+        "name": "test_json_generation_endpoints_are_removed",
+        "line": 225,
+        "assertions": [
+          "api.post(path, json={**body, 'use_mock_data': True}).status_code == 404",
+          "dispatcher.dispatch_request('POST', path, json_body=body).status_code == 404"
+        ]
+      },
+      {
+        "name": "test_csv_submission_schedules_exactly_one_run",
+        "line": 235,
+        "assertions": [
+          "submit.status_code == 200",
+          "len(scheduled) == 1",
+          "status.status_code == 200 and status.json()['status'] == 'pending'",
+          "status.json()['metadata']['workflow_revision'] == 'mfi-light-v1'"
+        ]
+      },
+      {
+        "name": "test_full_country_packages_and_unchanged_analysis",
+        "line": 261,
+        "assertions": [
+          "profile['assessed_market_count'] == expected['count']",
+          "len(result['excluded_market_records']) == expected['excluded']",
+          "profile['mean_mfi_across_assessed_markets'] == expected['mean']",
+          "profile['priority_market_names'] == expected['selected']",
+          "profile['priority_dimension_names'] == expected['priorities']",
+          "result['llm_calls'] == 7",
+          "result['coverage']['complete']",
+          "len(ev['market_scores']['rows']) == expected['count']",
+          "ev['local_evidence']['rows'] and ev['indicator_definitions']['rows']",
+          "len({tuple(r[:2]) for r in ev['local_evidence']['rows']}) == len(ev['local_evidence']['rows'])",
+          "(service['numerator'], service['denominator']) == (37, 53)",
+          "dims['Infrastructure']['facts']['fact.assessment.infrastructure.below_3']['numerator'] == 7",
+          "dims['Food Quality']['facts']['fact.region.food_quality.minimum']['value'] == pytest.approx(4.791666667)"
+        ]
+      },
+      {
+        "name": "test_oversized_groups_split_without_repeating_successful_sections",
+        "line": 294,
+        "assertions": [
+          "len(result['light_narrative']['dimensions']) == 9",
+          "len(ids) == len(set(ids)) == 9"
+        ]
+      },
+      {
+        "name": "test_country_identity_and_sparse_variants_preserve_official_scores",
+        "line": 307,
+        "assertions": [
+          "sorted((m['overall_mfi'] for m in data['markets_data'])) == sorted((m['overall_mfi'] for m in loaded['markets_data']))",
+          "result['llm_calls'] == 5 and result['coverage']['complete']",
+          "len(result['light_narrative']['markets']) == 2",
+          "all((p['EVIDENCE']['country'] == 'Alternative Country' for _, p in provider.packages))"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_map.py",
+    "tests": [
+      {
+        "name": "test_pinned_asset_integrity_and_holes",
+        "line": 38,
+        "assertions": [
+          "manifest['version'] == '5.1.1' and len(features) == 258",
+          "any(('BEN' in f['properties']['codes'] for f in features))",
+          "any(('HTI' in f['properties']['codes'] for f in features))",
+          "any((len(p) > 1 for p in polygons))",
+          "'countries.geojson.gz' not in Path('.dockerignore').read_text()",
+          "'COPY . /app' in Path('Dockerfile').read_text()"
+        ]
+      },
+      {
+        "name": "test_preflight_does_not_keep_country_geometries_in_main_process",
+        "line": 49,
+        "assertions": [
+          "basemap._load.cache_info().currsize == 0",
+          "basemap._verified.cache_info().currsize == 1"
+        ]
+      },
+      {
+        "name": "test_bad_asset_fails_before_model_invocation",
+        "line": 58,
+        "assertions": [
+          "error.value.status_code == 503"
+        ]
+      },
+      {
+        "name": "test_map_background_offline_and_layout",
+        "line": 83,
+        "assertions": [
+          "meta['background_countries']",
+          "bool(meta['highlighted_countries']) == (country != 'Testland')",
+          "bool(meta['limitations']) == (country == 'Testland')",
+          "len(meta['callouts']) == 15",
+          "meta['values'] == [i % 11 for i in range(15)]",
+          "meta['legend_font_points'] * MAP_WIDTH / meta['figure_width_inches'] >= 8",
+          "all((not a.overlaps(b) for a, b in combinations(boxes, 2)))",
+          "not credit.overlaps(colour_label)",
+          "x1 <= u0 or u1 <= x0 or y1 <= v0 or (v1 <= y0)",
+          "box.x0 >= 0 and box.y0 >= 0 and (box.x1 <= fig.bbox.x1) and (box.y1 <= fig.bbox.y1)"
+        ]
+      },
+      {
+        "name": "test_identity_coincident_points_missing_coordinates_and_long_names",
+        "line": 110,
+        "assertions": [
+          "[p['number'] for p in meta['callouts']] == [1, *range(3, 16)]",
+          "[p['number'] for p in meta['legend']] == list(range(1, 16))",
+          "not meta['legend'][1]['located']",
+          "len(set((p['market_key'] for p in meta['callouts']))) == 14",
+          "all((p['longitude'] == 2.3 and p['latitude'] == 6.5 for p in meta['source_coordinates']))",
+          "meta['located_market_count'] == 14",
+          "meta2['callouts'] == meta['callouts']"
+        ]
+      },
+      {
+        "name": "test_antimeridian_and_preserved_hole_path",
+        "line": 134,
+        "assertions": [
+          "bounds[1] - bounds[0] < 1",
+          "len(paths) == 1 and list(paths[0].codes).count(MPath.MOVETO) == 2",
+          "'Fiji' in meta['highlighted_countries']",
+          "meta['source_coordinates'][1]['longitude'] == -179.8",
+          "max(xs) - min(xs) == pytest.approx(0.4)"
+        ]
+      },
+      {
+        "name": "test_map_job_rejects_wrong_asset_version",
+        "line": 152,
+        "assertions": []
+      },
+      {
+        "name": "test_invalid_coordinates_are_disclosed_and_not_serialized_as_nonfinite",
+        "line": 160,
+        "assertions": [
+          "fingerprint(data)",
+          "meta['located_market_count'] == 1",
+          "[p['number'] for p in meta['callouts']] == [3]",
+          "[p['located'] for p in meta['legend']] == [False, False, True]"
+        ]
+      },
+      {
+        "name": "test_source_identity_conflicts_are_not_resolved_by_first_match",
+        "line": 174,
+        "assertions": []
+      },
+      {
+        "name": "test_concurrent_map_workers_are_isolated",
+        "line": 181,
+        "assertions": [
+          "b.result()['image'] != h.result()['image']",
+          "result['run_id'] == country",
+          "result['analytical_fingerprint'] == fingerprint(data)",
+          "result['metadata']['source_coordinates'][0]['longitude'] == lon"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_methodology.py",
+    "tests": [
+      {
+        "name": "test_registry_has_authoritative_counts_and_unique_exact_keys",
+        "line": 27,
+        "assertions": [
+          "len(OFFICIAL_SCORE_DEFINITIONS) == 10",
+          "len(SUBSECTION_DEFINITIONS) == 18",
+          "len(DRIVER_DEFINITIONS) == 187",
+          "len(ALL_METRIC_DEFINITIONS) == 215",
+          "len(_BY_KEY) == len(ALL_METRIC_DEFINITIONS)",
+          "len({definition.metric_id for definition in ALL_METRIC_DEFINITIONS}) == 215",
+          "all((definition.source_level_name for definition in ALL_METRIC_DEFINITIONS))"
+        ]
+      },
+      {
+        "name": "test_registry_and_definitions_are_immutable",
+        "line": 37,
+        "assertions": []
+      },
+      {
+        "name": "test_substring_collision_between_category_and_item_is_impossible",
+        "line": 45,
+        "assertions": [
+          "category is not None and item is not None",
+          "category.metric_id == 'availability.scarcity.category.cereal_food'",
+          "item.metric_id == 'availability.scarcity.item.cereal_food.barley'",
+          "category.key != item.key"
+        ]
+      },
+      {
+        "name": "test_registered_levels_ranges_and_polarities_are_explicit",
+        "line": 55,
+        "assertions": [
+          "{definition.source_level_id for definition in OFFICIAL_SCORE_DEFINITIONS} == {1}",
+          "all((definition.raw_min == 0 and definition.raw_max == 10 for definition in OFFICIAL_SCORE_DEFINITIONS))",
+          "{definition.source_level_id for definition in SUBSECTION_DEFINITIONS} == {3, 4, 6}",
+          "all((definition.raw_min <= definition.raw_max for definition in ALL_METRIC_DEFINITIONS))",
+          "availability_category.orientation == 'higher_is_better'",
+          "availability_item.orientation == 'higher_is_worse'",
+          "price_category.orientation == 'higher_is_better'",
+          "price_item.orientation == 'higher_is_worse'",
+          "competition.orientation == 'higher_is_better'"
+        ]
+      },
+      {
+        "name": "test_every_fixed_normalization_at_minimum_midpoint_and_maximum",
+        "line": 95,
+        "assertions": [
+          "values == pytest.approx(expected)"
+        ]
+      },
+      {
+        "name": "test_dynamic_quality_normalization_at_minimum_midpoint_and_maximum",
+        "line": 114,
+        "assertions": [
+          "definition.normalize(0.0, dynamic_max=dynamic_maximum) == 0.0",
+          "definition.normalize(dynamic_maximum / 2, dynamic_max=dynamic_maximum) == 5.0",
+          "definition.normalize(dynamic_maximum, dynamic_max=dynamic_maximum) == 10.0",
+          "definition.normalize(1.0, dynamic_max=0.0) is None"
+        ]
+      },
+      {
+        "name": "test_dimension_validation_formulas",
+        "line": 195,
+        "assertions": [
+          "calculate_dimension_score(dimension, components) == pytest.approx(expected, abs=SCORE_VALIDATION_ABS_TOLERANCE)"
+        ]
+      },
+      {
+        "name": "test_current_overall_formula_uses_alpha_and_beta_one_half",
+        "line": 201,
+        "assertions": [
+          "actual == pytest.approx(expected, abs=SCORE_VALIDATION_ABS_TOLERANCE)",
+          "within_score_tolerance(actual, expected)",
+          "not within_score_tolerance(actual + SCORE_VALIDATION_ABS_TOLERANCE * 2, expected)"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_phase3.py",
+    "tests": [
+      {
+        "name": "test_report_graph_and_ui_have_no_internal_legacy_reads",
+        "line": 6,
+        "assertions": [
+          "token not in text"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_phase4.py",
+    "tests": [
+      {
+        "name": "test_release_control_is_strict_and_fail_closed",
+        "line": 30,
+        "assertions": [
+          "control.analysis_version == version",
+          "control.enabled is enabled",
+          "control.configuration_status == status"
+        ]
+      },
+      {
+        "name": "test_release_control_captures_cloud_run_revision",
+        "line": 40,
+        "assertions": [
+          "control.service_name == 'mfi-pilot'",
+          "control.deployment_revision == 'mfi-pilot-00007'"
+        ]
+      },
+      {
+        "name": "test_disabled_control_has_stable_error_contract",
+        "line": 53,
+        "assertions": [
+          "raised.value.status_code == 503",
+          "raised.value.to_dict()['code'] == 'mfi_drafter_analysis_v2_disabled'",
+          "raised.value.to_dict()['release_control']['enabled'] is False"
+        ]
+      },
+      {
+        "name": "test_fastapi_generation_paths_return_stable_503",
+        "line": 84,
+        "assertions": [
+          "response.status_code == 503",
+          "response.json()['detail']['code'] == 'mfi_drafter_analysis_v2_disabled'",
+          "called is False"
+        ]
+      },
+      {
+        "name": "test_fastapi_validation_info_health_and_artifacts_remain_available",
+        "line": 107,
+        "assertions": [
+          "validation.status_code == 200",
+          "info.json()['generation_enabled'] is False",
+          "info.json()['release_control']['analysis_version'] == '1'",
+          "health.status_code == 200",
+          "health.json()['generation_enabled'] is False",
+          "artifact.status_code == 200",
+          "artifact.content == b'existing'"
+        ]
+      },
+      {
+        "name": "test_dispatcher_generation_paths_return_stable_503",
+        "line": 155,
+        "assertions": [
+          "response.status_code == 503",
+          "response.json()['detail']['code'] == 'mfi_drafter_analysis_v2_disabled'",
+          "called is False"
+        ]
+      },
+      {
+        "name": "test_dispatcher_async_run_retains_submission_snapshot",
+        "line": 183,
+        "assertions": [
+          "response.status_code == 200",
+          "captured['control']['analysis_version'] == '2'",
+          "captured['control']['deployment_revision'] == 'pilot-revision'"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_r0_synthetic.py",
+    "tests": [
+      {
+        "name": "test_default_spec_loads_without_warnings",
+        "line": 45,
+        "assertions": [
+          "loaded['warnings'] == []",
+          "loaded['methodology_warnings'] == []",
+          "loaded['excluded_market_records'] == []",
+          "len(loaded['markets_data']) == DEFAULT_SPEC.market_count"
+        ]
+      },
+      {
+        "name": "test_stored_scores_match_the_analytic_oracle",
+        "line": 54,
+        "assertions": [
+          "market['overall_mfi'] == pytest.approx(expected_overall[name], abs=1e-09)",
+          "value == pytest.approx(expected[name][dimension], abs=1e-09)"
+        ]
+      },
+      {
+        "name": "test_priority_dimensions_match_the_selection_oracle",
+        "line": 73,
+        "assertions": [
+          "profile['priority_dimension_names'] == expected_priority_dimensions(DEFAULT_SPEC)",
+          "3 <= len(profile['priority_dimension_names']) <= 4"
+        ]
+      },
+      {
+        "name": "test_generator_emits_the_full_metric_population",
+        "line": 83,
+        "assertions": [
+          "len(tables['subsection_rows']) == len(SUBSECTION_DEFINITIONS)",
+          "len(tables['driver_rows']) == len(DRIVER_DEFINITIONS)",
+          "{dimension['dimension'] for dimension in profile['dimensions']} == set(DISPLAY_DIMENSIONS)"
+        ]
+      },
+      {
+        "name": "test_full_item_coverage_produces_no_evidence_limitation",
+        "line": 95,
+        "assertions": [
+          "'unavailable_explanatory_evidence' not in codes"
+        ]
+      },
+      {
+        "name": "test_partial_item_coverage_is_classified_not_warned",
+        "line": 103,
+        "assertions": [
+          "not [limitation for limitation in profile['limitations'] if limitation['code'] == 'unavailable_explanatory_evidence']",
+          "partial",
+          "all((not metric['availability']['warrants_warning'] for metric in partial))"
+        ]
+      },
+      {
+        "name": "test_item_relevance_can_be_forced",
+        "line": 128,
+        "assertions": [
+          "set(targets) <= relevant",
+          "row['values'].get('matching_category_metric_id')"
+        ]
+      },
+      {
+        "name": "test_csv_round_trip_is_stable",
+        "line": 149,
+        "assertions": [
+          "first == second",
+          "first.startswith(b'MarketName,')"
+        ]
+      },
+      {
+        "name": "test_dataframe_has_no_missing_required_columns",
+        "line": 157,
+        "assertions": [
+          "required <= set(frame.columns)",
+          "not frame['OutputValue'].isna().any()"
+        ]
+      },
+      {
+        "name": "test_each_defect_kind_is_detected",
+        "line": 179,
+        "assertions": [
+          "len(loaded['excluded_market_records']) == expectation.excluded_market_count",
+          "set(expectation.methodology_codes) <= _codes(loaded['methodology_warnings'])",
+          "set(expectation.limitation_codes) <= codes"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_r1_evidence_classification.py",
+    "tests": [
+      {
+        "name": "test_complete_required_evidence_is_complete",
+        "line": 52,
+        "assertions": [
+          "availability.classification == 'complete'",
+          "availability.warrants_warning is False"
+        ]
+      },
+      {
+        "name": "test_missing_required_evidence_is_unusable",
+        "line": 59,
+        "assertions": [
+          "availability.classification == 'unusable_required'",
+          "availability.warrants_warning is True"
+        ]
+      },
+      {
+        "name": "test_invalid_required_evidence_is_unusable",
+        "line": 66,
+        "assertions": [
+          "availability.classification == 'unusable_required'",
+          "availability.warrants_warning is True"
+        ]
+      },
+      {
+        "name": "test_partial_required_evidence_warns",
+        "line": 74,
+        "assertions": [
+          "availability.classification == 'partial_required'",
+          "availability.warrants_warning is True"
+        ]
+      },
+      {
+        "name": "test_partial_optional_item_does_not_warn",
+        "line": 81,
+        "assertions": [
+          "availability.classification == 'unknown_applicability'",
+          "availability.warrants_warning is False",
+          "availability.represented_market_count == 4",
+          "availability.total_assessed_market_count == ASSESSED"
+        ]
+      },
+      {
+        "name": "test_absent_optional_item_does_not_warn",
+        "line": 90,
+        "assertions": [
+          "availability.classification == 'unknown_applicability'",
+          "availability.warrants_warning is False"
+        ]
+      },
+      {
+        "name": "test_optional_product_group_follows_the_optional_policy",
+        "line": 98,
+        "assertions": [
+          "availability.classification == 'unknown_applicability'",
+          "availability.warrants_warning is False"
+        ]
+      },
+      {
+        "name": "test_quality_applicability_is_not_applicable_rather_than_missing",
+        "line": 105,
+        "assertions": [
+          "availability.classification == 'unknown_applicability'",
+          "availability.warrants_warning is False"
+        ]
+      },
+      {
+        "name": "test_partial_required_warning_ratio_is_configurable",
+        "line": 118,
+        "assertions": [
+          "availability.classification == 'partial_required'",
+          "availability.warrants_warning is False"
+        ]
+      },
+      {
+        "name": "test_complete_assessment_produces_no_evidence_limitation",
+        "line": 137,
+        "assertions": [
+          "'unavailable_explanatory_evidence' not in codes"
+        ]
+      },
+      {
+        "name": "test_missing_required_subsection_still_warns",
+        "line": 144,
+        "assertions": [
+          "limitations",
+          "REQUIRED_METRIC in set(limitations[0]['metric_ids'])",
+          "'required' in limitations[0]['message']"
+        ]
+      },
+      {
+        "name": "test_partial_optional_coverage_is_disclosed_in_the_ledger",
+        "line": 166,
+        "assertions": [
+          "disclosures",
+          "entry['value'] >= 1",
+          "entry['source_metric_ids']"
+        ]
+      },
+      {
+        "name": "test_item_denominator_limitation_is_retained",
+        "line": 179,
+        "assertions": [
+          "'item_trader_denominator_unavailable' in codes"
+        ]
+      },
+      {
+        "name": "test_optional_coverage_never_warns_at_any_representation",
+        "line": 188,
+        "assertions": [
+          "warned == []"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_r2_aggregation_metadata.py",
+    "tests": [
+      {
+        "name": "test_unmapped_statistic_raises",
+        "line": 56,
+        "assertions": []
+      },
+      {
+        "name": "test_derivation_table_matches_the_ledger_vocabulary",
+        "line": 66,
+        "assertions": [
+          "entry['permitted_subject_phrase']",
+          "entry['aggregation_method']",
+          "entry['population_basis']",
+          "entry['representation_basis']"
+        ]
+      },
+      {
+        "name": "test_statistic_takes_precedence_over_inherited_evidence_scope",
+        "line": 75,
+        "assertions": [
+          "coverage.population_basis == 'market_level'",
+          "coverage.aggregation_method == 'coverage'",
+          "rank.population_basis == 'descriptive'",
+          "rank.aggregation_method == 'rank'"
+        ]
+      },
+      {
+        "name": "test_market_name_never_implies_a_single_market_value",
+        "line": 98,
+        "assertions": [
+          "semantics.aggregation_method == 'rank'"
+        ]
+      },
+      {
+        "name": "test_trader_level_values_never_claim_a_pooled_denominator",
+        "line": 110,
+        "assertions": [
+          "assessment.aggregation_method == 'unweighted_market_mean'",
+          "assessment.population_basis == 'trader_level_within_market'",
+          "assessment.pooled_denominator_available is False",
+          "'unweighted' in assessment.permitted_subject_phrase",
+          "'market-level' in assessment.permitted_subject_phrase"
+        ]
+      },
+      {
+        "name": "test_binary_market_conditions_are_market_level",
+        "line": 125,
+        "assertions": [
+          "semantics.population_basis == 'market_level'",
+          "semantics.pooled_denominator_available is True",
+          "'assessed markets' in semantics.permitted_subject_phrase",
+          "not RESPONDENT_NOUNS.search(semantics.permitted_subject_phrase)"
+        ]
+      },
+      {
+        "name": "test_single_market_trader_values_are_trader_level",
+        "line": 139,
+        "assertions": [
+          "semantics.aggregation_method == 'market_value'",
+          "semantics.population_basis == 'trader_level_within_market'",
+          "semantics.pooled_denominator_available is False",
+          "'surveyed traders' in semantics.permitted_subject_phrase"
+        ]
+      },
+      {
+        "name": "test_no_permitted_phrase_contains_a_digit",
+        "line": 160,
+        "assertions": [
+          "offenders == []"
+        ]
+      },
+      {
+        "name": "test_only_trader_level_phrases_name_a_respondent_population",
+        "line": 176,
+        "assertions": [
+          "offenders == []"
+        ]
+      },
+      {
+        "name": "test_phrases_are_lowercase_noun_phrases",
+        "line": 190,
+        "assertions": [
+          "not phrase.endswith('.')",
+          "phrase == phrase.strip()",
+          "phrase[0].islower()"
+        ]
+      },
+      {
+        "name": "test_complete_coverage_reports_all_assessed_markets",
+        "line": 203,
+        "assertions": [
+          "'represented_assessed_markets' not in bases",
+          "'incomplete_assessed_markets' not in bases",
+          "'all_assessed_markets' in bases"
+        ]
+      },
+      {
+        "name": "test_partial_optional_items_are_marked_as_represented",
+        "line": 211,
+        "assertions": [
+          "entries",
+          "any(('usable evidence' in entry['permitted_subject_phrase'] for entry in entries))"
+        ]
+      },
+      {
+        "name": "test_food_quality_applicability_is_distinguished",
+        "line": 223,
+        "assertions": [
+          "entries",
+          "any(('usable evidence' in entry['permitted_subject_phrase'] for entry in entries))"
+        ]
+      },
+      {
+        "name": "test_required_evidence_failure_is_distinguished",
+        "line": 235,
+        "assertions": [
+          "incomplete",
+          "any(('usable evidence' in entry['permitted_subject_phrase'] for entry in incomplete))"
+        ]
+      },
+      {
+        "name": "test_count_entries_name_what_they_count",
+        "line": 253,
+        "assertions": [
+          "phrases",
+          "partial_optional",
+          "all(('optional items' in phrase for phrase in partial_optional))"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_r5_visualizations.py",
+    "tests": [
+      {
+        "name": "test_dimension_coverage_adapter_and_formatter",
+        "line": 55,
+        "assertions": [
+          "format_market_coverage(coverage) == expected"
+        ]
+      },
+      {
+        "name": "test_dimension_coverage_adapter_rejects_malformed_contracts",
+        "line": 139,
+        "assertions": []
+      },
+      {
+        "name": "test_map_callouts_are_deterministic_capped_and_non_overlapping",
+        "line": 191,
+        "assertions": [
+          "len(first) == MAP_LABEL_MAX",
+          "len(second) == MAP_LABEL_MAX",
+          "[item.market_name for item in first] == [item.market_name for item in select_map_label_inputs(values)]",
+          "[item.number for item in first] == list(range(1, MAP_LABEL_MAX + 1))",
+          "[item.offset_points for item in first] == pytest.approx([item.offset_points for item in second])",
+          "rendered_points == pytest.approx(source_points)",
+          "[(item.longitude, item.latitude) for item in first] == pytest.approx([(item.longitude, item.latitude) for item in select_map_label_inputs(values)])",
+          "not any((boxes_overlap(left, right) for left, right in combinations(first, 2)))"
+        ]
+      },
+      {
+        "name": "test_map_selection_uses_order_then_normalized_name",
+        "line": 218,
+        "assertions": [
+          "[item.market_name for item in select_map_label_inputs(values)] == ['Alpha', 'beta', 'Zulu']"
+        ]
+      },
+      {
+        "name": "test_map_callouts_use_deterministic_edge_lane_when_offsets_are_exhausted",
+        "line": 231,
+        "assertions": [
+          "len(placements) == 8",
+          "all((item.used_edge_lane for item in placements))",
+          "not any((boxes_overlap(left, right) for left, right in combinations(placements, 2)))"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_r6_table_projections.py",
+    "tests": [
+      {
+        "name": "test_table_spec_validation",
+        "line": 63,
+        "assertions": []
+      },
+      {
+        "name": "test_column_width_and_text_validation",
+        "line": 68,
+        "assertions": []
+      },
+      {
+        "name": "test_raw_downloads_are_complete_full_precision_and_deterministic",
+        "line": 75,
+        "assertions": [
+          "first == second",
+          "len(first) == 7",
+          "len({item['file_name'] for item in first}) == 7",
+          "bundle == profile['tables']",
+          "csv_rows[0]['row_id'] == canonical['row_id']",
+          "float(csv_rows[0]['mean']) == canonical['values']['mean']",
+          "csv_rows[0]['mean'] != f'{canonical['values']['mean']:.2f}'"
+        ]
+      },
+      {
+        "name": "test_technical_download_renderer_exposes_json_and_six_csvs",
+        "line": 95,
+        "assertions": [
+          "len(buttons) == 7",
+          "buttons[0][1]['file_name'].endswith('.json')",
+          "all((item[1]['file_name'].endswith('.csv') for item in buttons[1:]))",
+          "len({item[1]['key'] for item in buttons}) == 7"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_r7_context_and_evidence.py",
+    "tests": [
+      {
+        "name": "test_context_status_models_are_frozen_sorted_and_count_consistent",
+        "line": 43,
+        "assertions": [
+          "list(status.retrievers) == ['ReliefWeb', 'Seerist']"
+        ]
+      },
+      {
+        "name": "test_context_state_resolution",
+        "line": 129,
+        "assertions": [
+          "status.status == expected",
+          "status.limitation_code == code"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_r8_layout_density.py",
+    "tests": [
+      {
+        "name": "test_streamlit_uses_mfi_major_section_dividers_without_reordering",
+        "line": 9,
+        "assertions": [
+          "events == [('title', 'MFI Report - Testland'), ('header', 'Assessment metadata and coverage'), ('divider', ''), ('header', 'Executive summary'), ('text', 'Concise claim.')]"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_reliable_inputs.py",
+    "tests": [
+      {
+        "name": "test_aliases_do_not_duplicate_traders",
+        "line": 22,
+        "assertions": [
+          "len(data['markets_data']) == 1",
+          "data['survey_metadata']['total_traders'] == 24",
+          "len(data['markets_data'][0]['identity']['aliases']) == 2"
+        ]
+      },
+      {
+        "name": "test_shared_names_have_separate_identifiers",
+        "line": 30,
+        "assertions": [
+          "len(data['markets_data']) == 2",
+          "len({m['market_name'] for m in data['markets_data']}) == 2",
+          "len({m['market_key'] for m in data['markets_data']}) == 2"
+        ]
+      },
+      {
+        "name": "test_identity_is_independent_of_row_order",
+        "line": 38,
+        "assertions": [
+          "a['survey_metadata'] == b['survey_metadata']",
+          "a['markets_data'][0][key] == b['markets_data'][0][key]"
+        ]
+      },
+      {
+        "name": "test_mixed_assessment_rejected",
+        "line": 47,
+        "assertions": []
+      },
+      {
+        "name": "test_invalid_trader_counts_are_unknown",
+        "line": 55,
+        "assertions": [
+          "data['survey_metadata']['total_traders'] is None",
+          "data['markets_data'][0]['traders_surveyed'] is None",
+          "data['input_findings']"
+        ]
+      },
+      {
+        "name": "test_bad_coordinates_do_not_remove_market",
+        "line": 62,
+        "assertions": [
+          "data['markets_data'][0]['latitude'] is None",
+          "data['markets_data'][0]['longitude'] is None",
+          "data['markets_data'][0]['overall_mfi'] > 0"
+        ]
+      },
+      {
+        "name": "test_bad_optional_value_is_not_non_applicability",
+        "line": 69,
+        "assertions": [
+          "mask.any()",
+          "metric['applicability_status'] == 'missing'",
+          "metric['parsing_status'] == 'nonnumeric'",
+          "metric['applicability_basis'] == 'unknown'",
+          "metric['source_values'] == ['broken']",
+          "metric['source_rows']",
+          "finding['row_references'] == metric['source_rows']",
+          "finding['market_key'] == loaded['markets_data'][0]['market_key']"
+        ]
+      },
+      {
+        "name": "test_conflicting_official_score_has_structured_source_findings",
+        "line": 86,
+        "assertions": [
+          "failure.value.findings[0]['code'] == 'invalid_official_scores'",
+          "failure.value.findings[0]['market_key']",
+          "failure.value.findings[0]['row_references']"
+        ]
+      },
+      {
+        "name": "test_explicit_non_applicability_remains_distinct_from_empty_value",
+        "line": 96,
+        "assertions": [
+          "metric['parsing_status'] == 'empty'",
+          "metric['applicability'] == 'not_applicable'",
+          "metric['applicability_basis'] == 'explicit_source_column'",
+          "summary['availability']['classification'] == 'not_applicable'",
+          "summary['coverage']['available_market_count'] == 0"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_reliable_rendering.py",
+    "tests": [
+      {
+        "name": "test_concurrent_spawned_workers_keep_run_and_chart_data_isolated",
+        "line": 6,
+        "assertions": [
+          "benin.result() != haiti.result()",
+          "result['run_id'] == name and result['analytical_fingerprint'] == fingerprint(data)",
+          "result['metadata']['values'] == values"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_response_resume.py",
+    "tests": [
+      {
+        "name": "test_country_renaming_changes_identity_but_not_equivalent_numerical_analysis",
+        "line": 7,
+        "assertions": [
+          "{m['market_key'] for m in inputs[0]['markets_data']}.isdisjoint({m['market_key'] for m in inputs[1]['markets_data']})",
+          "profiles[0]['mean_mfi_across_assessed_markets'] == profiles[1]['mean_mfi_across_assessed_markets']",
+          "profiles[0]['priority_market_names'] == profiles[1]['priority_market_names']",
+          "[d['statistics'] for d in profiles[0]['dimensions']] == [d['statistics'] for d in profiles[1]['dimensions']]"
+        ]
+      }
+    ]
+  },
+  {
+    "source": "tests/test_mfi_typed_propagation.py",
+    "tests": [
+      {
+        "name": "test_analysis_metadata_is_exposed_by_the_router_helper",
+        "line": 7,
+        "assertions": [
+          "router_metadata['analysis_version'] == 'mfi-analysis-phase2-v1'",
+          "router_metadata['priority_dimension_names'] == ['Service']",
+          "router_metadata['priority_market_names'] == ['Juba']",
+          "router_metadata['analysis_limitations'][0]['code'] == 'assessment_scope_not_representative'",
+          "router_metadata['methodology_warnings'][0]['code'] == 'mfir_records_excluded'",
+          "router_metadata['narrative_schema_version'] == '3.0'"
+        ]
+      }
+    ]
+  }
+]

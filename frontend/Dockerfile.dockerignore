@@ -1,0 +1,18 @@
+# Only the static application and its locked build inputs enter the image build.
+*
+!frontend/
+!frontend/Dockerfile
+!frontend/nginx.conf
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/src/
+!frontend/src/**
+!contracts/
+!contracts/fixtures/
+!contracts/fixtures/editor-v1.json
+**/.env*
+**/node_modules/
+**/*.map

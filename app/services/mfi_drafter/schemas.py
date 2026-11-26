@@ -1,683 +1,757 @@
-"""
-MFI Drafter - Schemas
-=====================
-Classi e modelli per la generazione di MFI Reports.
-"""
-from __future__ import annotations
+"""Version 1 domain records and HTTP commands. Persistence belongs to P03."""
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
-from typing import Optional, List, Dict, Any, Literal
+from datetime import date
+from enum import StrEnum
+from typing import Annotated, Literal
+from uuid import UUID
 
-from app.shared.documents.blocks import ReportBlock
-from app.shared.llm import LLMRunDiagnostics
-from .methodology import ANALYSIS_SCHEMA_VERSION, DISPLAY_DIMENSIONS
+from pydantic import AwareDatetime, Field, model_validator
 
+from app.services.mfi_drafter.preparation import AnalyticalPreparation
+from app.services.mfi_drafter.report_models import ReportDocument
+from app.shared.documents.rich_text.codec import (
+    RichReportBlock,
+    content_hash,
+    projections,
+    validate_citations,
+)
+from app.shared.documents.rich_text.schema import CanonicalDocument, SafeUrl, SourceCitation
+from app.shared.llm.diagnostics import BackendSlug, ModelFailureDiagnostic
+from app.shared.types import ArtifactRef, Record, RevisionNumber, Sha256
 
-# ============================================================================
-# CONSTANTS
-# ============================================================================
-
-MFI_DIMENSIONS = list(DISPLAY_DIMENSIONS)
-
-
-def get_risk_level(mfi_score: float) -> str:
-    """Classifica il livello di rischio in base allo score MFI."""
-    if mfi_score < 4.0:
-        return "Very High Risk"
-    elif mfi_score < 5.5:
-        return "High Risk"
-    elif mfi_score < 7.0:
-        return "Medium Risk"
-    else:
-        return "Low Risk"
+Nonempty = Annotated[str, Field(min_length=1, max_length=1000)]
+MarketKey = Annotated[
+    str,
+    Field(
+        min_length=1,
+        max_length=256,
+        description="Opaque retained analytical market identity; never a display label",
+    ),
+]
 
 
-# ============================================================================
-# DATA CLASSES
-# ============================================================================
+class SessionStatus(StrEnum):
+    PREPARING = "preparing"
+    PREPARATION_INCOMPLETE = "preparation_incomplete"
+    READY_FOR_DRAFTING = "ready_for_drafting"
+    SLICE_COMPLETE = "slice_complete"
+    QUEUE_COMPLETE = "review_complete"
+    CONTEXT_DECISION = "awaiting_context_decision"
+    DRAFTING = "drafting"
+    REVIEW = "awaiting_review"
+    NEEDS_REVIEW = "needs_review"
+    ASSEMBLING = "assembling"
+    COMPLETED = "completed"
+    FAILED = "operation_failed"
 
 
-# ============================================================================
-# MFI 2.0 METHODOLOGY EVIDENCE
-# ============================================================================
-
-class MFIMetric(BaseModel):
-    applicability: Literal["applicable", "not_applicable", "not_represented", "unknown"] = "unknown"
-    """One exact processed-DataBridge metric for one assessed market."""
-
-    metric_id: str
-    parsing_status: str = "valid"
-    applicability_basis: str = "observed"
-    source_rows: List[int] = Field(default_factory=list)
-    source_values: List[Optional[str]] = Field(default_factory=list)
-    dimension: str
-    display_name: str
-    variable_name: str
-    source_level_id: int
-    source_level_name: str
-    role: Literal[
-        "official_score",
-        "official_subsection",
-        "dimension_validation_component",
-        "question_driver",
-        "category_driver",
-        "item_driver",
-    ]
-    raw_value: Optional[float] = None
-    raw_min: float
-    raw_max: float
-    normalized_value: Optional[float] = None
-    orientation: Literal["higher_is_better", "higher_is_worse", "descriptive"]
-    unit: Literal["score", "proportion"]
-    evidence_scope: Literal["assessed_market", "surveyed_traders_in_market"]
-    observed_raw_values: List[Optional[float]] = Field(default_factory=list)
-    market_coverage: int = 0
-    market_coverage_total: int = 0
-    missing_count: int = 0
-    applicability_status: Literal[
-        "available",
-        "missing",
-        "not_applicable",
-        "not_represented",
-    ] = "available"
-    validation_status: Literal[
-        "valid",
-        "missing",
-        "out_of_range",
-        "duplicate",
-        "formula_mismatch",
-    ] = "valid"
-    methodology_note: str
-    product_group: Optional[str] = None
-    question_group: Optional[str] = None
-    item_name: Optional[str] = None
-    severity_weight: Optional[int] = None
-    traders_sample_size: Optional[int] = None
+class UnitStatus(StrEnum):
+    PENDING = "pending"
+    DRAFTING = "drafting"
+    REVIEW = "awaiting_review"
+    CONFIRMED = "confirmed"
+    NEEDS_REVIEW = "needs_review"
+    FAILED = "failed"
 
 
-class MFIMetricSummary(BaseModel):
-    """Deterministic unweighted summary across available assessed markets."""
-
-    metric_id: str
-    dimension: str
-    display_name: str
-    role: str
-    mean_raw_value: Optional[float] = None
-    mean_normalized_value: Optional[float] = None
-    aggregation_numerator: Optional[float] = None
-    aggregation_denominator: int = 0
-    available_market_count: int = 0
-    total_assessed_market_count: int = 0
-    missing_count: int = 0
-    applicability_counts: Dict[str, int] = Field(default_factory=dict)
-    unit: str
-    orientation: str
-    evidence_scope: str
-    contributing_metric_ids: List[str] = Field(default_factory=list)
-    methodology_note: str = ""
-
-
-class MFIMethodologyWarning(BaseModel):
-    """Structured, user-visible methodology or coverage warning."""
-
-    code: str
-    severity: Literal["warning", "error"] = "warning"
-    message: str
-    market_name: Optional[str] = None
-    dimension: Optional[str] = None
-    metric_ids: List[str] = Field(default_factory=list)
-    expected_value: Optional[float] = None
-    actual_value: Optional[float] = None
-    delta: Optional[float] = None
-    tolerance: Optional[float] = None
-
-
-class MFIExcludedMarketRecord(BaseModel):
-    """A processed market record excluded from the Full MFI assessment."""
-
-    market_name: str
-    detected_record_type: Literal["mfir_only"]
-    reason: str
-    available_level1_variables: List[str] = Field(default_factory=list)
-    missing_level1_variables: List[str] = Field(default_factory=list)
-
-
-# ============================================================================
-# MFI 2.0 DETERMINISTIC ANALYSIS
-# ============================================================================
-
-class MFIAnalysisConfig(BaseModel):
-    """Injectable, validated configuration for the pure Phase 2 analysis."""
-
-    model_config = ConfigDict(frozen=True)
-
-    priority_dimension_min: int = 3
-    priority_dimension_max: int = 4
-    priority_market_max: int = 15
-    market_weak_dimension_count: int = 3
-    item_min_market_count: int = 3
-    item_min_market_ratio: float = 0.25
-    item_category_contrast: float = 0.10
-    item_max_per_group: int = 3
-    ranking_tie_tolerance: float = 1e-6
-    quartile_interpolation: Literal["linear"] = "linear"
-    #: Required evidence must reach this share of assessed markets to pass without a
-    #: warning. The default treats any shortfall in required evidence as material, which
-    #: is safe because optional partial representation is classified separately.
-    partial_required_warning_ratio: float = 1.0
+class AssessmentPeriod(Record):
+    start: date
+    end: date
 
     @model_validator(mode="after")
-    def validate_analysis_config(self) -> "MFIAnalysisConfig":
-        if self.priority_dimension_min < 1:
-            raise ValueError("priority_dimension_min must be at least 1")
-        if self.priority_dimension_max < self.priority_dimension_min:
-            raise ValueError(
-                "priority_dimension_max must be greater than or equal to "
-                "priority_dimension_min"
-            )
-        if self.priority_dimension_max > len(MFI_DIMENSIONS):
-            raise ValueError("priority_dimension_max cannot exceed the dimension count")
-        if self.priority_market_max < 1:
-            raise ValueError("priority_market_max must be at least 1")
-        if not 1 <= self.market_weak_dimension_count <= len(MFI_DIMENSIONS):
-            raise ValueError("market_weak_dimension_count is outside the dimension count")
-        if self.item_min_market_count < 1:
-            raise ValueError("item_min_market_count must be at least 1")
-        if not 0.0 <= self.item_min_market_ratio <= 1.0:
-            raise ValueError("item_min_market_ratio must be between 0 and 1")
-        if not 0.0 <= self.item_category_contrast <= 1.0:
-            raise ValueError("item_category_contrast must be between 0 and 1")
-        if self.item_max_per_group < 1:
-            raise ValueError("item_max_per_group must be at least 1")
-        if self.ranking_tie_tolerance < 0.0:
-            raise ValueError("ranking_tie_tolerance cannot be negative")
-        if not 0.0 <= self.partial_required_warning_ratio <= 1.0:
-            raise ValueError(
-                "partial_required_warning_ratio must be between 0 and 1"
-            )
+    def ordered(self):
+        if self.end < self.start:
+            raise ValueError("Assessment end cannot precede start")
         return self
 
 
-class MFICoverageSummary(BaseModel):
-    """Assessment-level market coverage for one deterministic value."""
-
-    available_market_count: int
-    total_assessed_market_count: int
-    missing_count: int
-    coverage_ratio: float
-
-
-class MFIEvidenceAvailability(BaseModel):
-    """Why a metric's evidence is incomplete, and whether that warrants a warning.
-
-    Market coverage alone cannot distinguish a required subsection that failed to load
-    from an optional item that simply was not sold in every market. Both are "fewer
-    markets than assessed", but only the first is a methodology problem. This
-    classification carries that distinction so warnings can be raised for genuine
-    evidence failures and coverage can be disclosed neutrally for everything else.
-    """
-
-    classification: Literal[
-        "complete",
-        "unknown_applicability",
-        "partial_required",
-        "partial_optional",
-        "not_applicable",
-        "unusable_required",
-    ]
-    applicability_rule: Literal[
-        "required",
-        "optional_product_group",
-        "optional_item",
-        "quality_applicability",
-    ] = "required"
-    role: str = ""
-    represented_market_count: int = 0
-    total_assessed_market_count: int = 0
-    invalid_market_count: int = 0
-    #: True only for classifications that represent a genuine evidence failure.
-    warrants_warning: bool = False
-
-    @property
-    def is_optional(self) -> bool:
-        return self.applicability_rule in {"optional_item", "optional_product_group"}
-
-
-class MFIStatisticalSummary(BaseModel):
-    """Unrounded unweighted statistics over included assessed markets."""
-
-    mean: float
-    median: float
-    minimum: float
-    maximum: float
-    q1: float
-    q3: float
-    iqr: float
-    score_range: float
-    numerator: float
-    denominator: int
-    coverage: MFICoverageSummary
-
-
-class MFIRankedValue(BaseModel):
-    """One value in a deterministic, tolerance-aware ordered population."""
-
-    name: str
-    value: float
-    rank: int
-    selection_order: int
-    ledger_metric_id: str
-
-
-class MFIAnalyzedMetric(BaseModel):
-    """Assessment-level subsection or driver with deterministic ranking."""
-
-    metric_id: str
-    dimension: str
-    display_name: str
-    role: str
-    mean_raw_value: Optional[float] = None
-    mean_normalized_value: Optional[float] = None
-    unit: str
-    orientation: str
-    evidence_scope: str
-    coverage: MFICoverageSummary
-    availability: Optional[MFIEvidenceAvailability] = None
-    unfavorable_rate: Optional[float] = None
-    weakness_rank: Optional[int] = None
-    group_rank: Optional[int] = None
-    product_group: Optional[str] = None
-    question_group: Optional[str] = None
-    item_name: Optional[str] = None
-    severity_weight: Optional[int] = None
-    item_relevant: bool = False
-    relevance_reasons: List[str] = Field(default_factory=list)
-    matching_category_metric_id: Optional[str] = None
-    source_metric_ids: List[str] = Field(default_factory=list)
-    ledger_metric_ids: List[str] = Field(default_factory=list)
-
-
-class MFIRegionalDimensionSummary(BaseModel):
-    """One dimension's unweighted summary and rank inside one region."""
-
-    region: str
-    statistics: MFIStatisticalSummary
-    rank: int
-    selection_order: int
-    ledger_metric_ids: List[str] = Field(default_factory=list)
-
-
-class MFILocalizedPatterns(BaseModel):
-    """Deterministic location patterns for one dimension."""
-
-    regions_where_bottom_one: List[str] = Field(default_factory=list)
-    regions_where_bottom_two: List[str] = Field(default_factory=list)
-    markets_where_lowest: List[str] = Field(default_factory=list)
-    ordered_markets: List[MFIRankedValue] = Field(default_factory=list)
-    score_range: float
-    iqr: float
-
-
-class MFIDimensionProfile(BaseModel):
-    """Complete deterministic analytical profile for one official dimension."""
-
-    dimension: str
-    workflow_revision: Optional[str] = None
-    analytical_facts: Dict[str, Any] = Field(default_factory=dict)
-    statistics: MFIStatisticalSummary
-    profile_rank: int
-    selection_order: int
-    is_priority: bool
-    priority_reasons: List[
-        Literal["bottom_rank", "below_profile_mean"]
-    ] = Field(default_factory=list)
-    subsections: List[MFIAnalyzedMetric] = Field(default_factory=list)
-    drivers: List[MFIAnalyzedMetric] = Field(default_factory=list)
-    regional_summaries: List[MFIRegionalDimensionSummary] = Field(default_factory=list)
-    localized_patterns: MFILocalizedPatterns
-    ledger_metric_ids: List[str] = Field(default_factory=list)
-
-
-class MFIMarketDimensionProfile(BaseModel):
-    """One official dimension score and weakness status inside a market."""
-
-    dimension: str
-    score: float
-    rank: int
-    selection_order: int
-    is_weak: bool
-    ledger_metric_ids: List[str] = Field(default_factory=list)
-
-
-class MFIMarketProfile(BaseModel):
-    """Stored overall score, relative rank, and weak dimensions for one market."""
-
-    market_name: str
-    market_key: Optional[str] = None
-    region: Optional[str] = None
-    overall_mfi: float
-    score_rank: int
-    selection_order: int
-    is_priority_market: bool
-    selection_reasons: List[str] = Field(default_factory=list)
-    weak_dimensions: List[MFIMarketDimensionProfile] = Field(default_factory=list)
-    dimension_profile: List[MFIMarketDimensionProfile] = Field(default_factory=list)
-    ledger_metric_ids: List[str] = Field(default_factory=list)
-
-
-class MFILimitation(BaseModel):
-    """Stable, explicit limitation attached to the deterministic profile."""
-
-    code: str
-    severity: Literal["info", "warning"] = "warning"
-    message: str
-    market_name: Optional[str] = None
-    region: Optional[str] = None
-    dimension: Optional[str] = None
-    metric_ids: List[str] = Field(default_factory=list)
-
-
-MFIAggregationMethod = Literal[
-    "unweighted_market_mean",
-    "market_value",
-    "rank",
-    "count",
-    "coverage",
-]
-MFIPopulationBasis = Literal[
-    "market_level",
-    "trader_level_within_market",
-    "descriptive",
-]
-MFIRepresentationBasis = Literal[
-    "all_assessed_markets",
-    "represented_assessed_markets",
-    "applicable_assessed_markets",
-    "incomplete_assessed_markets",
-    "single_assessed_market",
-    "assessment_dimension_profile",
-    "assessment_input_records",
-]
-
-
-class MFILedgerSemantics(BaseModel):
-    """Explicit aggregation semantics for a ledger entry that cannot be derived.
-
-    Every field is optional and overrides the derived value field by field, so a call
-    site can correct one aspect without restating the rest.
-    """
-
-    aggregation_method: Optional[MFIAggregationMethod] = None
-    population_basis: Optional[MFIPopulationBasis] = None
-    pooled_denominator_available: Optional[bool] = None
-    representation_basis: Optional[MFIRepresentationBasis] = None
-    permitted_subject_phrase: Optional[str] = None
-
-
-class MFIMetricLedgerEntry(BaseModel):
-    """One uniquely addressable value supporting profiles and tables.
-
-    The aggregation fields record *what population a value describes*, which market
-    coverage alone cannot express. An assessment-wide mean of per-market trader rates and
-    a single market's trader proportion are both proportions over the same underlying
-    question, but only the second has a respondent denominator. Recording the difference
-    here is what allows correct wording to be required later.
-    """
-
-    ledger_id: str
-    label: str
-    value: float
-    statistic: str
-    unit: str
-    orientation: str
-    evidence_scope: str
-    dimension: Optional[str] = None
-    market_name: Optional[str] = None
-    region: Optional[str] = None
-    coverage: Optional[MFICoverageSummary] = None
-    source_metric_ids: List[str] = Field(default_factory=list)
-    #: How per-unit values were combined into this number.
-    aggregation_method: MFIAggregationMethod = "unweighted_market_mean"
-    #: The elementary unit of observation behind this number's denominator.
-    population_basis: MFIPopulationBasis = "descriptive"
-    #: Whether a denominator for this value exists in the processed data and may
-    #: therefore be stated numerically. False for every trader-level value, because the
-    #: assessment carries no applicability-specific respondent counts.
-    pooled_denominator_available: bool = False
-    #: Which assessed markets stand behind the value.
-    representation_basis: MFIRepresentationBasis = "all_assessed_markets"
-    #: Deterministic noun phrase describing the value correctly. Never contains a digit,
-    #: so quoting it can never introduce an unauthorized numeric token.
-    permitted_subject_phrase: str = ""
-
-
-class MFIDeterministicTableRow(BaseModel):
-    """A presentation-neutral table row backed entirely by ledger entries."""
-
-    row_id: str
-    values: Dict[str, Any] = Field(default_factory=dict)
-    ledger_metric_ids: List[str] = Field(default_factory=list)
-
-
-class MFIDeterministicTables(BaseModel):
-    """Versioned, deterministic tables ready for later presentation work."""
-
-    dimension_rows: List[MFIDeterministicTableRow] = Field(default_factory=list)
-    regional_rows: List[MFIDeterministicTableRow] = Field(default_factory=list)
-    subsection_rows: List[MFIDeterministicTableRow] = Field(default_factory=list)
-    driver_rows: List[MFIDeterministicTableRow] = Field(default_factory=list)
-    relevant_item_rows: List[MFIDeterministicTableRow] = Field(default_factory=list)
-    priority_market_rows: List[MFIDeterministicTableRow] = Field(default_factory=list)
-
-
-class MFIAssessmentProfile(BaseModel):
-    """Complete public Phase 2 deterministic assessment profile."""
-
-    analysis_schema_version: Literal["2.0", "2.1"] = ANALYSIS_SCHEMA_VERSION
-    workflow_revision: Optional[str] = None
-    analytical_facts: Dict[str, Any] = Field(default_factory=dict)
-    coverage_manifest: List[Dict[str, Any]] = Field(default_factory=list)
-    market_identities: Dict[str, Any] = Field(default_factory=dict)
-    analysis_version: str
-    methodology_version: str
-    score_authority: str
-    assessed_market_count: int
-    excluded_market_count: int = 0
-    mean_mfi_across_assessed_markets: float
-    overall_statistics: MFIStatisticalSummary
-    dimension_profile_mean: float
-    dimensions: List[MFIDimensionProfile]
-    markets: List[MFIMarketProfile]
-    priority_dimension_names: List[str]
-    priority_market_names: List[str]
-    limitations: List[MFILimitation] = Field(default_factory=list)
-    metric_ledger: Dict[str, MFIMetricLedgerEntry] = Field(default_factory=dict)
-    tables: MFIDeterministicTables
-
-
-# ============================================================================
-# MFI 2.0 STRUCTURED NARRATIVE AND QA
-# ============================================================================
-
-
-MFIContextRetrieverState = Literal[
-    "completed",
-    "no_results",
-    "failed",
-    "not_attempted",
-]
-MFIContextOverallState = Literal[
-    "available",
-    "no_results",
-    "retrieval_failed",
-    "classification_failed",
-    "no_accepted_statements",
-    "not_attempted",
-]
-MFIContextLimitationCode = Literal[
-    "context_retrieval_unavailable",
-    "context_partial_retrieval_unavailable",
-    "context_classification_unavailable",
-    "context_partial_classification_unavailable",
-]
-
-
-class MFIContextRetrieverStatus(BaseModel):
-    """Stable public outcome for one contextual-document provider."""
-
-    model_config = ConfigDict(frozen=True)
-
-    status: MFIContextRetrieverState
-    retrieved_document_count: int = Field(ge=0)
-
-
-class MFIContextStatus(BaseModel):
-    """Deterministic, provider-independent context availability disclosure."""
-
-    model_config = ConfigDict(frozen=True)
-
-    status: MFIContextOverallState
-    retrievers: Dict[str, MFIContextRetrieverStatus] = Field(default_factory=dict)
-    total_deduplicated_documents_retrieved: int = Field(ge=0)
-    statements_classified: int = Field(ge=0)
-    final_accepted_statements: int = Field(ge=0)
-    extraction_mode: Literal[
-        "not_started",
-        "llm",
-        "fallback",
-        "failed",
-        "not_applicable",
-        "offline",
-    ] = "not_started"
-    limitation_code: Optional[MFIContextLimitationCode] = None
-    classification_outcome: Literal["not_started", "completed", "degraded", "failed"] = "not_started"
-    unresolved_statement_count: int = Field(default=0, ge=0)
+class RevisionRef(Record):
+    unit_id: UUID
+    revision_id: UUID
+    content_sha256: Sha256
+
+
+class ReportSession(Record):
+    session_id: UUID
+    revision: RevisionNumber
+    created_at: AwareDatetime
+    updated_at: AwareDatetime
+    country: Nonempty
+    assessment_period: AssessmentPeriod
+    input: ArtifactRef
+    report_title: str | None = Field(default=None, max_length=200)
+    configuration_version: Nonempty
+    analytical_version: Nonempty
+    prompt_version: Nonempty
+    evidence_version_id: UUID | None = None
+    ordered_unit_ids: tuple[UUID, ...] = ()
+    active_unit_id: UUID | None = None
+    status: SessionStatus
+    active_operation_id: UUID | None = None
+    limitations: tuple[str, ...] = ()
+    current_report_snapshot_id: UUID | None = None
+    available_actions: tuple[str, ...] = ()
+    review_policy: Literal["slice", "full"] = "slice"
 
     @model_validator(mode="after")
-    def validate_context_status(self) -> "MFIContextStatus":
-        ordered = {
-            key: self.retrievers[key]
-            for key in sorted(self.retrievers, key=str.casefold)
-        }
-        object.__setattr__(self, "retrievers", ordered)
-        retrieved_sum = sum(
-            item.retrieved_document_count for item in ordered.values()
-        )
-        if retrieved_sum != self.total_deduplicated_documents_retrieved:
-            raise ValueError(
-                "total_deduplicated_documents_retrieved must equal the sum of "
-                "per-source retrieved_document_count values"
-            )
-        if self.final_accepted_statements > self.statements_classified:
-            raise ValueError(
-                "final_accepted_statements cannot exceed statements_classified"
-            )
-        failed_sources = sum(item.status == "failed" for item in ordered.values())
-        expected_limitation: Optional[str] = None
-        if self.status == "available" and (
-            self.final_accepted_statements < 1
-            or self.total_deduplicated_documents_retrieved < 1
+    def coherent(self):
+        if self.updated_at < self.created_at:
+            raise ValueError("updated_at precedes created_at")
+        if len(set(self.ordered_unit_ids)) != len(self.ordered_unit_ids):
+            raise ValueError("Review queue has duplicate unit identities")
+        if self.active_unit_id is not None and self.active_unit_id not in self.ordered_unit_ids:
+            raise ValueError("Active unit is outside the session queue")
+        if self.status == SessionStatus.COMPLETED and self.current_report_snapshot_id is None:
+            raise ValueError("Completed session requires a report snapshot")
+        if self.status == SessionStatus.DRAFTING and (
+            not self.evidence_version_id or not self.active_unit_id or not self.active_operation_id
         ):
-            raise ValueError(
-                "available context requires a retrieved document and accepted statement"
-            )
-        if self.status == "no_results":
-            if self.total_deduplicated_documents_retrieved or failed_sources:
-                raise ValueError("no_results requires zero documents and no failed source")
-            if self.statements_classified:
-                raise ValueError("no_results cannot contain classified statements")
-        elif self.status == "retrieval_failed":
-            if self.total_deduplicated_documents_retrieved or not failed_sources:
-                raise ValueError(
-                    "retrieval_failed requires zero documents and a failed source"
-                )
-            if self.statements_classified:
-                raise ValueError("retrieval_failed cannot contain classified statements")
-            expected_limitation = "context_retrieval_unavailable"
-        elif self.status == "classification_failed":
-            if self.total_deduplicated_documents_retrieved < 1:
-                raise ValueError("classification_failed requires retrieved documents")
-            if self.final_accepted_statements:
-                raise ValueError(
-                    "classification_failed cannot contain accepted statements"
-                )
-            expected_limitation = "context_classification_unavailable"
-        elif self.status == "no_accepted_statements":
-            if self.total_deduplicated_documents_retrieved < 1:
-                raise ValueError(
-                    "no_accepted_statements requires retrieved documents"
-                )
-            if self.final_accepted_statements:
-                raise ValueError(
-                    "no_accepted_statements cannot contain accepted statements"
-                )
-        elif self.status == "not_attempted":
-            if self.total_deduplicated_documents_retrieved:
-                raise ValueError("not_attempted cannot contain retrieved documents")
-            if self.statements_classified or any(
-                item.status != "not_attempted" for item in ordered.values()
-            ):
-                raise ValueError(
-                    "not_attempted requires every source and classifier to be unattempted"
-                )
+            raise ValueError("Drafting requires frozen evidence, active unit and operation")
+        return self
+
+
+class ReviewUnit(Record):
+    session_id: UUID
+    unit_id: UUID
+    revision: RevisionNumber
+    kind: Literal["dimension", "market", "country_context", "executive_summary"]
+    title: Nonempty
+    dimension_id: str | None = None
+    market_key: MarketKey | None = None
+    drafting_position: int = Field(ge=0)
+    document_position: int = Field(ge=0)
+    scope_instructions: tuple[str, ...] = ()
+    status: UnitStatus
+    working_revision_id: UUID | None = None
+    confirmed_revision_id: UUID | None = None
+    evidence_version_id: UUID
+    dependencies: tuple[RevisionRef, ...] = ()
+    dependency_tracking_complete: bool = False
+    invalidation_reasons: tuple[str, ...] = ()
+    history_revision_ids: tuple[UUID, ...] = ()
+    evidence_artifact_ids: tuple[UUID, ...] = ()
+    working_comment: str = Field(default="", max_length=10_000)
+    summary_refresh_required: bool = False
+
+    @model_validator(mode="after")
+    def identities(self):
+        if (self.kind == "market") != (self.market_key is not None):
+            raise ValueError("Only market units require a stable market_key")
+        if (self.kind == "dimension") != (self.dimension_id is not None):
+            raise ValueError("Only dimension units require dimension_id")
+        if self.status == UnitStatus.CONFIRMED and not self.confirmed_revision_id:
+            raise ValueError("Confirmed unit requires an immutable confirmed revision")
         if (
-            expected_limitation is None
-            and failed_sources
-            and self.total_deduplicated_documents_retrieved
+            self.status in {UnitStatus.REVIEW, UnitStatus.NEEDS_REVIEW}
+            and not self.working_revision_id
         ):
-            expected_limitation = "context_partial_retrieval_unavailable"
-        if self.unresolved_statement_count:
-            if self.classification_outcome != "degraded" or not self.total_deduplicated_documents_retrieved:
-                raise ValueError("Unresolved classification requires a degraded result and retrieved documents")
-            expected_limitation = "context_partial_classification_unavailable"
-        if self.limitation_code != expected_limitation:
-            raise ValueError(
-                "limitation_code is inconsistent with the context outcome"
-            )
+            raise ValueError("Review requires working text")
+        dependency_ids = [d.unit_id for d in self.dependencies]
+        if self.unit_id in dependency_ids or len(dependency_ids) != len(set(dependency_ids)):
+            raise ValueError("Narrative dependencies must be distinct upstream units")
         return self
 
 
-class MFIReleaseControl(BaseModel):
-    """Immutable deployment-control snapshot attached to an MFI run."""
+class SourceRecord(Record):
+    source_id: UUID
+    provider: Literal["seerist", "reliefweb"]
+    provider_document_id: Nonempty
+    title: Nonempty
+    url: SafeUrl | None
+    published_date: date | None
+    retrieved_at: AwareDatetime
+    event_period: AssessmentPeriod | None = None
+    quality: Literal["full_text", "metadata_only"]
+    article: ArtifactRef | None
+    material_key: Sha256 | None = None
+    quality_limitations: tuple[str, ...] = ()
 
-    analysis_version: str
-    enabled: bool
-    configuration_status: Literal[
-        "configured",
-        "default_disabled",
-        "invalid",
+    @model_validator(mode="after")
+    def text_quality(self):
+        if self.quality == "full_text" and self.article is None:
+            raise ValueError("Full-text source requires stored article content")
+        return self
+
+
+class SourceOutcome(Record):
+    outcome_id: UUID
+    revision: RevisionNumber
+    provider: Literal["seerist", "reliefweb"]
+    status: Literal["succeeded", "no_results", "failed"]
+    request_scope: Nonempty
+    attempt: int = Field(ge=1)
+    completed_at: AwareDatetime
+    sources: tuple[SourceRecord, ...] = ()
+    diagnostic_code: str | None = None
+    attempt_id: UUID | None = None
+    configuration: dict = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def outcome(self):
+        if self.status == "succeeded" and not self.sources:
+            raise ValueError("Empty successful retrieval must be no_results")
+        if self.status in {"no_results", "failed"} and self.sources:
+            raise ValueError("Only succeeded outcomes contain accepted source snapshots")
+        if (self.status == "failed") != (self.diagnostic_code is not None):
+            raise ValueError("Failure requires a diagnostic code; empty success is not failure")
+        if any(s.provider != self.provider for s in self.sources):
+            raise ValueError("Source provider does not match outcome provider")
+        return self
+
+
+class SupportingPassage(Record):
+    source_id: UUID
+    quote: Nonempty
+    locator: str | None = None
+
+
+class ContextFinding(Record):
+    finding_id: UUID
+    statement: Nonempty
+    source_ids: tuple[UUID, ...] = Field(min_length=1)
+    supporting_passages: tuple[SupportingPassage, ...] = ()
+    source_dates: tuple[date, ...] = ()
+    event_period: AssessmentPeriod | None = None
+    assessment_period: AssessmentPeriod
+    geographic_scope: Nonempty
+    market_keys: tuple[MarketKey, ...] = ()
+    dimension_ids: tuple[str, ...] = ()
+    relevance_reason: Nonempty
+    evidence_role: Literal["direct_fact", "corroboration", "possible_explanation"]
+    contradictions: tuple[str, ...] = ()
+    limitations: tuple[str, ...] = ()
+
+    @model_validator(mode="after")
+    def passage_sources(self):
+        if any(p.source_id not in self.source_ids for p in self.supporting_passages):
+            raise ValueError("Supporting passage must reference a finding source")
+        return self
+
+
+class AcknowledgedFailure(Record):
+    outcome_id: UUID
+    outcome_revision: RevisionNumber
+    request_id: UUID
+    actor: Literal["analyst"] = "analyst"
+    decided_at: AwareDatetime
+    decision: Literal["continue_available"] = "continue_available"
+    available_source_ids: tuple[UUID, ...]
+
+
+class PreparationChecks(Record):
+    analysis_complete: bool
+    sources_resolved: bool
+    context_complete: bool
+    applicable_figures_complete: bool
+    artifacts_verified: bool
+
+
+class FigureEvidence(Record):
+    figure_id: Nonempty
+    status: Literal["ready", "not_applicable"]
+    image: ArtifactRef | None = None
+    input_data: ArtifactRef | None = None
+    reason: str | None = None
+
+    @model_validator(mode="after")
+    def applicability(self):
+        if self.status == "ready" and (self.image is None or self.input_data is None):
+            raise ValueError("Ready figure requires image and exact input data")
+        if self.status == "not_applicable" and (not self.reason or self.image is not None):
+            raise ValueError("Not applicable figure requires a reason and no image")
+        return self
+
+
+class RelevanceMapping(Record):
+    unit_id: UUID
+    source_ids: tuple[UUID, ...] = ()
+    finding_ids: tuple[UUID, ...] = ()
+    figure_ids: tuple[str, ...] = ()
+    artifact_ids: tuple[UUID, ...] = ()
+
+
+class EvidenceManifest(Record):
+    evidence_version_id: UUID
+    session_id: UUID
+    created_at: AwareDatetime
+    input_sha256: Sha256
+    analytical_profile: ArtifactRef
+    analytical_version: Nonempty
+    source_outcomes: tuple[SourceOutcome, ...]
+    findings: tuple[ContextFinding, ...] = ()
+    figures: tuple[FigureEvidence, ...] = ()
+    numerical_tables: tuple[ArtifactRef, ...] = ()
+    relevance: tuple[RelevanceMapping, ...] = ()
+    preparation: PreparationChecks
+    acknowledged_failures: tuple[AcknowledgedFailure, ...] = ()
+    citations: tuple[SourceCitation, ...] = ()
+    limitations: tuple[str, ...] = ()
+    context_analysis: ArtifactRef | None = None
+    context_policy: Literal["preanalysis-v1", "integrated-drafting-v1"] = "integrated-drafting-v1"
+    preparation_artifacts: tuple[ArtifactRef, ...] = ()
+    unit_plan: tuple[ReviewUnit, ...] = ()
+
+    @model_validator(mode="after")
+    def frozen_ready(self):
+        if self.context_policy == "integrated-drafting-v1" and (
+            self.context_analysis or self.findings
+        ):
+            raise ValueError("Integrated context retains sources, not preclassified findings")
+        if not all(self.preparation.model_dump(exclude={"schema_version"}).values()):
+            raise ValueError("Unfinished preparation cannot be published as frozen evidence")
+        if sorted(o.provider for o in self.source_outcomes) != ["reliefweb", "seerist"]:
+            raise ValueError("Evidence requires exactly one outcome per source provider")
+        sources = [s for o in self.source_outcomes for s in o.sources]
+        ids = {s.source_id for s in sources}
+        if len(ids) != len(sources):
+            raise ValueError("Duplicate source identity")
+        failures = {
+            (o.outcome_id, o.revision) for o in self.source_outcomes if o.status == "failed"
+        }
+        acks = {(a.outcome_id, a.outcome_revision) for a in self.acknowledged_failures}
+        if failures != acks or len(acks) != len(self.acknowledged_failures):
+            raise ValueError("Each failed source version requires its exact continue decision")
+        if any(set(a.available_source_ids) != ids for a in self.acknowledged_failures):
+            raise ValueError("Failure acknowledgment must capture the exact available sources")
+        full_text = {s.source_id for s in sources if s.quality == "full_text"}
+        if any(not set(f.source_ids) <= full_text for f in self.findings):
+            raise ValueError("Findings require full-text sources in this evidence version")
+        if {c.source_id for c in self.citations} != ids:
+            raise ValueError("Citation catalog must cover the exact source snapshot")
+        if len({c.label for c in self.citations}) != len(self.citations) or len(
+            self.citations
+        ) != len(ids):
+            raise ValueError("Citation catalog identities and labels must be unique")
+        finding_ids, figure_ids = (
+            {f.finding_id for f in self.findings},
+            {f.figure_id for f in self.figures},
+        )
+        if len(finding_ids) != len(self.findings) or len(figure_ids) != len(self.figures):
+            raise ValueError("Evidence findings and figures require unique identities")
+        for mapping in self.relevance:
+            if (
+                not set(mapping.source_ids) <= ids
+                or not set(mapping.finding_ids) <= finding_ids
+                or not set(mapping.figure_ids) <= figure_ids
+            ):
+                raise ValueError("Relevance mapping references unknown evidence")
+        if self.unit_plan:
+            unit_ids = {u.unit_id for u in self.unit_plan}
+            if len(unit_ids) != len(self.unit_plan) or any(
+                u.evidence_version_id != self.evidence_version_id or u.session_id != self.session_id
+                for u in self.unit_plan
+            ):
+                raise ValueError("Unit plan must belong to this session and evidence version")
+            if any(m.unit_id not in unit_ids for m in self.relevance):
+                raise ValueError("Relevance mapping references an unknown unit")
+            refs = [
+                self.analytical_profile,
+                *self.numerical_tables,
+                *self.preparation_artifacts,
+                *(ref for f in self.figures for ref in (f.image, f.input_data) if ref),
+                *(source.article for source in sources if source.article),
+            ]
+            if self.context_analysis:
+                refs.append(self.context_analysis)
+            artifact_ids = {ref.artifact_id for ref in refs}
+            if any(not set(m.artifact_ids) <= artifact_ids for m in self.relevance):
+                raise ValueError("Relevance mapping references an unknown artifact")
+        return self
+
+
+class TextRevision(Record):
+    revision_id: UUID
+    unit_id: UUID
+    parent_revision_id: UUID | None
+    origin: Literal["initial_model", "rewrite", "human_edit", "reopen"]
+    document: CanonicalDocument
+    plain_text: str
+    markdown: str
+    content_sha256: Sha256
+    created_at: AwareDatetime
+    comment: str | None = None
+    document_artifact: ArtifactRef | None = None
+
+    @model_validator(mode="after")
+    def deterministic(self):
+        if self.content_sha256 != content_hash(self.document) or (
+            self.plain_text,
+            self.markdown,
+        ) != projections(self.document):
+            raise ValueError("Revision projections and hash must match canonical content")
+        if self.origin == "rewrite" and not (self.comment and self.comment.strip()):
+            raise ValueError("Rewrite revision preserves the separate analyst comment")
+        return self
+
+
+class ConfirmationEvent(Record):
+    confirmation_id: UUID
+    request_id: UUID
+    session_id: UUID
+    unit_id: UUID
+    revision_id: UUID
+    content_sha256: Sha256
+    session_revision: RevisionNumber
+    evidence_version_id: UUID
+    dependencies: tuple[RevisionRef, ...]
+    actor: Literal["analyst"] = "analyst"
+    confirmed_at: AwareDatetime
+
+
+class Operation(Record):
+    failure_diagnostic: ModelFailureDiagnostic | None = None
+    report_snapshot_id: UUID | None = None
+    report_job_id: UUID | None = None
+    review_action_id: UUID | None = None
+    revision: RevisionNumber = 0
+    operation_id: UUID
+    session_id: UUID
+    request_id: UUID
+    kind: Literal[
+        "prepare",
+        "preparation_continue",
+        "context_retry",
+        "draft",
+        "rewrite",
+        "confirm",
+        "reopen",
+        "assemble",
+        "export",
     ]
-    service_name: str = "mfi-drafter"
-    deployment_revision: Optional[str] = None
+    expected_session_revision: RevisionNumber
+    unit_id: UUID | None = None
+    expected_unit_revision: RevisionNumber | None = None
+    evidence_version_id: UUID | None = None
+    dependencies: tuple[RevisionRef, ...] = ()
+    status: Literal[
+        "pending", "running", "awaiting_human", "succeeded", "failed", "uncertain", "obsolete"
+    ]
+    attempt: int = Field(ge=1)
+    retry_of: UUID | None = None
+    started_at: AwareDatetime | None = None
+    ended_at: AwareDatetime | None = None
+    deadline: AwareDatetime | None = None
+    ownership_token: UUID | None = None
+    model_call_ids: tuple[UUID, ...] = ()
+    failure_class: str | None = None
+    input_artifacts: tuple[ArtifactRef, ...] = ()
+    output_artifacts: tuple[ArtifactRef, ...] = ()
+    external_started: bool = False
+
+    @model_validator(mode="after")
+    def lifecycle(self):
+        if self.status == "running" and (
+            not self.ownership_token or not self.started_at or not self.deadline
+        ):
+            raise ValueError("Running operation requires ownership, start and deadline")
+        if self.status in {"failed", "uncertain"} and not self.failure_class:
+            raise ValueError("Failed/uncertain operation requires normalized failure class")
+        if self.status == "succeeded" and not self.ended_at:
+            raise ValueError("Succeeded operation requires completion timestamp")
+        return self
 
 
-# ============================================================================
-# PYDANTIC MODELS (API)
-# ============================================================================
+class ModelSettingsSnapshot(Record):
+    api_backend: BackendSlug | None = None
+    api_version: str | None = None
+    reasoning_effort: str | None = None
+    response_schema_version: str | None = None
+    location: str | None = None
+    timeout_seconds: int | None = Field(default=None, gt=0)
+    sdk_attempts: int = Field(default=1, ge=1, le=1)
+    profile: Literal["mfi_draft", "mfi_rewrite"]
+    provider_version: Nonempty
+    model_id: Nonempty
+    temperature: float = Field(ge=0, le=2)
+    max_output_tokens: int = Field(gt=0)
 
-class LightMFIReportOutput(BaseModel):
-    """Section-level reports do not claim legacy per-claim QA certification."""
-    model_config = ConfigDict(extra="allow")
-    run_id: str
-    workflow_revision: Literal["mfi-light-v1"]
-    narrative_schema_version: Literal["3.0"]
-    analysis_schema_version: Literal["2.1"]
+
+class PromptCallRecord(Record):
+    failure_diagnostic: ModelFailureDiagnostic | None = None
+    call_id: UUID
+    operation_id: UUID
+    unit_id: UUID | None = None
+    context_batch_id: UUID | None = None
+    template_version: Nonempty
+    model_settings: ModelSettingsSnapshot
+    evidence_version_id: UUID
+    source_ids: tuple[UUID, ...]
+    dependencies: tuple[RevisionRef, ...]
+    request_fingerprint: Sha256
+    request: ArtifactRef
+    response: ArtifactRef | None = None
+    attempt: int = Field(ge=1)
+    retry_of: UUID | None = None
+    input_tokens: int | None = Field(default=None, ge=0)
+    output_tokens: int | None = Field(default=None, ge=0)
+    latency_ms: int | None = Field(default=None, ge=0)
+    finish_reason: str | None = None
+    failure_class: str | None = None
+
+    @model_validator(mode="after")
+    def target(self):
+        if (self.unit_id is None) == (self.context_batch_id is None):
+            raise ValueError("A call has exactly one unit or context batch target")
+        return self
+
+
+class ReportUnitInput(Record):
+    unit: ReviewUnit
+    confirmation: ConfirmationEvent
+    canonical_document: ArtifactRef
+
+
+class ReportInputs(Record):
+    snapshot_id: UUID
+    session_id: UUID
+    report_version: int = Field(ge=1)
+    session_revision: RevisionNumber
+    evidence_version_id: UUID
+    evidence_sha256: Sha256
+    title: str
     country: str
-    light_narrative: Dict[str, Any]
-    review_reports: Dict[str, Any]
-    report_blocks: List[ReportBlock]
-    generation_diagnostics: Dict[str, Any]
-    llm_diagnostics: LLMRunDiagnostics
-    success: bool = True
+    assessment_period: AssessmentPeriod
+    configuration_version: str
+    analytical_version: str
+    units: tuple[ReportUnitInput, ...] = Field(min_length=1)
+    preparation: AnalyticalPreparation
+    citations: tuple[SourceCitation, ...]
+    limitations: tuple[str, ...]
+    identity_sha256: Sha256
+    block_version: Literal["mfi-report-blocks-v1"] = "mfi-report-blocks-v1"
+    template_version: Literal["mfi-report-template-v1"] = "mfi-report-template-v1"
+    renderer_version: Literal["mfi-docx-v1"] = "mfi-docx-v1"
+    created_at: AwareDatetime
 
 
-class MFIReportStatusOutput(BaseModel):
-    """Status of an in-progress report; phase progress is in metadata.generation_diagnostics."""
-    run_id: str
-    status: Literal["pending", "running", "completed", "failed", "interrupted"]
-    current_node: Optional[str] = None
-    progress_pct: int = 0
-    warnings: List[str] = Field(default_factory=list)
-    metadata: Dict[str, Any] = Field(default_factory=dict)
-    error: Optional[str] = None
-    traceback: Optional[str] = None
+class ReportSnapshot(Record):
+    snapshot_id: UUID
+    session_id: UUID
+    report_version: int = Field(ge=1)
+    session_revision: RevisionNumber
+    evidence_version_id: UUID
+    confirmed_revisions: tuple[RevisionRef, ...] = Field(min_length=1)
+    report_blocks: ArtifactRef
+    citations: tuple[SourceCitation, ...]
+    annex_coverage: ArtifactRef
+    created_at: AwareDatetime
+    exports: tuple[ArtifactRef, ...] = ()
+    provenance: ReportInputs | None = None
+
+
+class ReportExport(Record):
+    export_id: UUID
+    session_id: UUID
+    snapshot_id: UUID
+    operation_id: UUID
+    artifact: ArtifactRef
+    filename: str = Field(pattern=r"^mfi-report-v[1-9][0-9]*-[0-9a-f-]{36}\.docx$")
+    created_at: AwareDatetime
+
+
+class ReportOutput(Record):
+    inputs: ReportInputs
+    snapshot: ReportSnapshot | None = None
+    current: bool
+    exports: tuple[ReportExport, ...] = ()
+    unavailable_export_ids: tuple[UUID, ...] = ()
+
+
+class ReportStatus(Record):
+    eligible: bool
+    blocking_reason: str | None = None
+    current_snapshot_id: UUID | None = None
+    outputs: tuple[ReportOutput, ...]
+    next_cursor: str | None = None
+    active_operation: Operation | None = None
+    retry_operations: tuple[Operation, ...] = ()
+
+
+class ReportPreview(Record):
+    output: ReportOutput
+    document: ReportDocument
+
+
+class Issue(Record):
+    code: str
+    message: str
+    field: str | None = None
+
+
+class ApiError(Record):
+    code: str
+    message: str
+    request_id: UUID | None = None
+    retryable: bool = False
+    issues: tuple[Issue, ...] = ()
+    latest_session_revision: RevisionNumber | None = None
+    latest_unit_revision: RevisionNumber | None = None
+    implementation_phase: str | None = None
+
+
+class ErrorResponse(Record):
+    error: ApiError
+
+
+class Command(Record):
+    request_id: UUID
+    expected_session_revision: RevisionNumber
+
+
+class UnitCommand(Command):
+    expected_unit_revision: RevisionNumber
+
+
+class SaveDraft(UnitCommand):
+    document: CanonicalDocument
+    expected_review_id: UUID | None = None
+    comment: str = Field(default="", max_length=10_000)
+
+
+class StartDraft(Command):
+    max_units: Literal[1, 2] = 2
+
+
+class ConfirmUnit(SaveDraft):
+    expected_evidence_version_id: UUID
+    dependencies: tuple[RevisionRef, ...]
+
+
+class RewriteUnit(ConfirmUnit):
+    comment: str = Field(min_length=1, max_length=10_000)
+
+    @model_validator(mode="after")
+    def not_blank(self):
+        if not self.comment.strip():
+            raise ValueError("Rewrite comment cannot be blank")
+        return self
+
+
+class ReopenUnit(UnitCommand):
+    confirmed_revision_id: UUID
+    expected_evidence_version_id: UUID
+    dependencies: tuple[RevisionRef, ...]
+    suspended_unit_id: UUID | None = None
+    suspended_review: ConfirmUnit | None = None
+
+
+class ReviewAction(Record):
+    action: Literal["confirm", "rewrite", "reopen"]
+    request_id: UUID
+    review_id: UUID | None
+    unit_id: UUID
+
+
+class FailedSourceVersion(Record):
+    outcome_id: UUID
+    revision: RevisionNumber
+
+
+class SourceDecision(Command):
+    decision: Literal["retry_failed", "continue_available"]
+    failed_sources: tuple[FailedSourceVersion, ...] = Field(min_length=1)
+
+
+class RetryOperation(Command):
+    expected_operation_attempt: int = Field(ge=1)
+
+
+class ExportRequest(Command):
+    report_snapshot_id: UUID
+    format: Literal["docx"] = "docx"
+
+
+class CreateSession(Record):
+    report_title: str | None = Field(default=None, max_length=200)
+    request_id: UUID
+    validated_input_id: UUID
+    input_sha256: Sha256
+
+
+class ValidationPreview(Record):
+    validation_id: UUID | None
+    valid: bool
+    input_sha256: Sha256
+    country: str | None = None
+    assessment_period: AssessmentPeriod | None = None
+    assessed_market_count: int | None = Field(default=None, ge=0)
+    market_keys: tuple[MarketKey, ...] = ()
+    issues: tuple[Issue, ...] = ()
+    warnings: tuple[Issue, ...] = ()
+    excluded_market_count: int = Field(default=0, ge=0)
+
+
+class AcceptedOperation(Record):
+    request_id: UUID
+    session_id: UUID
+    operation_id: UUID
+    session_revision: RevisionNumber
+    replayed: bool = False
+
+
+class SavedDraft(Record):
+    request_id: UUID
+    session_revision: RevisionNumber
+    unit_revision: RevisionNumber
+    working_revision: TextRevision
+    replayed: bool = False
+
+
+class ConfirmedUnit(Record):
+    request_id: UUID
+    session_revision: RevisionNumber
+    unit_revision: RevisionNumber
+    confirmed_revision: TextRevision
+    confirmation: ConfirmationEvent
+    next_operation_id: UUID | None
+    replayed: bool = False
+
+
+class SessionList(Record):
+    sessions: tuple[ReportSession, ...]
+    next_cursor: str | None = None
+
+
+class SessionOperations(Record):
+    operations: tuple[Operation, ...]
+    next_cursor: str | None = None
+
+
+class UnitDetail(Record):
+    unit: ReviewUnit
+    working_revision: TextRevision | None
+    confirmed_revision: TextRevision | None
+    review_id: UUID | None = None
+    history: tuple[TextRevision, ...] = ()
+
+
+class ProofRequest(Record):
+    document: CanonicalDocument
+    sources: tuple[SourceCitation, ...]
+
+    @model_validator(mode="after")
+    def known_sources(self):
+        validate_citations(self.document, self.sources)
+        return self
+
+
+class ProofResult(Record):
+    scope: Literal["stateless_editor_proof"] = "stateless_editor_proof"
+    document: CanonicalDocument
+    content_sha256: Sha256
+    plain_text: str
+    markdown: str
+    blocks: tuple[RichReportBlock, ...]
+
+
+class ContractCatalog(Record):
+    """Included in OpenAPI so stored record consumers share the same schema definitions."""
+
+    session: ReportSession
+    evidence: EvidenceManifest
+    unit: ReviewUnit
+    revision: TextRevision
+    confirmation: ConfirmationEvent
+    operation: Operation
+    prompt_call: PromptCallRecord
+    snapshot: ReportSnapshot

@@ -13,7 +13,6 @@ from app.shared.llm import (
     market_monitor_profile,
 )
 from app.shared.llm import tracing
-from app.services.mfi_drafter import router
 
 
 @pytest.fixture(autouse=True)
@@ -76,14 +75,6 @@ def test_market_monitor_profile_keeps_its_settings(monkeypatch) -> None:
     monkeypatch.setenv("LLM_MAX_OUTPUT_TOKENS", "4096")
     assert market_monitor_profile().max_output_tokens == 4096
 
-
-def test_light_mfi_profile_is_independent_of_legacy_model_timeouts(monkeypatch) -> None:
-    monkeypatch.setenv("MFI_DRAFTER_ANALYSIS_VERSION", "2")
-    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "invalid")
-    assert router._require_enabled_release_control().enabled
-    assert router.light_runtime_status()["timeout"] == 600
-    assert router.light_runtime_status()["sdk_retries"] == 0
-    assert llm_runtime_status().configuration_status == "invalid"
 
 
 def test_runtime_status_exposes_only_sanitized_settings(monkeypatch) -> None:

@@ -1,0 +1,2 @@
+# Install optional provider packages in a SEPARATE runtime.
+-r requirements.lock

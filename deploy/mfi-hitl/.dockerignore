@@ -1,0 +1,11 @@
+*
+!app/
+!app/**
+!locks/
+!locks/**
+!Dockerfile
+**/__pycache__/
+**/tests/
+**/.env*
+**/*.pyc
+

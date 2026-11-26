@@ -1,0 +1,153 @@
+{
+  "round": 7,
+  "source_commit": "0c143c40281155e2be54725848508d9ab2d9de48",
+  "source_branch": "VAM-LLM-Sep2026",
+  "starting_commit": "c6df8bc220142e42de2240cd95bf29d42e8ce0ba",
+  "branch": "codex/round-07",
+  "implementation_commits": [
+    "dc2358ced6b09b4a9a151f523a35b53bdbb8181a",
+    "1f45e03a786133710a3665fc64609e6185c3de88",
+    "7e978fbd4dc6226d9cefbe2d8c927cd0865505a9",
+    "503bbc8ae7b1edc7761bb93ae6306ed537665201"
+  ],
+  "selective_reference_reuse": [],
+  "reference_note": "No new source transfer from the read-only reference in Round 7. Existing retained analytical code and earlier transfer manifests remain authoritative.",
+  "new_implementation": [
+    "Locked setup and explicit real-provider local startup with owned native processes/readiness",
+    "Opt-in serial static/core/provider/parity/browser/native gates with fresh evidence and accurate failure statuses",
+    "Native boundary/PID/death receipts, storage/transaction faults and late-result fencing",
+    "Coherent stopped-service code/locks/domain/checkpoints/artifact backup and isolated restore",
+    "Full controlled source/review restarts and two-tab replay/conflict checks",
+    "Read-only practical measurements with unknown usage and human decisions explicit",
+    "A01–A21 traceability, live trial procedure and pending M3 record",
+    "Isolated Word/Poppler fallback with source/PDF/page provenance and task-owned Word process receipts"
+  ],
+  "existing_mvp_reuse": [
+    "API/worker entry points and strict Settings/environment loading",
+    "tests/browser_processes.py and tests/subprocess_support.py native helpers",
+    "Existing source/context/draft/full-review/report recovery tests and fixture providers",
+    "SQLite backup API and verified LocalArtifacts tree",
+    "Existing pinned analytical capture/comparison tooling",
+    "Existing hidden Word/Poppler renderer and rich report fixtures"
+  ],
+  "not_transferred": [
+    "Legacy Streamlit/dispatcher",
+    "Reference execution/configuration or private credentials",
+    "Cloud adapters, provisioning or deployment"
+  ],
+  "compatibility": {
+    "domain_schema": 1,
+    "application_id": "0x4D464932",
+    "checkpoint_namespaces": [
+      "mfi-preparation-v1",
+      "mfi-preparation-v2",
+      "mfi-review-slice-v1",
+      "mfi-full-review-v1"
+    ],
+    "api_and_document_schema": "v1 unchanged",
+    "code_only_incompatible_rollback": "unsupported",
+    "migration": "none"
+  },
+  "lock_sha256": {
+    "backend/uv.lock": "7cb9301c5f0d51653e921381df00909cab9bf860ec25ebe9b805f02fd099c666",
+    "frontend/package-lock.json": "450e038d4aefba0a38e3eae6863433de031112bbf3961cf3c36f1e7e57391712",
+    "backend/app/shared/cloud/gcp/requirements.lock": "43dffc938aa84ac68c1c995d4dee06fc454dd64036542b5e306ba0180f95cfe2"
+  },
+  "implementation_files": [
+    {
+      "path": "backend/app/shared/cloud/gcp/preflight.py",
+      "sha256": "7cf4b069f9bab765c7de8ea83a595f308dc750b7d0b481c0983699ebe7634989"
+    },
+    {
+      "path": "backend/app/shared/cloud/local/artifacts.py",
+      "sha256": "b220a3731a2f6efb08ebe53819eee1e77d8fe19bc61aebf79f8d4c55521b5310"
+    },
+    {
+      "path": "backend/app/worker.py",
+      "sha256": "e8b10448ed70361dc7ed865adea5381f6af253d48735fe557f828993299db84b"
+    },
+    {
+      "path": "backend/tests/browser_processes.py",
+      "sha256": "23d3be2ef86ecbed1bd51a6af450011a08c29cb039df355cb62c6515f9abd25a"
+    },
+    {
+      "path": "backend/tests/drafting_process.py",
+      "sha256": "7bd82f9e3457fcfcf19ce6d92042498115c4be66d88b417aeee0b0c4f0cae526"
+    },
+    {
+      "path": "backend/tests/qa_server.py",
+      "sha256": "919d54d998e1e660b75f75bfd4c51e01be3694b6da08e07d5ebcbd21a6905994"
+    },
+    {
+      "path": "backend/tests/subprocess_support.py",
+      "sha256": "ccd5d05fe655b92e93a27ef172a969248c7671fd561647f34e96e09306473b9a"
+    },
+    {
+      "path": "backend/tests/test_durability.py",
+      "sha256": "45abeb6c3cbafb350b648c0feb28e60930bb19f2383b299c835670600554acba"
+    },
+    {
+      "path": "backend/tests/test_environment.py",
+      "sha256": "94d570d9b34583d8b942619b251597c900302fbb3370abb6e2cc860ddcb93b26"
+    },
+    {
+      "path": "backend/tests/test_full_review_recovery.py",
+      "sha256": "56e37927fb9201feec7eb0dd4d96ff38970dbc2ae283c2b071074bc90475a58d"
+    },
+    {
+      "path": "backend/tests/test_local_acceptance.py",
+      "sha256": "1099ba629e80ddf69820f449f953181c52753fd693815f5ad83a2148a4e0e5a6"
+    },
+    {
+      "path": "backend/tests/test_report_recovery.py",
+      "sha256": "17ebe0912f635dff323f9d8840220c9b0c1b71cf6f133cacd5d6b56edf7272d8"
+    },
+    {
+      "path": "backend/tests/test_sources.py",
+      "sha256": "4315ee5ccc39a5172495887601e95365f1f46aca6d9e69625ca5ed14e1318b5f"
+    },
+    {
+      "path": "frontend/tests/browser/full-review.spec.ts",
+      "sha256": "004079275867c6d5051f1da297d6c619f22f73afa6e25bbd325f1a0c269d8a4f"
+    },
+    {
+      "path": "frontend/tests/browser/workspace.spec.ts",
+      "sha256": "4aaf10396a919d83bb2339b993bf4f773b7c4f64e70460c61bfa717d60c54de6"
+    },
+    {
+      "path": "scripts/check_mvp.py",
+      "sha256": "3c41768229689177d35b5dbf32c6099361a6e7d9352a597e3b71fd7eefd57e40"
+    },
+    {
+      "path": "scripts/local_bundle.py",
+      "sha256": "e5f6d9a95189f2dd90c86404bc846530f85c4f0c54b5a219b51506fff49b5ec6"
+    },
+    {
+      "path": "scripts/local_mvp.py",
+      "sha256": "03b2d0be6d35ae6e5ec4599c73f6db8db35058b745cf596a4fba0175596c2838"
+    },
+    {
+      "path": "scripts/local_runtime.py",
+      "sha256": "57582826d9fd574ef6615226c05179cfc5102f6d60b9c9b672eff232ebb1abf5"
+    },
+    {
+      "path": "scripts/setup_local.ps1",
+      "sha256": "64d2dfcf189c09b7b22f581f6b77f6f2a40f5ae15180f9a7502689de5f69a1b9"
+    },
+    {
+      "path": "scripts/trial_metrics.py",
+      "sha256": "d5d6eb7ebfa67c1110e7d8843184287830eb7ae745ede8ad6f1bc08eea2787a4"
+    },
+    {
+      "path": "scripts/verify_round02_parity.py",
+      "sha256": "10e0f10dbe71fcd536a6b26b679f293935396a2861716ac77de14443ed9af451"
+    },
+    {
+      "path": "scripts/render_docx_word.py",
+      "sha256": "42a7d102886b1189a4fea56e5c0a9a75e292081511f05724154d757568aea960"
+    }
+  ],
+  "live_scope": "P12.08/live P12.09/A21/M3 pending actual input, configuration readiness and analyst decisions",
+  "implementation_head": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+  "open_analytical_finding": "P12-ANALYTICAL-01; inherited calculation unchanged, scope decision pending. No pinned analytical outputs rewritten."
+}

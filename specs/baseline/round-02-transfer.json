@@ -1,0 +1,182 @@
+[
+  {
+    "source": "app/services/mfi_drafter/analysis.py",
+    "source_sha256": "755842f5a6560ffd52f29a06ac6a8d8b9e711426f4b5aeb7214f6e9a9edda1e8",
+    "destination": "backend/app/services/mfi_drafter/analysis.py"
+  },
+  {
+    "source": "app/services/mfi_drafter/coverage.py",
+    "source_sha256": "e10ae64de4cd365d7d3b07837fcc2d500f696f066a1ec77afd99fa2074944635",
+    "destination": "backend/app/services/mfi_drafter/coverage.py"
+  },
+  {
+    "source": "app/services/mfi_drafter/data_loader.py",
+    "source_sha256": "d9dd755b3c446861c6ede39366f93009bc3c855871ad01e466cb3aa6cb0289da",
+    "destination": "backend/app/services/mfi_drafter/data_loader.py"
+  },
+  {
+    "source": "app/services/mfi_drafter/evidence.py",
+    "source_sha256": "8ce66c95efc7906ba070dc8affdb828efbcae0c7738a1950e6d43421b8ecaa8b",
+    "destination": "backend/app/services/mfi_drafter/evidence.py"
+  },
+  {
+    "source": "app/services/mfi_drafter/facts.py",
+    "source_sha256": "103a94a0960214eff2041a14d8dfcf5199dc849b0b21b2ad6a8f62357f41ac71",
+    "destination": "backend/app/services/mfi_drafter/facts.py"
+  },
+  {
+    "source": "app/services/mfi_drafter/identity.py",
+    "source_sha256": "c002c7dcb9a81f07c59ba2fe807bb1929cfa363c7c9b06a716e62e656e38954c",
+    "destination": "backend/app/services/mfi_drafter/identity.py"
+  },
+  {
+    "source": "app/services/mfi_drafter/input_validation.py",
+    "source_sha256": "b0a43145b9506276e5a46b80dc28b339d2fac335d9550ec218970871301b6c09",
+    "destination": "backend/app/services/mfi_drafter/input_validation.py"
+  },
+  {
+    "source": "app/services/mfi_drafter/map_basemap.py",
+    "source_sha256": "9301c0f4af503e25813fd85aa5aa40429bc6834ac784d56f9f9119c5c5eb06ed",
+    "destination": "backend/app/services/mfi_drafter/map_basemap.py"
+  },
+  {
+    "source": "app/services/mfi_drafter/map_rendering.py",
+    "source_sha256": "16aea5c3dd1221f6a087634a2dfe394fc11e626f202ca99b60cfce28e6b4e310",
+    "destination": "backend/app/services/mfi_drafter/map_rendering.py"
+  },
+  {
+    "source": "app/services/mfi_drafter/methodology.py",
+    "source_sha256": "af4e000835d37eb347042ffceec386a0f34fe31ea4a7acedb020c1891034db83",
+    "destination": "backend/app/services/mfi_drafter/methodology.py"
+  },
+  {
+    "source": "app/services/mfi_drafter/reliable_contracts.py",
+    "source_sha256": "a4eb997b06dd195af778634b941e6d16e70773de8fb10cca2e959ab5cf46aa45",
+    "destination": "backend/app/services/mfi_drafter/reliable_contracts.py"
+  },
+  {
+    "source": "app/services/mfi_drafter/render_worker.py",
+    "source_sha256": "2ff49f3e22dbc36b167ee97a9f443977acba3e94ed66baf65cc236e1c76ea545",
+    "destination": "backend/app/services/mfi_drafter/render_worker.py"
+  },
+  {
+    "source": "app/services/mfi_drafter/table_projection.py",
+    "source_sha256": "b25eb5914e7a2a42eb9ff8fc1b516d20cf80554054c56c2faf914f68ca28dfb8",
+    "destination": "backend/app/services/mfi_drafter/table_projection.py"
+  },
+  {
+    "source": "app/services/mfi_drafter/visualization.py",
+    "source_sha256": "bd95b12182708b5e735c7a94c3ec8d7a42aa1479a4ff6107da92c3b29aed1c0e",
+    "destination": "backend/app/services/mfi_drafter/visualization.py"
+  },
+  {
+    "source": "app/services/mfi_drafter/schemas.py",
+    "source_sha256": "509ee2d6d3ec2e656b952ccbd440a257f5faee37562d68aa7f0c358a965d0f84",
+    "destination": "backend/app/services/mfi_drafter/analytical_schemas.py"
+  },
+  {
+    "source": "app/shared/documents/blocks.py",
+    "source_sha256": "d4172531f2de863e73eef6d22ea4b7ea0128fcc699a1ae9b583b46553cf77015",
+    "destination": "backend/app/shared/documents/blocks.py"
+  },
+  {
+    "source": "app/shared/countries.py",
+    "source_sha256": "20a1e42f86173c8fb8cc7268f48ac495b9e09d76debdae6275aa638b1cc6f5d2",
+    "destination": "backend/app/shared/countries.py"
+  },
+  {
+    "source": "app/services/mfi_drafter/assets/basemap/countries.geojson.gz",
+    "source_sha256": "2b5f18f7516793e50afab262ae68eb8a705781b393f7ccbcc0e0f5734d2e32bf",
+    "destination": "backend/app/services/mfi_drafter/assets/basemap/countries.geojson.gz"
+  },
+  {
+    "source": "app/services/mfi_drafter/assets/basemap/manifest.json",
+    "source_sha256": "a33e34d78228cbb87e6dc3249f54848c5aeba83ca5805d63d70aa67d9dca97cb",
+    "destination": "backend/app/services/mfi_drafter/assets/basemap/manifest.json"
+  },
+  {
+    "source": "app/services/mfi_drafter/assets/basemap/README.md",
+    "source_sha256": "440951295c77a8af91884e88b02a33f45c97d6093628a52270eb717d2d1511ab",
+    "destination": "backend/app/services/mfi_drafter/assets/basemap/README.md"
+  },
+  {
+    "source": "app/services/mfi_drafter/synthetic_fixtures.py",
+    "source_sha256": "2548ed23f1b7089344c5999bced92aa8b76e9c2100369cca740f5a53e6ecd0bb",
+    "destination": "backend/tests/fixtures/synthetic_mfi.py"
+  },
+  {
+    "source": "tests/test_mfi_analysis.py",
+    "source_sha256": "6138164d4696f42c7fbad82e59f19e7dc5135ff916b789b5add6cccb7a405c41",
+    "destination": "backend/tests/retained/test_mfi_analysis.py"
+  },
+  {
+    "source": "tests/test_mfi_identity.py",
+    "source_sha256": "604996db822909a78f947b20419be229fc112ee31be72692bed0d15ace96b0bb",
+    "destination": "backend/tests/retained/test_mfi_identity.py"
+  },
+  {
+    "source": "tests/test_mfi_coverage.py",
+    "source_sha256": "061cb91d44a31c713278bb6ce833630830c31e593eb4d23cca9d08337a68cfad",
+    "destination": "backend/tests/retained/test_mfi_coverage.py"
+  },
+  {
+    "source": "tests/test_mfi_methodology.py",
+    "source_sha256": "2ad1c40c009cfa3884d38660392f5442d6bbca9071d765ea3161df043248c640",
+    "destination": "backend/tests/retained/test_mfi_methodology.py"
+  },
+  {
+    "source": "tests/test_mfi_csv_validation.py",
+    "source_sha256": "73d90f67d4f712bbe21fadf9127c113afdf5f032289450156a4df15abaf120ee",
+    "destination": "backend/tests/retained/test_mfi_csv_validation.py"
+  },
+  {
+    "source": "tests/test_mfi_r0_synthetic.py",
+    "source_sha256": "4c52d3cb02ced109c71e4b39f804f9501e4a591b3c8f090ddff81e1c5db1740f",
+    "destination": "backend/tests/retained/test_mfi_r0_synthetic.py"
+  },
+  {
+    "source": "tests/test_mfi_r1_evidence_classification.py",
+    "source_sha256": "92e313f23bbb8e603eed5cce43d83ab4142c5c27b74ebdd69775dfd40d1fa6bf",
+    "destination": "backend/tests/retained/test_mfi_r1_evidence_classification.py"
+  },
+  {
+    "source": "tests/test_mfi_r2_aggregation_metadata.py",
+    "source_sha256": "7e7fb40ce63e925c1ce1a2ccd06f31ffe7cab7d0c5fca5f2a2ac2c714d21ed68",
+    "destination": "backend/tests/retained/test_mfi_r2_aggregation_metadata.py"
+  },
+  {
+    "source": "tests/test_mfi_r5_visualizations.py",
+    "source_sha256": "b7dc7f0ee6dfa419058676d83c5abfa681e8ed8e894e891ce649c3e1af8f5f55",
+    "destination": "backend/tests/retained/test_mfi_r5_visualizations.py"
+  },
+  {
+    "source": "tests/test_mfi_reliable_inputs.py",
+    "source_sha256": "463822bfe4a37d2af70a4e960ffee07928338d3460a69ef4490dc1670545a6dc",
+    "destination": "backend/tests/retained/test_mfi_reliable_inputs.py"
+  },
+  {
+    "source": "tests/test_mfi_response_resume.py",
+    "source_sha256": "5ed775ff491b5c253169627cf4caf20467a39f0020e87be9c732fa551958ffba",
+    "destination": "backend/tests/retained/test_mfi_response_resume.py"
+  },
+  {
+    "source": "tests/test_mfi_benchmark_regression.py",
+    "source_sha256": "dcc16d01b5825fba0b03ef37193f15c469cc48556e73949f663518745a9b628d",
+    "destination": "backend/tests/retained/test_mfi_benchmark_regression.py"
+  },
+  {
+    "source": "tests/test_mfi_map.py",
+    "source_sha256": "543e2908213c4568fac4d361aedc8d3872a5b6701066442c83889bdceadedf7f",
+    "destination": "backend/tests/retained/test_mfi_map.py"
+  },
+  {
+    "source": "tests/test_mfi_reliable_rendering.py",
+    "source_sha256": "1059acf1374c17eedde9671f083ca42e0722a9f4296dff4c07d795106eeb842c",
+    "destination": "backend/tests/retained/test_mfi_reliable_rendering.py"
+  },
+  {
+    "source": "tests/test_mfi_r6_table_projections.py",
+    "source_sha256": "af55692953c0bf0e73d19e8648b6e777d8ee083a34ed450386c110bef7a13c40",
+    "destination": "backend/tests/retained/test_mfi_r6_table_projections.py"
+  }
+]

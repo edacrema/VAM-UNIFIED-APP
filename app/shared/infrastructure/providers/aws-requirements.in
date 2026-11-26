@@ -1,0 +1,2 @@
+# Optional AWS Bedrock runtime dependency; kept outside core lock until AWS deploy.
+boto3>=1.37,<2

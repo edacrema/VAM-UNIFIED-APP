@@ -1,0 +1,904 @@
+{
+  "version": 1,
+  "tests": [
+    {
+      "id": "L-01",
+      "requirement": "Tools reject live execution, secrets, tampering, invented review and invalid provenance",
+      "category": "local_controlled",
+      "environment": "Isolated local QA; no cloud credentials or remote calls",
+      "prerequisites": [
+        "Python 3.12.4; pytest from existing core environment"
+      ],
+      "identities": [
+        "local test process"
+      ],
+      "resources": [
+        "qa/session-08/tools-01"
+      ],
+      "data": "Synthetic fixtures and immutable Git snapshots only",
+      "effects_cost": "Local CPU/files only; no cloud cost.",
+      "procedure": [
+        "Run scripts/tests/test_cloud_readiness.py through scripts/check_cloud_readiness.py; no service startup."
+      ],
+      "evidence": [
+        "JUnit, tool output/exit code, hashes of local logs"
+      ],
+      "success": [
+        "At least one test executed, no failures or skips, attempted sockets/subprocess forbidden in dry-run tests."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, budget threshold, invariant violation or unexpected provider call.",
+      "cleanup": "No services created. Preserve QA; delete nothing.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "passed",
+      "reason": "qa/session-08/shared-tools-01: 52 passed, zero skipped"
+    },
+    {
+      "id": "L-02",
+      "requirement": "Complete parameter/resource/test package and explicit production change inventory",
+      "category": "static",
+      "environment": "Isolated local QA; no cloud credentials or remote calls",
+      "prerequisites": [
+        "Base ed248d0 Git objects; package files"
+      ],
+      "identities": [
+        "local verifier"
+      ],
+      "resources": [
+        "working checkout; read-only VAM snapshot"
+      ],
+      "data": "Synthetic fixtures and immutable Git snapshots only",
+      "effects_cost": "Local files/Git only.",
+      "procedure": [
+        "Check and prepare both manifests offline; inventory the explicit shared-policy changes against final phase 7. Historical source command must still detect those changes."
+      ],
+      "evidence": [
+        "manifest validation, planned package, explicit changed protected files with before/after Git blob hashes"
+      ],
+      "success": [
+        "All changed production files explicitly listed; graphs, prompts, contracts, migrations and dependency locks unchanged; incomplete values stay blocked."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, budget threshold, invariant violation or unexpected provider call.",
+      "cleanup": "No resource lifecycle action.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "passed",
+      "reason": "qa/session-08/shared-final-01: explicit protected-file inventory and both manifests checked; configuration still incomplete"
+    },
+    {
+      "id": "L-03",
+      "requirement": "IaC fmt/validate and provider mock",
+      "category": "static",
+      "environment": "Isolated local QA; no cloud credentials or remote calls",
+      "prerequisites": [
+        "Terraform 1.9.8; locked Google 6.49.3 in local data directory; loopback port 9 closed"
+      ],
+      "identities": [
+        "local Terraform process with cloud variables removed"
+      ],
+      "resources": [
+        "IaC tracked files and copied provider cache"
+      ],
+      "data": "Synthetic fixtures and immutable Git snapshots only",
+      "effects_cost": "Local process/files only.",
+      "procedure": [
+        "Run existing check_packaging_iac.py with new QA output and backend disabled local cache; never real plan."
+      ],
+      "evidence": [
+        "fmt/validate/mock logs and hashes; no backend/state"
+      ],
+      "success": [
+        "All three checks pass; Scheduler paused; bounds match baseline."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, budget threshold, invariant violation or unexpected provider call.",
+      "cleanup": "Keep local provider cache and logs; no cloud cleanup.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "passed",
+      "reason": "qa/session-08/shared-iac-01: fmt/validate and 4 mock tests passed"
+    },
+    {
+      "id": "L-04",
+      "requirement": "Overlay, common lock and runtime identities remain intact",
+      "category": "local_controlled",
+      "environment": "Isolated local QA; no cloud credentials or remote calls",
+      "prerequisites": [
+        "Immutable VAM/HITL Git snapshots; existing same-checkout integration runtime"
+      ],
+      "identities": [
+        "synthetic metadata/OIDC fixtures"
+      ],
+      "resources": [
+        "new overlay; installed pinned environment"
+      ],
+      "data": "Synthetic fixtures and immutable Git snapshots only",
+      "effects_cost": "Local CPU/files; no service mutation.",
+      "procedure": [
+        "Build+verify overlay from ed248d0; check_packaging integrity/runtime/preserved; check_packaging_locks."
+      ],
+      "evidence": [
+        "provenance paths, no external network attempts, exact tenacity exception"
+      ],
+      "success": [
+        "10 integrity, 6 runtime and 4 preserved tests expected; 9.2.1 core vs 9.1.4 integration only."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, budget threshold, invariant violation or unexpected provider call.",
+      "cleanup": "Keep new overlay and receipts; source VAM untouched.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "passed",
+      "reason": "qa/session-08/shared-integrity-01, shared-runtime-01, shared-preserved-01: 10/6/4 passed"
+    },
+    {
+      "id": "R-01",
+      "requirement": "Read-only inventory of explicitly authorized project/account",
+      "category": "remote_read",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "D01–D04 explicit; separate read authorization and permitted output scope"
+      ],
+      "identities": [
+        "named organizational read-only operator, no ADC inference"
+      ],
+      "resources": [
+        "Run revisions/IAM, Tasks, Scheduler, SQL, bucket, registry, secrets metadata only"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "API reads and local evidence; audit-log/read charges possible.",
+      "procedure": [
+        "The user inspects only the selected project through Google Cloud Console and supplies non-secret identifiers/settings. No agent project access, gcloud or Cloud Shell is assumed."
+      ],
+      "evidence": [
+        "sanitized resource IDs, observed service accounts/subjects, image digests, applied configuration hashes, state of Scheduler"
+      ],
+      "success": [
+        "All targets belong to approved test environment; no inferred resource reuse; unknowns remain missing."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "A-01",
+      "requirement": "Public shared MFI product access with separate authenticated machine endpoints",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "D10–D12 defined; implemented/reviewed user policy; R-01"
+      ],
+      "identities": [
+        "two anonymous browsers; six distinct machine identities"
+      ],
+      "resources": [
+        "dedicated MFI API/session/upload/artifact/snapshot/export routes; private machine endpoints; private bucket"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud requests, CPU/SQL/GCS and possibly model/source charges; D15 cost monitoring and quota checks required; no monetary ceiling currently set.",
+      "procedure": [
+        "Check anonymous read/write/download of shared MFI resources through the dedicated API. Forged headers must not create individual identity. Direct machine calls without valid OIDC and direct private bucket access remain denied."
+      ],
+      "evidence": [
+        "HTTP outcomes, unchanged machine IAM bindings and OIDC rejection, shared workspace label without personal identity, no secret values"
+      ],
+      "success": [
+        "All product sessions are shared as approved in D12; machine and direct bucket access remain restricted. CORS is not treated as authentication."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "A-02",
+      "requirement": "Two anonymous browsers share real workflow without losing newer edits",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "A-01; public-shared-v1 on dedicated API; explicit frontend origin; organization-permitted public exposure"
+      ],
+      "identities": [
+        "two independent anonymous browsers; six distinct machine service accounts"
+      ],
+      "resources": [
+        "frontend, API, uploads/downloads"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud requests, CPU/SQL/GCS and possibly model/source charges; D15 cost monitoring and quota checks required; no monetary ceiling currently set.",
+      "procedure": [
+        "Create a synthetic session and verify both browsers can list, read and edit it without login or ownership cookies. Verify upload, snapshot and download. Save divergent drafts from the same revision: stale write must conflict; refresh permits a subsequent valid edit."
+      ],
+      "evidence": [
+        "redacted browser trace; principal/resource/action decision matrix; applied origin/auth configuration"
+      ],
+      "success": [
+        "No individual ownership or read-only sharing is claimed. Shared reads/writes succeed, stale writes conflict and confirmed revisions/exports remain immutable."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "A-03",
+      "requirement": "Cloud Run IAM and application OIDC both verified",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "R-01; approved test invocations and token issuance for named machine callers"
+      ],
+      "identities": [
+        "delivery and Scheduler email+numeric sub; wrong caller"
+      ],
+      "resources": [
+        "worker /execute, reconciler /reconcile and /dependencies"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud requests, CPU/SQL/GCS and possibly model/source charges; D15 cost monitoring and quota checks required; no monetary ceiling currently set.",
+      "procedure": [
+        "Invoke valid delivery and Scheduler paths separately; invalid audience/issuer/expired/missing/forged token and identity cases. Distinguish platform rejection from application response; inspect presence/verification result, never token."
+      ],
+      "evidence": [
+        "identity attestations, audience service URL, issuer accounts.google.com or https://accounts.google.com, signature/time checks and HTTP layer"
+      ],
+      "success": [
+        "Legitimate signed token reaches application and passes unchanged verifier; invalid token never reaches domain. If platform strips a signature, stop and design a reviewed solution, never trust headers or decode-only."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "A-04",
+      "requirement": "Runtime without DDL and owner only for migration",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "D05/D08/D11; explicit migration authorization separate from deployment"
+      ],
+      "identities": [
+        "migration SA+SQL owner; runtime SAs+non-owner SQL role"
+      ],
+      "resources": [
+        "dedicated DB/schema and five saver schemas"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud SQL/Job CPU; DDL only on explicitly authorized synthetic schema.",
+      "procedure": [
+        "Capture schema version/role grants; run approved migrate once and preflight runtime; on isolated test schema prove CREATE/ALTER/DROP denied to runtime and owner secret inaccessible; restart runtime with missing migration must fail."
+      ],
+      "evidence": [
+        "versions 001/002 and checksums, DB role privileges, preflight result; no DSN"
+      ],
+      "success": [
+        "Runtime performs DML only; no CREATE on DB/public/dedicated namespaces nor schema ownership; startup runs no DDL; repeated migrate changes no history."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "A-05",
+      "requirement": "Networking and dependency access",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "D02/D17; exact egress/ingress and test resources approved"
+      ],
+      "identities": [
+        "runtime API/worker/reconciler; unauthorized external caller"
+      ],
+      "resources": [
+        "SQL socket/VPC, GCS JSON API, Tasks API, Google certs, sources/Vertex"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud requests, CPU/SQL/GCS and possibly model/source charges; D15 cost monitoring and quota checks required; no monetary ceiling currently set.",
+      "procedure": [
+        "Check routes/DNS/cert TLS from approved diagnostic context; authenticated /dependencies checks DB only. Probe GCS/Tasks/Vertex separately only if explicitly allowed; do not call model for health."
+      ],
+      "evidence": [
+        "target/identity/TLS/result matrix; no broad environment dump"
+      ],
+      "success": [
+        "Required paths work; unauthorized invoker fails; SQL not public by assumption; private IAM and internal-only ingress distinguished."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "B-01",
+      "requirement": "Full real workflow from browser through outbox to human pause",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "A cases; model/source/data/quote/budget approvals; bounded single test session"
+      ],
+      "identities": [
+        "human A; API/reconciler/delivery/worker"
+      ],
+      "resources": [
+        "frontend→API→PostgreSQL→manual reconciler→Tasks→worker→Vertex/sources→DB"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud requests, CPU/SQL/GCS and possibly model/source charges; D15 cost monitoring and quota checks required; no monetary ceiling currently set.",
+      "procedure": [
+        "Create session with frozen request ID; prepare; capture outbox in same commit; manually invoke reconciler with approved identity while Scheduler stays paused; follow operation IDs until awaiting_human."
+      ],
+      "evidence": [
+        "request fingerprint, operation/session IDs, generation vs application attempt, persisted call IDs/results and events"
+      ],
+      "success": [
+        "No missing intent; model/source settings match approved physical configuration; pause truly awaiting_human; no automatic approval."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "B-02",
+      "requirement": "Explicit source retry/continue and failure semantics",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "B-01; fault method C-04 approved on synthetic test session"
+      ],
+      "identities": [
+        "human reviewer and worker"
+      ],
+      "resources": [
+        "source operations and decisions"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud requests, CPU/SQL/GCS and possibly model/source charges; D15 cost monitoring and quota checks required; no monetary ceiling currently set.",
+      "procedure": [
+        "Observe source failure separately from empty retrieval; wait through duplicate deliveries and reconciler cycles; choose retry or continue explicitly via unchanged HTTP command."
+      ],
+      "evidence": [
+        "source outcome, command ID and successor operation, retrieval call counts before/after"
+      ],
+      "success": [
+        "No implicit retry of failed/uncertain; only explicit command creates permitted successor; historical timeout-2 two-call characterization remains unchanged."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "B-03",
+      "requirement": "Draft, autosave, exact confirm and rewrite candidate",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "B-01; human available; model calls budgeted"
+      ],
+      "identities": [
+        "human A, API, worker"
+      ],
+      "resources": [
+        "unit revisions/confirmations/candidates"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud requests, CPU/SQL/GCS and possibly model/source charges; D15 cost monitoring and quota checks required; no monetary ceiling currently set.",
+      "procedure": [
+        "Draft; edit twice; autosave with exact revisions; attempt stale confirmation (409); confirm current exact document; request rewrite and inspect candidate before adopting."
+      ],
+      "evidence": [
+        "revision numbers/hashes, 409 envelope, candidate/request/response IDs and confirmation event"
+      ],
+      "success": [
+        "Autosave never confirms; stale confirm rejected; candidate does not overwrite confirmed text; duplicate delivery reuses saved candidate."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "B-04",
+      "requirement": "Reopen invalidates dependencies and requires new synthesis",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "B-03; explicit model allowance for new synthesis"
+      ],
+      "identities": [
+        "human A and worker"
+      ],
+      "resources": [
+        "body/synthesis revisions and snapshot authority"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud requests, CPU/SQL/GCS and possibly model/source charges; D15 cost monitoring and quota checks required; no monetary ceiling currently set.",
+      "procedure": [
+        "Confirm body and synthesis; reopen one body unit, change and reconfirm; attempt assembly with stale synthesis then regenerate and confirm new synthesis."
+      ],
+      "evidence": [
+        "dependency vector before/after, stale error, new synthesis input hashes"
+      ],
+      "success": [
+        "Old synthesis invalidated; assembly blocked until exact current confirmations; no prompt or formula modification."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "B-05",
+      "requirement": "Assembly/export without new external calls and immutable history",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "B-04; counters/inventory collected before assembly"
+      ],
+      "identities": [
+        "human A, API, worker"
+      ],
+      "resources": [
+        "snapshots, historical and regenerated DOCX/ArtifactRef"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud requests, CPU/SQL/GCS and possibly model/source charges; D15 cost monitoring and quota checks required; no monetary ceiling currently set.",
+      "procedure": [
+        "Record model/retrieval counts; assemble and export twice including duplicate task; download previous export; compare counts and bytes. Run offline collect and compare-docx on approved local evidence copies."
+      ],
+      "evidence": [
+        "snapshot revision vector, ArtifactRef UUID/generation/size/hash, historical DOCX bytes hash and normalized comparison"
+      ],
+      "success": [
+        "External call delta exactly zero; previous snapshot/export hashes unchanged; regenerated DOCX differs only in declared ZIP/core timestamps."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "C-01",
+      "requirement": "Duplicate delivery, reorder and lost ack",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "A-03; dedicated test queue; task-run authorization; bounded task IDs"
+      ],
+      "identities": [
+        "authorized Tasks operator, delivery, worker"
+      ],
+      "resources": [
+        "one or two synthetic operation IDs and dedicated queue"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud requests, CPU/SQL/GCS and possibly model/source charges; D15 cost monitoring and quota checks required; no monetary ceiling currently set.",
+      "procedure": [
+        "Use Tasks tasks.run on a captured test task, including overlapping delivery; pause queue and release explicit IDs in reverse order. Lost HTTP ack requires separately reviewed test relay; until relay exists keep that subcase blocked_prerequisite."
+      ],
+      "evidence": [
+        "dispatchCount vs generation vs application attempt, handler/call counts, DB terminal before ack, relay receipt if used"
+      ],
+      "success": [
+        "At most one valid owner; persisted outcome reused after ack loss; no additional model call from duplicate; do not equate task dedupe with exactly-once."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "C-02",
+      "requirement": "Concurrent revisions and restart without assuming instance kill API",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "Dedicated service and approved new revision/traffic change; D19"
+      ],
+      "identities": [
+        "deploy operator; existing worker/delivery identities"
+      ],
+      "resources": [
+        "two pinned test revisions; no operational VAM service"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud requests, CPU/SQL/GCS and possibly model/source charges; D15 cost monitoring and quota checks required; no monetary ceiling currently set.",
+      "procedure": [
+        "Deploy same pinned image as another revision; capture both names/digests and route test traffic under approved split/tag. Observe completion across revision transition and natural shutdown. No command for killing a chosen service instance is assumed."
+      ],
+      "evidence": [
+        "revision/instance correlation, start/finish/shutdown timestamps, outcome after transition"
+      ],
+      "success": [
+        "Work completes or remains recoverable; no lost intent. Rollout is not forced-kill proof. SIGTERM timing case C-07 separate."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "C-03",
+      "requirement": "Database interruption and lost saver connection",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "Dedicated isolated DB/instance; exact fault authorization; platform privilege check"
+      ],
+      "identities": [
+        "test operator with approved SQL privilege; runtime without admin"
+      ],
+      "resources": [
+        "only test backend PID/session or dedicated Cloud SQL instance"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Disrupts test DB; SQL operation/billing and recovery time. Dedicated resources required.",
+      "procedure": [
+        "Prefer approved pg_terminate_backend for exact captured test connection if role supports it; otherwise authorized restart of dedicated Cloud SQL instance. Never kill by arbitrary PID or restart shared instance."
+      ],
+      "evidence": [
+        "DB connection ID/role, fault operation timestamps, rollback and recovery evidence, pending writes inventory"
+      ],
+      "success": [
+        "Connection loss invalidates old saver; no reconnect-and-publish with stale owner; recover on fresh valid claim; no immutable data loss."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "C-04",
+      "requirement": "GCS/transport/source unavailability within supported fault scope",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "D19; isolated fault resources; separate reviewed fault recipe"
+      ],
+      "identities": [
+        "test operator and runtime worker/reconciler"
+      ],
+      "resources": [
+        "sacrificial test prefix/object/queue or approved test relay"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Potential lost sacrificial object and test-only disruption; never delete a real snapshot/export or change shared IAM.",
+      "procedure": [
+        "GCS: generation-matched deletion only of separately created sacrificial object after explicit delete authorization, then verify missing-object failure; this does not emulate transient service outage. Transient 5xx, ack loss and source failures require approved external test relay or scoped platform/network fault; keep blocked until exact method reviewed. Queue pause tests delayed dispatch, not Tasks API failure."
+      ],
+      "evidence": [
+        "fault scope, original generation, pre/post configuration, explicit failure layer, persisted status"
+      ],
+      "success": [
+        "Missing/corrupt reference fails closed; no phantom success or hidden retry. Do not claim unexecuted transient fault covered by a different scenario."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Preserve original bytes and all reference evidence; no deletion of historical objects. Revert only the explicitly authorized temporary fault.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "C-05",
+      "requirement": "Expired lease with old worker alive; late domain/checkpoint writes rejected",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "Isolated fixture session, captured owner and authorized observation method; no lease/timeouts enlarged"
+      ],
+      "identities": [
+        "two worker revisions/instances; read-only observer"
+      ],
+      "resources": [
+        "domain claim, five namespaces, pending writes"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud requests, CPU/SQL/GCS and possibly model/source charges; D15 cost monitoring and quota checks required; no monetary ceiling currently set.",
+      "procedure": [
+        "Observe or induce via approved external test barrier a request delayed past its real deadline; keep old process alive; invoke bounded recovery/new claim. Attempt old worker publication/put/put_writes through normal adapter path. If platform cannot expose the boundary safely, leave case blocked, retain local deterministic evidence."
+      ],
+      "evidence": [
+        "old/new owner hashed correlation, DB deadline, operation attempts, put/write rejection and unchanged row/blob hashes"
+      ],
+      "success": [
+        "All three late write paths rejected; no old-owner pending write; no model rerun merely because generation changed."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "C-06",
+      "requirement": "Uncertain external outcome and saved-result reuse",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "Approved C-01 relay or C-07 boundary observation; exact model call budget"
+      ],
+      "identities": [
+        "worker, reconciler, human retry authority"
+      ],
+      "resources": [
+        "external_started marker, saved response/candidate, operation"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud requests, CPU/SQL/GCS and possibly model/source charges; D15 cost monitoring and quota checks required; no monetary ceiling currently set.",
+      "procedure": [
+        "Case 1 lose process/response after external start with no persisted result; recover and redeliver. Case 2 recover after response/candidate persisted but before ack/checkpoint."
+      ],
+      "evidence": [
+        "external call identifier when available, start/saved markers, database reads, call count including unknown calls"
+      ],
+      "success": [
+        "Case 1 uncertain persists without automatic model retry; case 2 reuses saved output. Unknown external completion/count reported as unknown, never zero."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "C-07",
+      "requirement": "Observe platform shutdown and distinguish request timeout",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "D19; supported platform observation/fault method chosen; no per-instance termination assumption"
+      ],
+      "identities": [
+        "platform and pinned worker supervisor"
+      ],
+      "resources": [
+        "dedicated Cloud Run service; supervisor and SDK/renderer children"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud requests, CPU/SQL/GCS and possibly model/source charges; D15 cost monitoring and quota checks required; no monetary ceiling currently set.",
+      "procedure": [
+        "Observe actual platform SIGTERM during approved revision lifecycle; correlate supervisor log with instance/revision. Keep request timeout/Tasks deadline test separate: 504 or disconnect does not prove termination. If actual signal cannot be observed, mark not_run/blocked, not passed from local Docker signals."
+      ],
+      "evidence": [
+        "SIGTERM/SIGKILL/exit timing, 8/9/10 second contract, child evidence if available, recovery of affected operation"
+      ],
+      "success": [
+        "Observed platform timing fits documented contract; no early ack; uncertainty/recovery correct. Local 9-second evidence alone cannot satisfy this row."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "D-01",
+      "requirement": "Coordinated quiescent backup",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "D06 approved; exact test DB/bucket; backup authorization; no in-flight writers"
+      ],
+      "identities": [
+        "backup operator, runtime drain identities"
+      ],
+      "resources": [
+        "SQL repository, five saver schemas, GCS generation manifest, outbox/cursor"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "SQL/GCS backup storage, requests/egress; short test unavailability.",
+      "procedure": [
+        "Stop new commands and manual reconciliation; pause queue; wait/fence current work within existing budgets. Confirm no active writer, outbox stable and twice-identical object inventory. Take approved consistent DB dump and generation-qualified artifact copy."
+      ],
+      "evidence": [
+        "quiescence timestamps, version/role/namespace inventory, dump hash, object hash/UUID/generation manifest, counts of checkpoints/pending writes/outbox/cursor"
+      ],
+      "success": [
+        "One coordinated cut; no references absent from copied artifacts; immutable export bytes retained; achieved RPO measurable against approved target."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "D-02",
+      "requirement": "Isolated restore retains IDs, states, cursors and bytes",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "D-01; explicit separate restore DB/bucket and runtime config; restore authorization"
+      ],
+      "identities": [
+        "restore owner followed by non-owner runtime"
+      ],
+      "resources": [
+        "isolated copy only; queue distinct from original"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Additional SQL/GCS storage and isolated runtime; no source overwrites.",
+      "procedure": [
+        "Restore dump to empty target without altering source. Copy exact object generations/bytes with mapping receipt; validate all ArtifactRef identities and hashes, five namespaces and pending writes; compare outbox/cursor and historical exports."
+      ],
+      "evidence": [
+        "before/after structured manifests, UUID equality, hash equality, schema version and no orphan references"
+      ],
+      "success": [
+        "No missing or changed logical record/ID/checkpoint/pending write/cursor; old DOCX byte hashes identical; RTO measured, pass only if approved target met."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "D-03",
+      "requirement": "Resume restored state and regenerate documents without new calls",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "D-02; approved runtime resume and bounded delivery"
+      ],
+      "identities": [
+        "restored worker/reconciler and human"
+      ],
+      "resources": [
+        "restored pending states, five workflows, snapshots/DOCX"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud requests, CPU/SQL/GCS and possibly model/source charges; D15 cost monitoring and quota checks required; no monetary ceiling currently set.",
+      "procedure": [
+        "Replay already terminal old task and run recoverable pending operations through existing graphs; inspect each namespace. Regenerate already frozen report then compare-docx; preserve old export bytes."
+      ],
+      "evidence": [
+        "operation/generation/application-attempt lineage, call counters, normalized DOCX member hashes and pending writes"
+      ],
+      "success": [
+        "Saved results reused; terminal duplicate produces no new call; normalized DOCX equality; no migration to latest prompts or reinterpretation of old confirmations."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "E-01",
+      "requirement": "Assembled VAM host preserves non-MFI routes/errors/CORS/lifespan",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "Dedicated candidate VAM image; no live operational VAM changes"
+      ],
+      "identities": [
+        "authorized host test user; runtime API"
+      ],
+      "resources": [
+        "candidate host health, Market Monitor/Seasonal/Price Cache read-only safe paths"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud requests, CPU/SQL/GCS and possibly model/source charges; D15 cost monitoring and quota checks required; no monetary ceiling currently set.",
+      "procedure": [
+        "Compare safe host probes with recorded VAM contract; exercise disabled/invalid MFI configuration only on test revisions; use no generative endpoints of preserved services without separate authorization."
+      ],
+      "evidence": [
+        "route/health/error/CORS captures, import provenance, parent/child lifecycle"
+      ],
+      "success": [
+        "Non-MFI contract unchanged; MFI state/error/CORS isolated; one app package; no active VAM repository/navigation changes."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "E-02",
+      "requirement": "Reproducible image and dependency provenance",
+      "category": "cloud_real",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "Registry read authorization; approved immutable image push/deploy already separately executed"
+      ],
+      "identities": [
+        "named read-only registry/run observer"
+      ],
+      "resources": [
+        "standalone+VAM source/context/lock/image/revision"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Registry/Run read requests; no build/push initiated by this test.",
+      "procedure": [
+        "Compare full source SHA and context manifests to build receipt; read remote manifest digest and deployed imageDigest, record architecture and installed versions without env secrets."
+      ],
+      "evidence": [
+        "Git SHA, Git/app hashes, local image ID, registry manifest/index+platform digest, actual revision digest, lock SHA"
+      ],
+      "success": [
+        "Provenance chain complete; tenacity exception explicit; no app host mount or synthetic production fallback; local image ID never substituted for observed registry digest."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "F-01",
+      "requirement": "Human inspection of report and DOCX",
+      "category": "human_review",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "B-05 and D-03 evidence; D14 named reviewer and approved rubric"
+      ],
+      "identities": [
+        "actual human reviewer, recorded via external attestation reference"
+      ],
+      "resources": [
+        "readable report preview and DOCX, anomalies register"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Reviewer time; no model/retrieval call.",
+      "procedure": [
+        "Human opens and inspects sections, tables/maps, sources, caveats and regenerated DOCX. Record document hashes, reviewer reference/date, verdict and each anomaly. Assistant technical observations kept separate."
+      ],
+      "evidence": [
+        "signed/approved external review artifact hash; report/export hash; anomaly IDs, severity and disposition"
+      ],
+      "success": [
+        "Human explicit verdict received on exact artifacts; pending or rejected review never becomes approval through technical checks. Semantic phase 4b is not globally reopened."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    },
+    {
+      "id": "F-02",
+      "requirement": "Final technical and human acceptance decision",
+      "category": "human_review",
+      "environment": "Dedicated MFI test resources in the project shared with operational VAM; existing Price Cache excluded",
+      "prerequisites": [
+        "All required cases have real results; exceptions reviewed; F-01 approval"
+      ],
+      "identities": [
+        "organizational acceptance owner"
+      ],
+      "resources": [
+        "verification bundle and residual-risk register"
+      ],
+      "data": "Only corpus explicitly approved under D14; synthetic fault session IDs isolated from acceptance report",
+      "effects_cost": "Cloud requests, CPU/SQL/GCS and possibly model/source charges; D15 cost monitoring and quota checks required; no monetary ceiling currently set.",
+      "procedure": [
+        "Review each actual result and retained failure/skip, cost/quote bounds, restore objectives and human verdict. Record acceptance scope without inferring phase 9 authorization."
+      ],
+      "evidence": [
+        "explicit acceptance reference bound to source/image/config/evidence hashes"
+      ],
+      "success": [
+        "All mandatory real tests and human review complete or explicit scoped exceptions; no placeholder, historical receipt or dry-run promoted to live evidence."
+      ],
+      "stop": "Stop on unauthorized access, out-of-scope target, missing evidence, verified quota/resource limit, invariant violation or unexpected provider call. No monetary ceiling currently set by the user.",
+      "cleanup": "Keep Scheduler paused; stop only the authorized test dispatch. Restore the approved pre-test configuration after collecting evidence; no delete, purge, downgrade or lifecycle change.",
+      "preserve": "Preserve immutable requests/responses/candidates, outbox/cursors, five checkpoint namespaces/pending writes, snapshots/exports, hashes and sanitized receipts.",
+      "status": "not_run",
+      "reason": "user_deferred"
+    }
+  ]
+}

@@ -1,104 +1,114 @@
-# VAM LLM
+# VAM LLM (`main_hitl`)
 
-LLM-powered report drafting for WFP VAM (Vulnerability Analysis and Mapping)
-officers: it turns validated market and food security data into first drafts of
-the analytical reports the teams publish.
+LLM-powered report drafting workspace for WFP VAM (Vulnerability Analysis and Mapping)
+officers: turns validated market and food security data into structured, reviewable
+analytical reports.
 
-## What this repository is — and what it is not
+## Services in This Repository
 
-**It is** the home of three report drafters:
-
-| Service | What it drafts | Input |
+| Service | Workflow Model | Primary Inputs |
 |---|---|---|
-| **Price Bulletin Drafter** (Market Monitor) | Market Price Bulletin for a country and month | DataBridges price series, configurable food baskets |
-| **MFI Report Drafter** | Market Functionality Index assessment | processed MFI dataset (CSV) |
-| **Seasonal Outlook Drafter** | Seasonal Outlook for a region and report date | seasonal climate forecast maps, with an analyst review step |
+| **Price Bulletin Drafter** (Market Monitor) | Asynchronous LangGraph pipeline with configurable Primary & Second Food Baskets, Red-Team QA, and multilingual `.docx` delivery | Cached DataBridges price series (`price_cache`), ReliefWeb & Seerist context |
+| **MFI Drafter 2.0** (Human-in-the-Loop) | Durable outbox/worker architecture with frozen evidence, sequential section-by-section analyst review, inline `[S1]` citations, dependency invalidation, and zero-LLM `.docx` snapshot export | DataBridges-processed MFI survey CSV |
+| **Seasonal Outlook Drafter** | Phase-based extraction, side-by-side map/evidence verification, mechanical version diffing, explicit analyst confirmation, and Word + audit `.zip` delivery | 1–12 regional climate forecast maps (PNG, JPEG, WebP) |
 
-**It is not** the home of the dataset validators. The **MFI Dataset Validator**
-and the **Price Data Validator** — the tools that check raw datasets *before*
-they are uploaded to DataBridges — live in a separate repository:
+### What Lives Elsewhere (`MarketAIssist`)
+
+Dataset cleaning and validation *before* a DataBridges upload (**MFI Dataset Validator**
+and **Price Data Validator**) live in a separate repository:
 
 - <https://github.com/WFP-VAM/MarketAIssist>
 
-They were removed from this codebase in September 2026, in the commit that
-carries the message *"refactor(api)!: drop MFI/Price validator routers"* and the
-ones around it. The state immediately before the removal is tagged
-`pre-split-20260922`. Nothing here supersedes the MarketAIssist versions: since
-July 2026 the Price Data Validator there has dropped its template-comparison
-layer and moved to the live DataBridges reference lists, so the copies that used
-to sit in this repository were already behind when they were deleted.
+---
 
-The two projects sit at opposite ends of the same pipeline — MarketAIssist makes
-incoming data correct and publishable, VAM LLM turns validated data into
-analytical reports — but they are independent codebases with independent release
-cycles. Modules that look alike (`app/shared/`, `streamlit_shared.py`) are
-deliberate duplicates, aligned once at the split and free to diverge.
+## Unified Architecture (`main_hitl`)
 
-Historical documents under `specs/` and `evals/` predate the split and still
-mention the validators as part of this app. They are dated records, not live
-documentation, and were deliberately left untouched.
+- **Unified React / TypeScript / Vite Frontend (`frontend/`):** Replaces the retired
+  Streamlit UI completely while preserving MFI Drafter 2.0's clean analyst visual
+  design across the **VAM-LLM Hub** (`/`), **Price Bulletin** (`/price-bulletin`),
+  **MFI Drafter 2.0** (`/mfi`, `/mfi/sessions/:id`, `/sessions/:id`), **Seasonal Outlook**
+  (`/seasonal-outlook`, `/seasonal-outlook/runs/:id`), **Tester Onboarding**
+  (`/onboarding`), and **How to Use the Tools** (`/guide`).
+- **Insulated MFI 2.0 Backend (`app/services/mfi_drafter/`, `app/mfi_host.py`):**
+  Mounted onto `main:app` strictly via `configure_optional_mfi(app, None)` with zero
+  runtime coupling to `market_monitor`, `price_cache`, or `seasonal_outlook`. Static
+  AST architecture rules (`scripts/check_architecture.py`) enforce bidirectional
+  service insulation and forbid Streamlit or vendor SDK leaks.
+- **Shared HITL Persistence & Worker Foundation (`app/shared/persistence/`, `app/shared/infrastructure/`):**
+  Ready for upcoming HITL evolutions of Price Bulletin and Seasonal Outlook in their
+  own database schemas without reorganizing the repository.
 
-## Running locally
+---
 
-```sh
-python -m venv venv
-venv\Scripts\activate          # Windows (source venv/bin/activate on Unix)
-pip install -r requirements.txt
-copy .env.example .env         # then fill in the values
-streamlit run Home.py
-```
+## Running Locally
 
-Every endpoint has one implementation: the FastAPI routers, assembled in
-`app/api.py`. The Streamlit UI calls that application in-process through
-`app/streamlit_backend/dispatcher.py`, so no separate backend process is needed.
-`main.py` serves the same application over HTTP for programmatic use:
-`uvicorn main:app --reload`.
-
-Tests:
+### 1. Python Backend (`uv` / Python 3.12)
 
 ```sh
-python -m pytest tests -q          # full suite
-python scripts/check_mfi_reliable.py   # MFI regression gate
+uv sync
+copy .env.example .env
 ```
 
-## Layout
+Start the unified FastAPI API in local mode (`LOCAL_MODE=true` enables local SQLite +
+filesystem storage for MFI Drafter 2.0 alongside `/market-monitor/*` and `/seasonal-outlook/*`):
 
-- `app/services/market_monitor/`, `app/services/mfi_drafter/`,
-  `app/services/seasonal_outlook/` — one package per drafter (LangGraph graph
-  without checkpointer, FastAPI router, schemas), each laid out the same way:
-  `graph.py` (the graph), `nodes/` (one module per node type), `prompts.py`
-  (prompt texts) and `service.py` (the entry point). The Seasonal Outlook keeps an
-  analysis record for its analyst review; see `docs/app-overview.md`.
-- `app/services/price_cache/` — DataBridges price cache (SQLite or Cloud SQL)
-  and its DataBridges client, behind the Price Bulletin Drafter.
-- `app/shared/` — process set-up (environment, logging, Google Cloud project),
-  the LLM client (`llm/`: model profiles, the google-genai provider, call
-  tracing), the run infrastructure (`runs/`: store, background launcher,
-  deadlines, Market Monitor and MFI runs and their live outputs), the news
-  context (`context/`: Seerist and ReliefWeb), country/ISO3 mapping, and
-  report blocks with their Word renderer
-  (`documents/`; each drafter supplies its theme and labels).
-- `app/api.py` — the FastAPI application (every drafter's router).
-- `app/streamlit_backend/dispatcher.py` — hands the Streamlit UI's requests to
-  that application in-process, with no network.
-- `pages/` + `streamlit_app.py` + `streamlit_shared.py` — Streamlit UI (WFP
-  theme, onboarding, instructions, one page per drafter). The parts of a page
-  that belong to one drafter live in that drafter's `ui.py`.
-- `deploy/seasonal-outlook/` — Terraform and console setup for the Seasonal
-  Outlook's storage, indexes and IAM.
-- `tests/` — pytest suite; `scripts/check_mfi_reliable.py` runs the MFI subset
-  as a regression gate.
+```sh
+# Terminal 1 — Unified FastAPI host (port 8000)
+LOCAL_MODE=true uv run uvicorn main:app --host 127.0.0.1 --port 8000
 
-## Documentation
+# Terminal 2 — MFI 2.0 local background worker
+LOCAL_MODE=true uv run python -m app.worker
+```
 
-- `docs/app-overview.md` — architecture, integrations, pipelines.
-- `specs/` — dated design and assessment documents, including
-  `seasonal_outlook_implementation.md`, `mfi_light_workflow.md`,
-  `repo_split_plan.md`, `coherence_refactor_plan.md` (the September 2026
-  refactor that moved all three drafters to checkpoint-free LangGraph graphs)
-  and `shared_layer_rationalization.md` (the one that followed: one LLM client,
-  one run infrastructure and one implementation per endpoint for all three).
-  Specs marked *Historical* describe code that no longer exists.
-- `evals/` — alpha-test evaluation framework (bug reports, surveys, time
-  savings). Written when the app had four services; from the split onwards the
-  two validators are evaluated in the MarketAIssist context.
+### 2. Unified React Frontend (Node 24.13.x)
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open `http://127.0.0.1:5173`. By default `VITE_API_BASE_URL` points to
+`http://127.0.0.1:8000` (optional `VITE_MFI_API_BASE_URL` and `VITE_VAM_API_BASE_URL`
+overrides support split Cloud Run deployments).
+
+---
+
+## Verification & Test Suites
+
+```sh
+# Static architecture & contract gates
+python scripts/check_architecture.py
+python scripts/export_contracts.py --check
+python scripts/build_contract_fixtures.py --check
+
+# Preserved VAM backend suite (Market Monitor, Price Cache, Seasonal Outlook, split guards)
+python -m pytest tests -q
+
+# Isolated MFI Drafter 2.0 backend suites
+python -m pytest mfi_tests/access_tests -q
+python -m pytest mfi_tests/adapter_tests/providers -q
+python -m pytest mfi_tests/core -q
+
+# Frontend typecheck, lint, contracts, unit tests, and production bundle
+npm --prefix frontend run contracts:check
+npm --prefix frontend run typecheck
+npm --prefix frontend run lint
+npm --prefix frontend run test
+npm --prefix frontend run build
+```
+
+---
+
+## Repository Layout
+
+- `main.py` & `app/api.py` — Unified FastAPI entry point (`main:app`) + standalone MFI `create_app` factory.
+- `app/mfi_host.py` & `app/mfi_entrypoint.py` — Optional MFI mounting (`LOCAL_MODE` / Cloud Run `MFI_ENABLED`) and role dispatcher (`api`, `worker`, `reconciler`, `legacy-api`).
+- `app/services/market_monitor/` & `app/services/price_cache/` — Price Bulletin Drafter and DataBridges SQLite/PostgreSQL cache.
+- `app/services/mfi_drafter/` — MFI Drafter 2.0 Human-in-the-Loop domain, sequential drafting/review units, and deterministic DOCX assembly.
+- `app/services/seasonal_outlook/` — Seasonal Outlook Drafter phases, map inspection, evidence diffing, and Word/ZIP exports.
+- `app/shared/` — Shared persistence/outbox/provider infrastructure (`persistence/`, `infrastructure/`), VAM v1 LLM/runs layer (`llm/`, `runs/`), news context (`context/`), document blocks (`documents/`), and country ISO3 resolution (`countries.py`).
+- `frontend/` — Unified React 19 + TypeScript + TipTap + Vite single-page application and Playwright browser tests.
+- `contracts/` & `config/` — Canonical OpenAPI/editor schemas and provider configuration manifests.
+- `deploy/mfi-hitl/` & `deploy/seasonal-outlook/` — Cloud Run / Cloud Build / Terraform deployment manifests.
+- `tests/` & `mfi_tests/` — Preserved VAM test suite and isolated MFI 2.0 verification suites.

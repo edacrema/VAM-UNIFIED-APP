@@ -4,17 +4,18 @@ Phase 2 tables are deliberately presentation-neutral and remain part of the publ
 assessment profile.  This module is the only place where those rows are selected,
 formatted, labelled, and prepared for report renderers.  It never mutates the profile.
 """
+
 from __future__ import annotations
 
 import csv
 import io
 import json
 import math
+from collections.abc import Mapping
 from types import MappingProxyType
-from typing import Any, Literal, Mapping, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
-
 
 MFIReportCellFormat = Literal[
     "text",
@@ -71,7 +72,7 @@ class MFIReportTableSpec(BaseModel):
     spec_id: str
     canonical_source_table: str
     columns: tuple[MFIReportTableColumn, ...]
-    maximum_rows: Optional[int] = None
+    maximum_rows: int | None = None
 
     @field_validator("spec_id", "canonical_source_table")
     @classmethod
@@ -82,7 +83,7 @@ class MFIReportTableSpec(BaseModel):
         return cleaned
 
     @model_validator(mode="after")
-    def _validate_contract(self) -> "MFIReportTableSpec":
+    def _validate_contract(self) -> MFIReportTableSpec:
         if not self.columns:
             raise ValueError("table specs require at least one column")
         if len(self.columns) > 8:
@@ -220,9 +221,7 @@ _REPORT_TABLE_SPECS = (
 
 if len({spec.spec_id for spec in _REPORT_TABLE_SPECS}) != len(_REPORT_TABLE_SPECS):
     raise RuntimeError("MFI report-table spec IDs must be unique")
-if len({spec.canonical_source_table for spec in _REPORT_TABLE_SPECS}) != len(
-    _REPORT_TABLE_SPECS
-):
+if len({spec.canonical_source_table for spec in _REPORT_TABLE_SPECS}) != len(_REPORT_TABLE_SPECS):
     raise RuntimeError("Each canonical MFI table must have exactly one projection")
 
 MFI_REPORT_TABLE_SPEC_BY_SOURCE: Mapping[str, MFIReportTableSpec] = MappingProxyType(
@@ -235,17 +234,12 @@ def build_mfi_raw_table_downloads(
 ) -> list[dict[str, Any]]:
     """Return one canonical JSON bundle and one CSV for each Phase 2 table."""
     tables = _mapping(profile.get("tables"), "assessment_profile.tables")
-    missing = [
-        source for source in MFI_REPORT_TABLE_SPEC_BY_SOURCE if source not in tables
-    ]
+    missing = [source for source in MFI_REPORT_TABLE_SPEC_BY_SOURCE if source not in tables]
     if missing:
         raise MFIReportTableProjectionError(
             f"Canonical table bundle is missing: {', '.join(missing)}"
         )
-    canonical = {
-        source: tables[source]
-        for source in MFI_REPORT_TABLE_SPEC_BY_SOURCE
-    }
+    canonical = {source: tables[source] for source in MFI_REPORT_TABLE_SPEC_BY_SOURCE}
     downloads = [
         {
             "label": "Complete raw-table JSON",
@@ -293,9 +287,7 @@ def _canonical_rows_csv(rows: Any) -> bytes:
     prepared = [_canonical_row(row) for row in rows]
     value_keys = list(
         dict.fromkeys(
-            key
-            for row in prepared
-            for key in _mapping(row.get("values"), "canonical row values")
+            key for row in prepared for key in _mapping(row.get("values"), "canonical row values")
         )
     )
     columns = ["row_id", *value_keys, "ledger_metric_ids"]
@@ -306,9 +298,7 @@ def _canonical_rows_csv(rows: Any) -> bytes:
         values = _mapping(row.get("values"), "canonical row values")
         record = {"row_id": str(row.get("row_id") or "")}
         record.update({key: _csv_value(values.get(key)) for key in value_keys})
-        record["ledger_metric_ids"] = _csv_value(
-            row.get("ledger_metric_ids", []) or []
-        )
+        record["ledger_metric_ids"] = _csv_value(row.get("ledger_metric_ids", []) or [])
         writer.writerow(record)
     return stream.getvalue().encode("utf-8-sig")
 

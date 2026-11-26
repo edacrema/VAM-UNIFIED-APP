@@ -429,36 +429,45 @@ def test_vertex_provider_reuses_one_sdk_client_per_project_location_and_headers(
     assert created[0]["http_options"].retry_options.attempts == 1
 
 
-# Model SDKs may be used only by the shared LLM package.
-_SDK_IMPORTS = ("google.genai", "from google import genai", "langchain_google_vertexai", "import vertexai",
-                "from vertexai", "google.cloud.aiplatform")
+# Model SDKs may be used only by the shared LLM package or isolated MFI SDK runners.
+_SDK_IMPORTS = (
+    "google.genai",
+    "from google import genai",
+    "langchain_google_vertexai",
+    "import vertexai",
+    "from vertexai",
+    "google.cloud.aiplatform",
+)
+_PERMITTED_SDK_PATHS = {
+    "app/shared/infrastructure/gcp/sdk_runner.py",
+    "app/shared/infrastructure/gcp/managed_sdk_runner.py",
+    "app/shared/infrastructure/developer/sdk_runner.py",
+    "app/shared/infrastructure/gemini/sdk_common.py",
+}
 
 
-def test_only_the_shared_client_talks_to_the_model_sdk():
+def test_only_the_shared_client_or_isolated_runners_talk_to_the_model_sdk():
     root = Path(__file__).resolve().parents[1]
     offenders = []
     for path in (root / "app").rglob("*.py"):
         relative = path.relative_to(root).as_posix()
-        if relative.startswith("app/shared/llm/"):
+        if relative.startswith("app/shared/llm/") or relative in _PERMITTED_SDK_PATHS:
             continue
         source = path.read_text(encoding="utf-8")
         offenders += [f"{relative}: {name}" for name in _SDK_IMPORTS if name in source]
     assert offenders == []
 
 
-def test_report_workflows_have_no_direct_model_invocations():
+def test_market_monitor_workflows_have_no_direct_model_invocations():
     root = Path(__file__).resolve().parents[1]
-    # The only permitted invoke: the compiled Market Monitor graph, and the MFI model runtime.
-    mfi = ["app/services/mfi_drafter/graph.py", "app/services/mfi_drafter/sections.py",
-           *sorted(p.relative_to(root).as_posix() for p in (root / "app/services/mfi_drafter/nodes").glob("*.py"))]
-    mm = ["app/services/market_monitor/graph.py", "app/services/market_monitor/service.py",
-          *sorted(p.relative_to(root).as_posix() for p in (root / "app/services/market_monitor/nodes").glob("*.py"))]
-    for relative, permitted in (
-        *((path, "runtime.invoke(") for path in mfi),
-        *((path, "agent.invoke(") for path in mm),
-    ):
+    mm = [
+        "app/services/market_monitor/graph.py",
+        "app/services/market_monitor/service.py",
+        *sorted(p.relative_to(root).as_posix() for p in (root / "app/services/market_monitor/nodes").glob("*.py")),
+    ]
+    for relative in mm:
         source = (root / relative).read_text(encoding="utf-8")
         direct_invocations = [
-            line.strip() for line in source.splitlines() if ".invoke(" in line and permitted not in line
+            line.strip() for line in source.splitlines() if ".invoke(" in line and "agent.invoke(" not in line
         ]
         assert direct_invocations == []

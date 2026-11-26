@@ -1,0 +1,35 @@
+{
+  "schema_version": "1",
+  "document": {
+    "schema_version": "1",
+    "blocks": [
+      {"type": "heading", "level": 2, "content": [{"type": "text", "text": "Availability and market access"}]},
+      {"type": "paragraph", "content": [
+        {"type": "text", "text": "Café markets in São José — République Ω remain accessible. "},
+        {"type": "text", "text": "Preserve exact wording", "marks": ["bold"]},
+        {"type": "text", "text": " and "},
+        {"type": "text", "text": "qualify interpretation", "marks": ["italic"]},
+        {"type": "text", "text": ". "},
+        {"type": "citation", "source_id": "10000000-0000-4000-8000-000000000001"}
+      ]},
+      {"type": "list", "ordered": false, "items": [
+        {"content": [{"type": "text", "text": "Keep assessed-market denominators explicit."}], "children": [
+          {"type": "list", "ordered": false, "items": [
+            {"content": [{"type": "text", "text": "Retain nested boundaries and source identity. "}, {"type": "citation", "source_id": "10000000-0000-4000-8000-000000000002"}]}
+          ]}
+        ]},
+        {"content": [{"type": "text", "text": "Context explains; it does not recalculate scores."}]}
+      ]},
+      {"type": "heading", "level": 3, "content": [{"type": "text", "text": "Review steps"}]},
+      {"type": "list", "ordered": true, "start": 3, "items": [
+        {"content": [{"type": "text", "text": "Read the source note", "href": "https://example.org/source-note", "marks": ["bold", "italic"]}, {"type": "text", "text": "."}]},
+        {"content": [{"type": "text", "text": "Check citations before confirming. "}, {"type": "citation", "source_id": "10000000-0000-4000-8000-000000000001"}]}
+      ]},
+      {"type": "paragraph", "content": [{"type": "text", "text": "A literal <script> tag is text, not executable content. Values: 3.50 / 10; 25%; Δ +0.2."}]}
+    ]
+  },
+  "sources": [
+    {"schema_version": "1", "source_id": "10000000-0000-4000-8000-000000000001", "label": "S1", "title": "Synthetic source one with café and São José", "url": "https://example.org/source-one"},
+    {"schema_version": "1", "source_id": "10000000-0000-4000-8000-000000000002", "label": "S2", "title": "Synthetic source two with a longer title for reference wrapping", "url": "https://example.org/source-two"}
+  ]
+}

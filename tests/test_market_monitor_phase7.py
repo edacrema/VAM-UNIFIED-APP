@@ -20,8 +20,8 @@ from app.services.price_cache.config import load_price_cache_config
 from app.services.price_cache.fixtures import seed_cache_snapshot
 from app.services.price_cache.migrations import MIGRATIONS_ROOT, _ensure_migration_table, _split_sql
 from app.services.price_cache.sql_repository import SqlPriceCacheRepository, create_price_cache_engine
+import main
 from app.shared.runs import executor, report_runs
-from app.streamlit_backend import dispatcher
 from scripts.phase7_second_basket_qa import (
     ReleaseQAFailure,
     generate_sample_reports,
@@ -181,9 +181,10 @@ def test_configuration_exposes_flag_and_secondary_mutations_are_gated(monkeypatc
         food_basket.archive_country_secondary_basket("South Sudan")
 
 
-def test_fastapi_and_dispatcher_return_matching_disabled_errors_and_service_info(monkeypatch):
+def test_fastapi_and_unified_host_return_matching_disabled_errors_and_service_info(monkeypatch):
     monkeypatch.setenv(SECOND_BASKET_FEATURE_ENV, "false")
     client = _api_client()
+    host = TestClient(main.app)
 
     api = client.post(
         "/generate",
@@ -193,10 +194,9 @@ def test_fastapi_and_dispatcher_return_matching_disabled_errors_and_service_info
             "include_secondary_basket": True,
         },
     )
-    local = dispatcher.dispatch_request(
-        "POST",
+    local = host.post(
         "/market-monitor/generate",
-        json_body={
+        json={
             "country": "South Sudan",
             "time_period": "2025-02",
             "include_secondary_basket": True,
@@ -207,7 +207,7 @@ def test_fastapi_and_dispatcher_return_matching_disabled_errors_and_service_info
     assert api.json()["detail"]["code"] == "second_basket_disabled"
     assert local.json()["detail"]["code"] == "second_basket_disabled"
     assert client.get("/info").json()["features"]["second_food_basket"]["enabled"] is False
-    assert dispatcher.dispatch_request("GET", "/market-monitor/info").json()["features"][
+    assert host.get("/market-monitor/info").json()["features"][
         "second_food_basket"
     ]["enabled"] is False
 
@@ -220,8 +220,8 @@ def test_fastapi_and_dispatcher_return_matching_disabled_errors_and_service_info
             "items": [{"commodity_id": 1, "weight_quantity": 1}],
         },
     )
-    local_archive = dispatcher.dispatch_request(
-        "DELETE", "/market-monitor/countries/South%20Sudan/baskets/secondary"
+    local_archive = host.delete(
+        "/market-monitor/countries/South%20Sudan/baskets/secondary"
     )
     assert api_save.status_code == local_archive.status_code == 503
     assert api_save.json()["detail"]["code"] == local_archive.json()["detail"]["code"]
@@ -230,6 +230,7 @@ def test_fastapi_and_dispatcher_return_matching_disabled_errors_and_service_info
 def test_primary_only_generation_and_reportability_remain_available_when_disabled(monkeypatch):
     monkeypatch.setenv(SECOND_BASKET_FEATURE_ENV, "false")
     captured = []
+    host = TestClient(main.app)
 
     def fake_resolve(_country, **kwargs):
         captured.append(kwargs)
@@ -244,10 +245,9 @@ def test_primary_only_generation_and_reportability_remain_available_when_disable
     )
 
     api = _api_client().post("/generate", json={"country": "South Sudan", "time_period": "2025-02"})
-    local = dispatcher.dispatch_request(
-        "POST",
+    local = host.post(
         "/market-monitor/generate",
-        json_body={"country": "South Sudan", "time_period": "2025-02"},
+        json={"country": "South Sudan", "time_period": "2025-02"},
     )
     assert api.status_code == local.status_code == 200
     assert captured[0]["include_secondary_basket"] is False
@@ -255,13 +255,11 @@ def test_primary_only_generation_and_reportability_remain_available_when_disable
     assert api.json()["secondary_basket_included"] is False
     assert local.json()["secondary_basket_included"] is False
 
-    reportable = dispatcher.dispatch_request(
-        "GET",
+    reportable = host.get(
         "/market-monitor/countries/South%20Sudan/reportable-months",
         params={"include_secondary_basket": "false"},
     )
-    blocked = dispatcher.dispatch_request(
-        "GET",
+    blocked = host.get(
         "/market-monitor/countries/South%20Sudan/reportable-months",
         params={"include_secondary_basket": "true"},
     )
@@ -281,8 +279,8 @@ def test_accepted_async_run_continues_after_gate_is_disabled(monkeypatch):
 
     monkeypatch.setattr(router, "resolve_baskets_for_report", fake_resolve)
     monkeypatch.setattr(router, "run_report_generation", _generation_result)
-    response = dispatcher.dispatch_request(
-        "POST", "/market-monitor/generate-async", json_body={"country": "South Sudan", "time_period": "2025-02"}
+    response = TestClient(main.app).post(
+        "/market-monitor/generate-async", json={"country": "South Sudan", "time_period": "2025-02"}
     )
     run = report_runs.get_run(response.json()["run_id"])
 

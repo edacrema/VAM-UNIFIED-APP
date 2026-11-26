@@ -1,0 +1,2214 @@
+{
+  "assembly_request": {
+    "model": "Command",
+    "value": {
+      "schema_version": "1",
+      "request_id": "30000000-0000-4000-8000-000000000011",
+      "expected_session_revision": 42
+    }
+  },
+  "export_request": {
+    "model": "ExportRequest",
+    "value": {
+      "schema_version": "1",
+      "request_id": "30000000-0000-4000-8000-000000000012",
+      "expected_session_revision": 44,
+      "report_snapshot_id": "30000000-0000-4000-8000-000000000013",
+      "format": "docx"
+    }
+  },
+  "report_status": {
+    "model": "ReportStatus",
+    "value": {
+      "schema_version": "1",
+      "eligible": false,
+      "blocking_reason": "review_incomplete",
+      "current_snapshot_id": null,
+      "outputs": [],
+      "next_cursor": null,
+      "active_operation": null,
+      "retry_operations": []
+    }
+  },
+  "report_blocks": {
+    "model": "ReportDocument",
+    "value": {
+      "schema_version": "1",
+      "block_version": "mfi-report-blocks-v1",
+      "template_version": "mfi-report-template-v1",
+      "renderer_version": "mfi-docx-v1",
+      "snapshot_id": "30000000-0000-4000-8000-000000000013",
+      "title": "Synthetic report contract",
+      "blocks": [
+        {
+          "schema_version": "1",
+          "kind": "title",
+          "text": "Executive summary",
+          "level": 1,
+          "page_break": false,
+          "unit_id": "30000000-0000-4000-8000-000000000002"
+        },
+        {
+          "schema_version": "1",
+          "kind": "rich_text",
+          "unit_id": "30000000-0000-4000-8000-000000000002",
+          "block": {
+            "schema_version": "1",
+            "kind": "heading",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Availability and market access",
+                "marks": [],
+                "href": null
+              }
+            ],
+            "heading_level": 2,
+            "list_id": null,
+            "ordered": false,
+            "list_start": 1,
+            "list_depth": 0,
+            "item_number": null
+          }
+        },
+        {
+          "schema_version": "1",
+          "kind": "rich_text",
+          "unit_id": "30000000-0000-4000-8000-000000000002",
+          "block": {
+            "schema_version": "1",
+            "kind": "paragraph",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Café markets in São José — République Ω remain accessible. ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Preserve exact wording",
+                "marks": [
+                  "bold"
+                ],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": " and ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "qualify interpretation",
+                "marks": [
+                  "italic"
+                ],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": ". ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "citation",
+                "source_id": "10000000-0000-4000-8000-000000000001"
+              }
+            ],
+            "heading_level": null,
+            "list_id": null,
+            "ordered": false,
+            "list_start": 1,
+            "list_depth": 0,
+            "item_number": null
+          }
+        },
+        {
+          "schema_version": "1",
+          "kind": "rich_text",
+          "unit_id": "30000000-0000-4000-8000-000000000002",
+          "block": {
+            "schema_version": "1",
+            "kind": "list_item",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Keep assessed-market denominators explicit.",
+                "marks": [],
+                "href": null
+              }
+            ],
+            "heading_level": null,
+            "list_id": 1,
+            "ordered": false,
+            "list_start": 1,
+            "list_depth": 0,
+            "item_number": 1
+          }
+        },
+        {
+          "schema_version": "1",
+          "kind": "rich_text",
+          "unit_id": "30000000-0000-4000-8000-000000000002",
+          "block": {
+            "schema_version": "1",
+            "kind": "list_item",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Retain nested boundaries and source identity. ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "citation",
+                "source_id": "10000000-0000-4000-8000-000000000002"
+              }
+            ],
+            "heading_level": null,
+            "list_id": 2,
+            "ordered": false,
+            "list_start": 1,
+            "list_depth": 1,
+            "item_number": 1
+          }
+        },
+        {
+          "schema_version": "1",
+          "kind": "rich_text",
+          "unit_id": "30000000-0000-4000-8000-000000000002",
+          "block": {
+            "schema_version": "1",
+            "kind": "list_item",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Context explains; it does not recalculate scores.",
+                "marks": [],
+                "href": null
+              }
+            ],
+            "heading_level": null,
+            "list_id": 1,
+            "ordered": false,
+            "list_start": 1,
+            "list_depth": 0,
+            "item_number": 2
+          }
+        },
+        {
+          "schema_version": "1",
+          "kind": "rich_text",
+          "unit_id": "30000000-0000-4000-8000-000000000002",
+          "block": {
+            "schema_version": "1",
+            "kind": "heading",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Review steps",
+                "marks": [],
+                "href": null
+              }
+            ],
+            "heading_level": 3,
+            "list_id": null,
+            "ordered": false,
+            "list_start": 1,
+            "list_depth": 0,
+            "item_number": null
+          }
+        },
+        {
+          "schema_version": "1",
+          "kind": "rich_text",
+          "unit_id": "30000000-0000-4000-8000-000000000002",
+          "block": {
+            "schema_version": "1",
+            "kind": "list_item",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Read the source note",
+                "marks": [
+                  "bold",
+                  "italic"
+                ],
+                "href": "https://example.org/source-note"
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": ".",
+                "marks": [],
+                "href": null
+              }
+            ],
+            "heading_level": null,
+            "list_id": 3,
+            "ordered": true,
+            "list_start": 3,
+            "list_depth": 0,
+            "item_number": 3
+          }
+        },
+        {
+          "schema_version": "1",
+          "kind": "rich_text",
+          "unit_id": "30000000-0000-4000-8000-000000000002",
+          "block": {
+            "schema_version": "1",
+            "kind": "list_item",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Check citations before confirming. ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "citation",
+                "source_id": "10000000-0000-4000-8000-000000000001"
+              }
+            ],
+            "heading_level": null,
+            "list_id": 3,
+            "ordered": true,
+            "list_start": 3,
+            "list_depth": 0,
+            "item_number": 4
+          }
+        },
+        {
+          "schema_version": "1",
+          "kind": "rich_text",
+          "unit_id": "30000000-0000-4000-8000-000000000002",
+          "block": {
+            "schema_version": "1",
+            "kind": "paragraph",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "A literal <script> tag is text, not executable content. Values: 3.50 / 10; 25%; Δ +0.2.",
+                "marks": [],
+                "href": null
+              }
+            ],
+            "heading_level": null,
+            "list_id": null,
+            "ordered": false,
+            "list_start": 1,
+            "list_depth": 0,
+            "item_number": null
+          }
+        },
+        {
+          "schema_version": "1",
+          "kind": "reference",
+          "source": {
+            "schema_version": "1",
+            "source_id": "10000000-0000-4000-8000-000000000001",
+            "label": "S1",
+            "title": "Synthetic source one with café and São José",
+            "url": "https://example.org/source-one"
+          }
+        },
+        {
+          "schema_version": "1",
+          "kind": "reference",
+          "source": {
+            "schema_version": "1",
+            "source_id": "10000000-0000-4000-8000-000000000002",
+            "label": "S2",
+            "title": "Synthetic source two with a longer title for reference wrapping",
+            "url": "https://example.org/source-two"
+          }
+        }
+      ]
+    }
+  },
+  "proof_request": {
+    "model": "ProofRequest",
+    "value": {
+      "schema_version": "1",
+      "document": {
+        "schema_version": "1",
+        "blocks": [
+          {
+            "schema_version": "1",
+            "type": "heading",
+            "level": 2,
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Availability and market access",
+                "marks": [],
+                "href": null
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "paragraph",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Café markets in São José — République Ω remain accessible. ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Preserve exact wording",
+                "marks": [
+                  "bold"
+                ],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": " and ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "qualify interpretation",
+                "marks": [
+                  "italic"
+                ],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": ". ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "citation",
+                "source_id": "10000000-0000-4000-8000-000000000001"
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "list",
+            "ordered": false,
+            "start": 1,
+            "items": [
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Keep assessed-market denominators explicit.",
+                    "marks": [],
+                    "href": null
+                  }
+                ],
+                "children": [
+                  {
+                    "schema_version": "1",
+                    "type": "list",
+                    "ordered": false,
+                    "start": 1,
+                    "items": [
+                      {
+                        "schema_version": "1",
+                        "content": [
+                          {
+                            "schema_version": "1",
+                            "type": "text",
+                            "text": "Retain nested boundaries and source identity. ",
+                            "marks": [],
+                            "href": null
+                          },
+                          {
+                            "schema_version": "1",
+                            "type": "citation",
+                            "source_id": "10000000-0000-4000-8000-000000000002"
+                          }
+                        ],
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Context explains; it does not recalculate scores.",
+                    "marks": [],
+                    "href": null
+                  }
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "heading",
+            "level": 3,
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Review steps",
+                "marks": [],
+                "href": null
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "list",
+            "ordered": true,
+            "start": 3,
+            "items": [
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Read the source note",
+                    "marks": [
+                      "bold",
+                      "italic"
+                    ],
+                    "href": "https://example.org/source-note"
+                  },
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": ".",
+                    "marks": [],
+                    "href": null
+                  }
+                ],
+                "children": []
+              },
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Check citations before confirming. ",
+                    "marks": [],
+                    "href": null
+                  },
+                  {
+                    "schema_version": "1",
+                    "type": "citation",
+                    "source_id": "10000000-0000-4000-8000-000000000001"
+                  }
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "paragraph",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "A literal <script> tag is text, not executable content. Values: 3.50 / 10; 25%; Δ +0.2.",
+                "marks": [],
+                "href": null
+              }
+            ]
+          }
+        ]
+      },
+      "sources": [
+        {
+          "schema_version": "1",
+          "source_id": "10000000-0000-4000-8000-000000000001",
+          "label": "S1",
+          "title": "Synthetic source one with café and São José",
+          "url": "https://example.org/source-one"
+        },
+        {
+          "schema_version": "1",
+          "source_id": "10000000-0000-4000-8000-000000000002",
+          "label": "S2",
+          "title": "Synthetic source two with a longer title for reference wrapping",
+          "url": "https://example.org/source-two"
+        }
+      ]
+    }
+  },
+  "proof_result": {
+    "model": "ProofResult",
+    "value": {
+      "schema_version": "1",
+      "scope": "stateless_editor_proof",
+      "document": {
+        "schema_version": "1",
+        "blocks": [
+          {
+            "schema_version": "1",
+            "type": "heading",
+            "level": 2,
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Availability and market access",
+                "marks": [],
+                "href": null
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "paragraph",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Café markets in São José — République Ω remain accessible. ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Preserve exact wording",
+                "marks": [
+                  "bold"
+                ],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": " and ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "qualify interpretation",
+                "marks": [
+                  "italic"
+                ],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": ". ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "citation",
+                "source_id": "10000000-0000-4000-8000-000000000001"
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "list",
+            "ordered": false,
+            "start": 1,
+            "items": [
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Keep assessed-market denominators explicit.",
+                    "marks": [],
+                    "href": null
+                  }
+                ],
+                "children": [
+                  {
+                    "schema_version": "1",
+                    "type": "list",
+                    "ordered": false,
+                    "start": 1,
+                    "items": [
+                      {
+                        "schema_version": "1",
+                        "content": [
+                          {
+                            "schema_version": "1",
+                            "type": "text",
+                            "text": "Retain nested boundaries and source identity. ",
+                            "marks": [],
+                            "href": null
+                          },
+                          {
+                            "schema_version": "1",
+                            "type": "citation",
+                            "source_id": "10000000-0000-4000-8000-000000000002"
+                          }
+                        ],
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Context explains; it does not recalculate scores.",
+                    "marks": [],
+                    "href": null
+                  }
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "heading",
+            "level": 3,
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Review steps",
+                "marks": [],
+                "href": null
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "list",
+            "ordered": true,
+            "start": 3,
+            "items": [
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Read the source note",
+                    "marks": [
+                      "bold",
+                      "italic"
+                    ],
+                    "href": "https://example.org/source-note"
+                  },
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": ".",
+                    "marks": [],
+                    "href": null
+                  }
+                ],
+                "children": []
+              },
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Check citations before confirming. ",
+                    "marks": [],
+                    "href": null
+                  },
+                  {
+                    "schema_version": "1",
+                    "type": "citation",
+                    "source_id": "10000000-0000-4000-8000-000000000001"
+                  }
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "paragraph",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "A literal <script> tag is text, not executable content. Values: 3.50 / 10; 25%; Δ +0.2.",
+                "marks": [],
+                "href": null
+              }
+            ]
+          }
+        ]
+      },
+      "content_sha256": "a7116343a04c7358fee8e18a34d30a8f1deba4d8e0c7438f9a2eb49627b331a2",
+      "plain_text": "Availability and market access\n\nCafé markets in São José — République Ω remain accessible. Preserve exact wording and qualify interpretation. [@source:10000000-0000-4000-8000-000000000001]\n\n- Keep assessed-market denominators explicit.\n\n  - Retain nested boundaries and source identity. [@source:10000000-0000-4000-8000-000000000002]\n\n- Context explains; it does not recalculate scores.\n\nReview steps\n\n3. Read the source note.\n\n4. Check citations before confirming. [@source:10000000-0000-4000-8000-000000000001]\n\nA literal <script> tag is text, not executable content. Values: 3.50 / 10; 25%; Δ +0.2.",
+      "markdown": "## Availability and market access\n\nCafé markets in São José — République Ω remain accessible. **Preserve exact wording** and *qualify interpretation*. [@source:10000000-0000-4000-8000-000000000001]\n\n- Keep assessed-market denominators explicit.\n\n  - Retain nested boundaries and source identity. [@source:10000000-0000-4000-8000-000000000002]\n\n- Context explains; it does not recalculate scores.\n\n### Review steps\n\n3. [***Read the source note***](<https://example.org/source-note>).\n\n4. Check citations before confirming. [@source:10000000-0000-4000-8000-000000000001]\n\nA literal \\<script\\> tag is text, not executable content. Values: 3.50 / 10; 25%; Δ +0.2.",
+      "blocks": [
+        {
+          "schema_version": "1",
+          "kind": "heading",
+          "content": [
+            {
+              "schema_version": "1",
+              "type": "text",
+              "text": "Availability and market access",
+              "marks": [],
+              "href": null
+            }
+          ],
+          "heading_level": 2,
+          "list_id": null,
+          "ordered": false,
+          "list_start": 1,
+          "list_depth": 0,
+          "item_number": null
+        },
+        {
+          "schema_version": "1",
+          "kind": "paragraph",
+          "content": [
+            {
+              "schema_version": "1",
+              "type": "text",
+              "text": "Café markets in São José — République Ω remain accessible. ",
+              "marks": [],
+              "href": null
+            },
+            {
+              "schema_version": "1",
+              "type": "text",
+              "text": "Preserve exact wording",
+              "marks": [
+                "bold"
+              ],
+              "href": null
+            },
+            {
+              "schema_version": "1",
+              "type": "text",
+              "text": " and ",
+              "marks": [],
+              "href": null
+            },
+            {
+              "schema_version": "1",
+              "type": "text",
+              "text": "qualify interpretation",
+              "marks": [
+                "italic"
+              ],
+              "href": null
+            },
+            {
+              "schema_version": "1",
+              "type": "text",
+              "text": ". ",
+              "marks": [],
+              "href": null
+            },
+            {
+              "schema_version": "1",
+              "type": "citation",
+              "source_id": "10000000-0000-4000-8000-000000000001"
+            }
+          ],
+          "heading_level": null,
+          "list_id": null,
+          "ordered": false,
+          "list_start": 1,
+          "list_depth": 0,
+          "item_number": null
+        },
+        {
+          "schema_version": "1",
+          "kind": "list_item",
+          "content": [
+            {
+              "schema_version": "1",
+              "type": "text",
+              "text": "Keep assessed-market denominators explicit.",
+              "marks": [],
+              "href": null
+            }
+          ],
+          "heading_level": null,
+          "list_id": 1,
+          "ordered": false,
+          "list_start": 1,
+          "list_depth": 0,
+          "item_number": 1
+        },
+        {
+          "schema_version": "1",
+          "kind": "list_item",
+          "content": [
+            {
+              "schema_version": "1",
+              "type": "text",
+              "text": "Retain nested boundaries and source identity. ",
+              "marks": [],
+              "href": null
+            },
+            {
+              "schema_version": "1",
+              "type": "citation",
+              "source_id": "10000000-0000-4000-8000-000000000002"
+            }
+          ],
+          "heading_level": null,
+          "list_id": 2,
+          "ordered": false,
+          "list_start": 1,
+          "list_depth": 1,
+          "item_number": 1
+        },
+        {
+          "schema_version": "1",
+          "kind": "list_item",
+          "content": [
+            {
+              "schema_version": "1",
+              "type": "text",
+              "text": "Context explains; it does not recalculate scores.",
+              "marks": [],
+              "href": null
+            }
+          ],
+          "heading_level": null,
+          "list_id": 1,
+          "ordered": false,
+          "list_start": 1,
+          "list_depth": 0,
+          "item_number": 2
+        },
+        {
+          "schema_version": "1",
+          "kind": "heading",
+          "content": [
+            {
+              "schema_version": "1",
+              "type": "text",
+              "text": "Review steps",
+              "marks": [],
+              "href": null
+            }
+          ],
+          "heading_level": 3,
+          "list_id": null,
+          "ordered": false,
+          "list_start": 1,
+          "list_depth": 0,
+          "item_number": null
+        },
+        {
+          "schema_version": "1",
+          "kind": "list_item",
+          "content": [
+            {
+              "schema_version": "1",
+              "type": "text",
+              "text": "Read the source note",
+              "marks": [
+                "bold",
+                "italic"
+              ],
+              "href": "https://example.org/source-note"
+            },
+            {
+              "schema_version": "1",
+              "type": "text",
+              "text": ".",
+              "marks": [],
+              "href": null
+            }
+          ],
+          "heading_level": null,
+          "list_id": 3,
+          "ordered": true,
+          "list_start": 3,
+          "list_depth": 0,
+          "item_number": 3
+        },
+        {
+          "schema_version": "1",
+          "kind": "list_item",
+          "content": [
+            {
+              "schema_version": "1",
+              "type": "text",
+              "text": "Check citations before confirming. ",
+              "marks": [],
+              "href": null
+            },
+            {
+              "schema_version": "1",
+              "type": "citation",
+              "source_id": "10000000-0000-4000-8000-000000000001"
+            }
+          ],
+          "heading_level": null,
+          "list_id": 3,
+          "ordered": true,
+          "list_start": 3,
+          "list_depth": 0,
+          "item_number": 4
+        },
+        {
+          "schema_version": "1",
+          "kind": "paragraph",
+          "content": [
+            {
+              "schema_version": "1",
+              "type": "text",
+              "text": "A literal <script> tag is text, not executable content. Values: 3.50 / 10; 25%; Δ +0.2.",
+              "marks": [],
+              "href": null
+            }
+          ],
+          "heading_level": null,
+          "list_id": null,
+          "ordered": false,
+          "list_start": 1,
+          "list_depth": 0,
+          "item_number": null
+        }
+      ]
+    }
+  },
+  "save_request": {
+    "model": "SaveDraft",
+    "value": {
+      "schema_version": "1",
+      "request_id": "30000000-0000-4000-8000-000000000007",
+      "expected_session_revision": 4,
+      "expected_unit_revision": 2,
+      "document": {
+        "schema_version": "1",
+        "blocks": [
+          {
+            "schema_version": "1",
+            "type": "heading",
+            "level": 2,
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Availability and market access",
+                "marks": [],
+                "href": null
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "paragraph",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Café markets in São José — République Ω remain accessible. ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Preserve exact wording",
+                "marks": [
+                  "bold"
+                ],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": " and ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "qualify interpretation",
+                "marks": [
+                  "italic"
+                ],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": ". ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "citation",
+                "source_id": "10000000-0000-4000-8000-000000000001"
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "list",
+            "ordered": false,
+            "start": 1,
+            "items": [
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Keep assessed-market denominators explicit.",
+                    "marks": [],
+                    "href": null
+                  }
+                ],
+                "children": [
+                  {
+                    "schema_version": "1",
+                    "type": "list",
+                    "ordered": false,
+                    "start": 1,
+                    "items": [
+                      {
+                        "schema_version": "1",
+                        "content": [
+                          {
+                            "schema_version": "1",
+                            "type": "text",
+                            "text": "Retain nested boundaries and source identity. ",
+                            "marks": [],
+                            "href": null
+                          },
+                          {
+                            "schema_version": "1",
+                            "type": "citation",
+                            "source_id": "10000000-0000-4000-8000-000000000002"
+                          }
+                        ],
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Context explains; it does not recalculate scores.",
+                    "marks": [],
+                    "href": null
+                  }
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "heading",
+            "level": 3,
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Review steps",
+                "marks": [],
+                "href": null
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "list",
+            "ordered": true,
+            "start": 3,
+            "items": [
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Read the source note",
+                    "marks": [
+                      "bold",
+                      "italic"
+                    ],
+                    "href": "https://example.org/source-note"
+                  },
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": ".",
+                    "marks": [],
+                    "href": null
+                  }
+                ],
+                "children": []
+              },
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Check citations before confirming. ",
+                    "marks": [],
+                    "href": null
+                  },
+                  {
+                    "schema_version": "1",
+                    "type": "citation",
+                    "source_id": "10000000-0000-4000-8000-000000000001"
+                  }
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "paragraph",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "A literal <script> tag is text, not executable content. Values: 3.50 / 10; 25%; Δ +0.2.",
+                "marks": [],
+                "href": null
+              }
+            ]
+          }
+        ]
+      },
+      "expected_review_id": null,
+      "comment": ""
+    }
+  },
+  "confirm_request": {
+    "model": "ConfirmUnit",
+    "value": {
+      "schema_version": "1",
+      "request_id": "30000000-0000-4000-8000-000000000005",
+      "expected_session_revision": 4,
+      "expected_unit_revision": 2,
+      "document": {
+        "schema_version": "1",
+        "blocks": [
+          {
+            "schema_version": "1",
+            "type": "heading",
+            "level": 2,
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Availability and market access",
+                "marks": [],
+                "href": null
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "paragraph",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Café markets in São José — République Ω remain accessible. ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Preserve exact wording",
+                "marks": [
+                  "bold"
+                ],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": " and ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "qualify interpretation",
+                "marks": [
+                  "italic"
+                ],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": ". ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "citation",
+                "source_id": "10000000-0000-4000-8000-000000000001"
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "list",
+            "ordered": false,
+            "start": 1,
+            "items": [
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Keep assessed-market denominators explicit.",
+                    "marks": [],
+                    "href": null
+                  }
+                ],
+                "children": [
+                  {
+                    "schema_version": "1",
+                    "type": "list",
+                    "ordered": false,
+                    "start": 1,
+                    "items": [
+                      {
+                        "schema_version": "1",
+                        "content": [
+                          {
+                            "schema_version": "1",
+                            "type": "text",
+                            "text": "Retain nested boundaries and source identity. ",
+                            "marks": [],
+                            "href": null
+                          },
+                          {
+                            "schema_version": "1",
+                            "type": "citation",
+                            "source_id": "10000000-0000-4000-8000-000000000002"
+                          }
+                        ],
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Context explains; it does not recalculate scores.",
+                    "marks": [],
+                    "href": null
+                  }
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "heading",
+            "level": 3,
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Review steps",
+                "marks": [],
+                "href": null
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "list",
+            "ordered": true,
+            "start": 3,
+            "items": [
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Read the source note",
+                    "marks": [
+                      "bold",
+                      "italic"
+                    ],
+                    "href": "https://example.org/source-note"
+                  },
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": ".",
+                    "marks": [],
+                    "href": null
+                  }
+                ],
+                "children": []
+              },
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Check citations before confirming. ",
+                    "marks": [],
+                    "href": null
+                  },
+                  {
+                    "schema_version": "1",
+                    "type": "citation",
+                    "source_id": "10000000-0000-4000-8000-000000000001"
+                  }
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "paragraph",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "A literal <script> tag is text, not executable content. Values: 3.50 / 10; 25%; Δ +0.2.",
+                "marks": [],
+                "href": null
+              }
+            ]
+          }
+        ]
+      },
+      "expected_review_id": null,
+      "comment": "",
+      "expected_evidence_version_id": "30000000-0000-4000-8000-000000000003",
+      "dependencies": []
+    }
+  },
+  "rewrite_request": {
+    "model": "RewriteUnit",
+    "value": {
+      "schema_version": "1",
+      "request_id": "30000000-0000-4000-8000-000000000005",
+      "expected_session_revision": 4,
+      "expected_unit_revision": 2,
+      "document": {
+        "schema_version": "1",
+        "blocks": [
+          {
+            "schema_version": "1",
+            "type": "heading",
+            "level": 2,
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Availability and market access",
+                "marks": [],
+                "href": null
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "paragraph",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Café markets in São José — République Ω remain accessible. ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Preserve exact wording",
+                "marks": [
+                  "bold"
+                ],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": " and ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "qualify interpretation",
+                "marks": [
+                  "italic"
+                ],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": ". ",
+                "marks": [],
+                "href": null
+              },
+              {
+                "schema_version": "1",
+                "type": "citation",
+                "source_id": "10000000-0000-4000-8000-000000000001"
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "list",
+            "ordered": false,
+            "start": 1,
+            "items": [
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Keep assessed-market denominators explicit.",
+                    "marks": [],
+                    "href": null
+                  }
+                ],
+                "children": [
+                  {
+                    "schema_version": "1",
+                    "type": "list",
+                    "ordered": false,
+                    "start": 1,
+                    "items": [
+                      {
+                        "schema_version": "1",
+                        "content": [
+                          {
+                            "schema_version": "1",
+                            "type": "text",
+                            "text": "Retain nested boundaries and source identity. ",
+                            "marks": [],
+                            "href": null
+                          },
+                          {
+                            "schema_version": "1",
+                            "type": "citation",
+                            "source_id": "10000000-0000-4000-8000-000000000002"
+                          }
+                        ],
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Context explains; it does not recalculate scores.",
+                    "marks": [],
+                    "href": null
+                  }
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "heading",
+            "level": 3,
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "Review steps",
+                "marks": [],
+                "href": null
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "list",
+            "ordered": true,
+            "start": 3,
+            "items": [
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Read the source note",
+                    "marks": [
+                      "bold",
+                      "italic"
+                    ],
+                    "href": "https://example.org/source-note"
+                  },
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": ".",
+                    "marks": [],
+                    "href": null
+                  }
+                ],
+                "children": []
+              },
+              {
+                "schema_version": "1",
+                "content": [
+                  {
+                    "schema_version": "1",
+                    "type": "text",
+                    "text": "Check citations before confirming. ",
+                    "marks": [],
+                    "href": null
+                  },
+                  {
+                    "schema_version": "1",
+                    "type": "citation",
+                    "source_id": "10000000-0000-4000-8000-000000000001"
+                  }
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "schema_version": "1",
+            "type": "paragraph",
+            "content": [
+              {
+                "schema_version": "1",
+                "type": "text",
+                "text": "A literal <script> tag is text, not executable content. Values: 3.50 / 10; 25%; Δ +0.2.",
+                "marks": [],
+                "href": null
+              }
+            ]
+          }
+        ]
+      },
+      "expected_review_id": null,
+      "comment": "Retain the figures and clarify the source qualification.",
+      "expected_evidence_version_id": "30000000-0000-4000-8000-000000000003",
+      "dependencies": []
+    }
+  },
+  "reopen_request": {
+    "model": "ReopenUnit",
+    "value": {
+      "schema_version": "1",
+      "request_id": "30000000-0000-4000-8000-000000000010",
+      "expected_session_revision": 4,
+      "expected_unit_revision": 2,
+      "confirmed_revision_id": "30000000-0000-4000-8000-000000000004",
+      "expected_evidence_version_id": "30000000-0000-4000-8000-000000000003",
+      "dependencies": [],
+      "suspended_unit_id": null,
+      "suspended_review": null
+    }
+  },
+  "saved_response": {
+    "model": "SavedDraft",
+    "value": {
+      "schema_version": "1",
+      "request_id": "30000000-0000-4000-8000-000000000007",
+      "session_revision": 5,
+      "unit_revision": 3,
+      "working_revision": {
+        "schema_version": "1",
+        "revision_id": "30000000-0000-4000-8000-000000000004",
+        "unit_id": "30000000-0000-4000-8000-000000000002",
+        "parent_revision_id": null,
+        "origin": "human_edit",
+        "document": {
+          "schema_version": "1",
+          "blocks": [
+            {
+              "schema_version": "1",
+              "type": "heading",
+              "level": 2,
+              "content": [
+                {
+                  "schema_version": "1",
+                  "type": "text",
+                  "text": "Availability and market access",
+                  "marks": [],
+                  "href": null
+                }
+              ]
+            },
+            {
+              "schema_version": "1",
+              "type": "paragraph",
+              "content": [
+                {
+                  "schema_version": "1",
+                  "type": "text",
+                  "text": "Café markets in São José — République Ω remain accessible. ",
+                  "marks": [],
+                  "href": null
+                },
+                {
+                  "schema_version": "1",
+                  "type": "text",
+                  "text": "Preserve exact wording",
+                  "marks": [
+                    "bold"
+                  ],
+                  "href": null
+                },
+                {
+                  "schema_version": "1",
+                  "type": "text",
+                  "text": " and ",
+                  "marks": [],
+                  "href": null
+                },
+                {
+                  "schema_version": "1",
+                  "type": "text",
+                  "text": "qualify interpretation",
+                  "marks": [
+                    "italic"
+                  ],
+                  "href": null
+                },
+                {
+                  "schema_version": "1",
+                  "type": "text",
+                  "text": ". ",
+                  "marks": [],
+                  "href": null
+                },
+                {
+                  "schema_version": "1",
+                  "type": "citation",
+                  "source_id": "10000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            {
+              "schema_version": "1",
+              "type": "list",
+              "ordered": false,
+              "start": 1,
+              "items": [
+                {
+                  "schema_version": "1",
+                  "content": [
+                    {
+                      "schema_version": "1",
+                      "type": "text",
+                      "text": "Keep assessed-market denominators explicit.",
+                      "marks": [],
+                      "href": null
+                    }
+                  ],
+                  "children": [
+                    {
+                      "schema_version": "1",
+                      "type": "list",
+                      "ordered": false,
+                      "start": 1,
+                      "items": [
+                        {
+                          "schema_version": "1",
+                          "content": [
+                            {
+                              "schema_version": "1",
+                              "type": "text",
+                              "text": "Retain nested boundaries and source identity. ",
+                              "marks": [],
+                              "href": null
+                            },
+                            {
+                              "schema_version": "1",
+                              "type": "citation",
+                              "source_id": "10000000-0000-4000-8000-000000000002"
+                            }
+                          ],
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "schema_version": "1",
+                  "content": [
+                    {
+                      "schema_version": "1",
+                      "type": "text",
+                      "text": "Context explains; it does not recalculate scores.",
+                      "marks": [],
+                      "href": null
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "schema_version": "1",
+              "type": "heading",
+              "level": 3,
+              "content": [
+                {
+                  "schema_version": "1",
+                  "type": "text",
+                  "text": "Review steps",
+                  "marks": [],
+                  "href": null
+                }
+              ]
+            },
+            {
+              "schema_version": "1",
+              "type": "list",
+              "ordered": true,
+              "start": 3,
+              "items": [
+                {
+                  "schema_version": "1",
+                  "content": [
+                    {
+                      "schema_version": "1",
+                      "type": "text",
+                      "text": "Read the source note",
+                      "marks": [
+                        "bold",
+                        "italic"
+                      ],
+                      "href": "https://example.org/source-note"
+                    },
+                    {
+                      "schema_version": "1",
+                      "type": "text",
+                      "text": ".",
+                      "marks": [],
+                      "href": null
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "schema_version": "1",
+                  "content": [
+                    {
+                      "schema_version": "1",
+                      "type": "text",
+                      "text": "Check citations before confirming. ",
+                      "marks": [],
+                      "href": null
+                    },
+                    {
+                      "schema_version": "1",
+                      "type": "citation",
+                      "source_id": "10000000-0000-4000-8000-000000000001"
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "schema_version": "1",
+              "type": "paragraph",
+              "content": [
+                {
+                  "schema_version": "1",
+                  "type": "text",
+                  "text": "A literal <script> tag is text, not executable content. Values: 3.50 / 10; 25%; Δ +0.2.",
+                  "marks": [],
+                  "href": null
+                }
+              ]
+            }
+          ]
+        },
+        "plain_text": "Availability and market access\n\nCafé markets in São José — République Ω remain accessible. Preserve exact wording and qualify interpretation. [@source:10000000-0000-4000-8000-000000000001]\n\n- Keep assessed-market denominators explicit.\n\n  - Retain nested boundaries and source identity. [@source:10000000-0000-4000-8000-000000000002]\n\n- Context explains; it does not recalculate scores.\n\nReview steps\n\n3. Read the source note.\n\n4. Check citations before confirming. [@source:10000000-0000-4000-8000-000000000001]\n\nA literal <script> tag is text, not executable content. Values: 3.50 / 10; 25%; Δ +0.2.",
+        "markdown": "## Availability and market access\n\nCafé markets in São José — République Ω remain accessible. **Preserve exact wording** and *qualify interpretation*. [@source:10000000-0000-4000-8000-000000000001]\n\n- Keep assessed-market denominators explicit.\n\n  - Retain nested boundaries and source identity. [@source:10000000-0000-4000-8000-000000000002]\n\n- Context explains; it does not recalculate scores.\n\n### Review steps\n\n3. [***Read the source note***](<https://example.org/source-note>).\n\n4. Check citations before confirming. [@source:10000000-0000-4000-8000-000000000001]\n\nA literal \\<script\\> tag is text, not executable content. Values: 3.50 / 10; 25%; Δ +0.2.",
+        "content_sha256": "a7116343a04c7358fee8e18a34d30a8f1deba4d8e0c7438f9a2eb49627b331a2",
+        "created_at": "2026-10-08T12:00:00Z",
+        "comment": null,
+        "document_artifact": null
+      },
+      "replayed": false
+    }
+  },
+  "confirmed_response": {
+    "model": "ConfirmedUnit",
+    "value": {
+      "schema_version": "1",
+      "request_id": "30000000-0000-4000-8000-000000000005",
+      "session_revision": 5,
+      "unit_revision": 3,
+      "confirmed_revision": {
+        "schema_version": "1",
+        "revision_id": "30000000-0000-4000-8000-000000000004",
+        "unit_id": "30000000-0000-4000-8000-000000000002",
+        "parent_revision_id": null,
+        "origin": "human_edit",
+        "document": {
+          "schema_version": "1",
+          "blocks": [
+            {
+              "schema_version": "1",
+              "type": "heading",
+              "level": 2,
+              "content": [
+                {
+                  "schema_version": "1",
+                  "type": "text",
+                  "text": "Availability and market access",
+                  "marks": [],
+                  "href": null
+                }
+              ]
+            },
+            {
+              "schema_version": "1",
+              "type": "paragraph",
+              "content": [
+                {
+                  "schema_version": "1",
+                  "type": "text",
+                  "text": "Café markets in São José — République Ω remain accessible. ",
+                  "marks": [],
+                  "href": null
+                },
+                {
+                  "schema_version": "1",
+                  "type": "text",
+                  "text": "Preserve exact wording",
+                  "marks": [
+                    "bold"
+                  ],
+                  "href": null
+                },
+                {
+                  "schema_version": "1",
+                  "type": "text",
+                  "text": " and ",
+                  "marks": [],
+                  "href": null
+                },
+                {
+                  "schema_version": "1",
+                  "type": "text",
+                  "text": "qualify interpretation",
+                  "marks": [
+                    "italic"
+                  ],
+                  "href": null
+                },
+                {
+                  "schema_version": "1",
+                  "type": "text",
+                  "text": ". ",
+                  "marks": [],
+                  "href": null
+                },
+                {
+                  "schema_version": "1",
+                  "type": "citation",
+                  "source_id": "10000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            {
+              "schema_version": "1",
+              "type": "list",
+              "ordered": false,
+              "start": 1,
+              "items": [
+                {
+                  "schema_version": "1",
+                  "content": [
+                    {
+                      "schema_version": "1",
+                      "type": "text",
+                      "text": "Keep assessed-market denominators explicit.",
+                      "marks": [],
+                      "href": null
+                    }
+                  ],
+                  "children": [
+                    {
+                      "schema_version": "1",
+                      "type": "list",
+                      "ordered": false,
+                      "start": 1,
+                      "items": [
+                        {
+                          "schema_version": "1",
+                          "content": [
+                            {
+                              "schema_version": "1",
+                              "type": "text",
+                              "text": "Retain nested boundaries and source identity. ",
+                              "marks": [],
+                              "href": null
+                            },
+                            {
+                              "schema_version": "1",
+                              "type": "citation",
+                              "source_id": "10000000-0000-4000-8000-000000000002"
+                            }
+                          ],
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "schema_version": "1",
+                  "content": [
+                    {
+                      "schema_version": "1",
+                      "type": "text",
+                      "text": "Context explains; it does not recalculate scores.",
+                      "marks": [],
+                      "href": null
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "schema_version": "1",
+              "type": "heading",
+              "level": 3,
+              "content": [
+                {
+                  "schema_version": "1",
+                  "type": "text",
+                  "text": "Review steps",
+                  "marks": [],
+                  "href": null
+                }
+              ]
+            },
+            {
+              "schema_version": "1",
+              "type": "list",
+              "ordered": true,
+              "start": 3,
+              "items": [
+                {
+                  "schema_version": "1",
+                  "content": [
+                    {
+                      "schema_version": "1",
+                      "type": "text",
+                      "text": "Read the source note",
+                      "marks": [
+                        "bold",
+                        "italic"
+                      ],
+                      "href": "https://example.org/source-note"
+                    },
+                    {
+                      "schema_version": "1",
+                      "type": "text",
+                      "text": ".",
+                      "marks": [],
+                      "href": null
+                    }
+                  ],
+                  "children": []
+                },
+                {
+                  "schema_version": "1",
+                  "content": [
+                    {
+                      "schema_version": "1",
+                      "type": "text",
+                      "text": "Check citations before confirming. ",
+                      "marks": [],
+                      "href": null
+                    },
+                    {
+                      "schema_version": "1",
+                      "type": "citation",
+                      "source_id": "10000000-0000-4000-8000-000000000001"
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "schema_version": "1",
+              "type": "paragraph",
+              "content": [
+                {
+                  "schema_version": "1",
+                  "type": "text",
+                  "text": "A literal <script> tag is text, not executable content. Values: 3.50 / 10; 25%; Δ +0.2.",
+                  "marks": [],
+                  "href": null
+                }
+              ]
+            }
+          ]
+        },
+        "plain_text": "Availability and market access\n\nCafé markets in São José — République Ω remain accessible. Preserve exact wording and qualify interpretation. [@source:10000000-0000-4000-8000-000000000001]\n\n- Keep assessed-market denominators explicit.\n\n  - Retain nested boundaries and source identity. [@source:10000000-0000-4000-8000-000000000002]\n\n- Context explains; it does not recalculate scores.\n\nReview steps\n\n3. Read the source note.\n\n4. Check citations before confirming. [@source:10000000-0000-4000-8000-000000000001]\n\nA literal <script> tag is text, not executable content. Values: 3.50 / 10; 25%; Δ +0.2.",
+        "markdown": "## Availability and market access\n\nCafé markets in São José — République Ω remain accessible. **Preserve exact wording** and *qualify interpretation*. [@source:10000000-0000-4000-8000-000000000001]\n\n- Keep assessed-market denominators explicit.\n\n  - Retain nested boundaries and source identity. [@source:10000000-0000-4000-8000-000000000002]\n\n- Context explains; it does not recalculate scores.\n\n### Review steps\n\n3. [***Read the source note***](<https://example.org/source-note>).\n\n4. Check citations before confirming. [@source:10000000-0000-4000-8000-000000000001]\n\nA literal \\<script\\> tag is text, not executable content. Values: 3.50 / 10; 25%; Δ +0.2.",
+        "content_sha256": "a7116343a04c7358fee8e18a34d30a8f1deba4d8e0c7438f9a2eb49627b331a2",
+        "created_at": "2026-10-08T12:00:00Z",
+        "comment": null,
+        "document_artifact": null
+      },
+      "confirmation": {
+        "schema_version": "1",
+        "confirmation_id": "30000000-0000-4000-8000-000000000006",
+        "request_id": "30000000-0000-4000-8000-000000000005",
+        "session_id": "30000000-0000-4000-8000-000000000001",
+        "unit_id": "30000000-0000-4000-8000-000000000002",
+        "revision_id": "30000000-0000-4000-8000-000000000004",
+        "content_sha256": "a7116343a04c7358fee8e18a34d30a8f1deba4d8e0c7438f9a2eb49627b331a2",
+        "session_revision": 5,
+        "evidence_version_id": "30000000-0000-4000-8000-000000000003",
+        "dependencies": [],
+        "actor": "analyst",
+        "confirmed_at": "2026-10-08T12:00:00Z"
+      },
+      "next_operation_id": "30000000-0000-4000-8000-000000000008",
+      "replayed": false
+    }
+  },
+  "conflict_response": {
+    "model": "ErrorResponse",
+    "value": {
+      "schema_version": "1",
+      "error": {
+        "schema_version": "1",
+        "code": "stale_unit_revision",
+        "message": "Reload the authoritative revision; preserve current editor text.",
+        "request_id": "30000000-0000-4000-8000-000000000009",
+        "retryable": false,
+        "issues": [],
+        "latest_session_revision": 5,
+        "latest_unit_revision": 3,
+        "implementation_phase": null
+      }
+    }
+  },
+  "failed_operation": {
+    "model": "Operation",
+    "value": {
+      "schema_version": "1",
+      "failure_diagnostic": null,
+      "report_snapshot_id": null,
+      "report_job_id": null,
+      "review_action_id": null,
+      "revision": 0,
+      "operation_id": "30000000-0000-4000-8000-000000000008",
+      "session_id": "30000000-0000-4000-8000-000000000001",
+      "request_id": "30000000-0000-4000-8000-000000000005",
+      "kind": "rewrite",
+      "expected_session_revision": 5,
+      "unit_id": "30000000-0000-4000-8000-000000000002",
+      "expected_unit_revision": 3,
+      "evidence_version_id": "30000000-0000-4000-8000-000000000003",
+      "dependencies": [],
+      "status": "failed",
+      "attempt": 1,
+      "retry_of": null,
+      "started_at": null,
+      "ended_at": "2026-10-08T12:00:00Z",
+      "deadline": null,
+      "ownership_token": null,
+      "model_call_ids": [],
+      "failure_class": "model_timeout",
+      "input_artifacts": [],
+      "output_artifacts": [],
+      "external_started": false
+    }
+  }
+}

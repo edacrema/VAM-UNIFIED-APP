@@ -5,25 +5,19 @@ Phase 1 market/evidence shape and returns a new, detached Pydantic profile.
 Official Level-1 scores are inputs only: they are never rounded, recalculated,
 or replaced here.
 """
+
 from __future__ import annotations
 
-from math import ceil
 import re
-from statistics import median
 import unicodedata
-from typing import Any, Iterable, Mapping, Optional, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from math import ceil
+from statistics import median
+from typing import Any
 
 from pydantic import BaseModel
 
-from .identity import context_token as _context_token
-from .methodology import (
-    ANALYSIS_SCHEMA_VERSION,
-    DISPLAY_DIMENSIONS,
-    METRIC_DEFINITIONS_BY_ID,
-    METHODOLOGY_VERSION,
-    SCORE_AUTHORITY,
-)
-from .schemas import (
+from .analytical_schemas import (
     MFIAnalysisConfig,
     MFIAnalyzedMetric,
     MFIAssessmentProfile,
@@ -38,12 +32,21 @@ from .schemas import (
     MFIMarketDimensionProfile,
     MFIMarketProfile,
     MFIMetricLedgerEntry,
-    MFIRegionalDimensionSummary,
     MFIRankedValue,
+    MFIRegionalDimensionSummary,
     MFIStatisticalSummary,
 )
+from .identity import context_token as _context_token
+from .methodology import (
+    ANALYSIS_SCHEMA_VERSION,
+    DISPLAY_DIMENSIONS,
+    METHODOLOGY_VERSION,
+    METRIC_DEFINITIONS_BY_ID,
+    SCORE_AUTHORITY,
+)
 
-ANALYSIS_VERSION = "mfi-analysis-phase2-v1"
+LEGACY_ANALYSIS_VERSION = "mfi-analysis-phase2-v1"
+ANALYSIS_VERSION = "mfi-analysis-phase2-v2"
 _DIMENSION_ORDER = {name: index for index, name in enumerate(DISPLAY_DIMENSIONS)}
 _APPLICABILITY_RULES = {
     "required",
@@ -136,12 +139,8 @@ _REPRESENTATION_SUFFIXES: Mapping[str, str] = {
     # Complete coverage needs no qualifier: the base phrases already say "across assessed
     # markets", so appending one only repeats it.
     "all_assessed_markets": "",
-    "represented_assessed_markets": (
-        "among the assessed markets where {subject} was represented"
-    ),
-    "applicable_assessed_markets": (
-        "among the assessed markets where {subject} was applicable"
-    ),
+    "represented_assessed_markets": ("among the assessed markets where {subject} was represented"),
+    "applicable_assessed_markets": ("among the assessed markets where {subject} was applicable"),
     "incomplete_assessed_markets": (
         "among the assessed markets with usable evidence for {subject}"
     ),
@@ -160,8 +159,10 @@ _AVAILABILITY_TO_REPRESENTATION: Mapping[str, str] = {
 def build_assessment_profile(
     markets_data: Sequence[Mapping[str, Any] | BaseModel],
     metric_summaries: Mapping[str, Sequence[Mapping[str, Any] | BaseModel]],
-    metadata: Optional[Mapping[str, Any]] = None,
-    config: Optional[MFIAnalysisConfig | Mapping[str, Any]] = None,
+    metadata: Mapping[str, Any] | None = None,
+    config: MFIAnalysisConfig | Mapping[str, Any] | None = None,
+    *,
+    analysis_version: str = ANALYSIS_VERSION,
 ) -> MFIAssessmentProfile:
     """Build the complete deterministic assessment profile.
 
@@ -170,6 +171,7 @@ def build_assessment_profile(
         metric_summaries: Phase 1 deterministic typed-evidence summaries.
         metadata: Assessment context and optional exclusion/methodology metadata.
         config: Validated analysis thresholds.  Defaults are the Phase 2 contract.
+        analysis_version: Frozen calculation contract; v1 is retained for existing sessions.
 
     Returns:
         A detached :class:`MFIAssessmentProfile`.
@@ -178,6 +180,8 @@ def build_assessment_profile(
         ValueError: If authoritative market identities or Level-1 scores are
             incomplete, duplicated, non-numeric, or outside 0-10.
     """
+    if analysis_version not in {LEGACY_ANALYSIS_VERSION, ANALYSIS_VERSION}:
+        raise ValueError(f"Unsupported analysis version: {analysis_version}")
     analysis_config = _coerce_config(config)
     context = dict(metadata or {})
     markets = [_as_dict(market) for market in markets_data]
@@ -197,14 +201,14 @@ def build_assessment_profile(
         unit: str,
         orientation: str,
         evidence_scope: str,
-        dimension: Optional[str] = None,
-        market_name: Optional[str] = None,
-        region: Optional[str] = None,
-        coverage: Optional[MFICoverageSummary] = None,
-        source_metric_ids: Optional[Iterable[str]] = None,
-        availability: Optional[MFIEvidenceAvailability] = None,
-        subject_label: Optional[str] = None,
-        semantics: Optional[MFILedgerSemantics] = None,
+        dimension: str | None = None,
+        market_name: str | None = None,
+        region: str | None = None,
+        coverage: MFICoverageSummary | None = None,
+        source_metric_ids: Iterable[str] | None = None,
+        availability: MFIEvidenceAvailability | None = None,
+        subject_label: str | None = None,
+        semantics: MFILedgerSemantics | None = None,
     ) -> str:
         if ledger_id in ledger:
             raise ValueError(f"Duplicate MFI metric-ledger ID: {ledger_id}")
@@ -220,9 +224,7 @@ def build_assessment_profile(
         if semantics is not None:
             # Field-by-field so a call site can correct one aspect without restating
             # the rest of the derivation.
-            derived = derived.model_copy(
-                update=semantics.model_dump(exclude_none=True)
-            )
+            derived = derived.model_copy(update=semantics.model_dump(exclude_none=True))
         ledger[ledger_id] = MFIMetricLedgerEntry(
             ledger_id=ledger_id,
             label=label,
@@ -262,10 +264,7 @@ def build_assessment_profile(
     dimension_scores: list[tuple[str, float]] = []
     dimension_stat_ids: dict[str, list[str]] = {}
     for dimension in DISPLAY_DIMENSIONS:
-        values = [
-            float(market["dimension_scores"][dimension])
-            for market in markets
-        ]
+        values = [float(market["dimension_scores"][dimension]) for market in markets]
         statistics = _statistics(values, assessed_count)
         dimension_statistics[dimension] = statistics
         dimension_scores.append((dimension, statistics.mean))
@@ -281,9 +280,7 @@ def build_assessment_profile(
             source_metric_ids=[_official_metric_id(dimension)],
         )
 
-    dimension_profile_mean = (
-        sum(score for _, score in dimension_scores) / len(dimension_scores)
-    )
+    dimension_profile_mean = sum(score for _, score in dimension_scores) / len(dimension_scores)
     profile_mean_id = add_ledger(
         "assessment.dimension_profile.mean",
         label="Mean of the nine assessment dimension means",
@@ -304,10 +301,7 @@ def build_assessment_profile(
     )
 
     dimension_ranked = _rank_records(
-        [
-            {"name": dimension, "value": score}
-            for dimension, score in dimension_scores
-        ],
+        [{"name": dimension, "value": score} for dimension, score in dimension_scores],
         tolerance=analysis_config.ranking_tie_tolerance,
         unfavorable_first=True,
         stable_key=lambda record: _DIMENSION_ORDER[str(record["name"])],
@@ -395,6 +389,7 @@ def build_assessment_profile(
     for dimension in DISPLAY_DIMENSIONS:
         dimension_summaries = summaries.get(dimension, [])
         subsections, drivers, unavailable = _analyze_evidence(
+            analysis_version=analysis_version,
             dimension=dimension,
             summaries=dimension_summaries,
             assessed_count=assessed_count,
@@ -412,19 +407,14 @@ def build_assessment_profile(
             _metric_table_row("driver", metric) for metric in drivers
         )
         metric_table_rows["relevant_item"].extend(
-            _metric_table_row("relevant_item", metric)
-            for metric in drivers
-            if metric.item_relevant
+            _metric_table_row("relevant_item", metric) for metric in drivers if metric.item_relevant
         )
 
     for dimension in DISPLAY_DIMENSIONS:
         unavailable = unavailable_by_dimension.get(dimension)
         if unavailable:
             add_ledger(
-                (
-                    "assessment.limitation.unavailable_evidence."
-                    f"{_slug(dimension)}.count"
-                ),
+                (f"assessment.limitation.unavailable_evidence.{_slug(dimension)}.count"),
                 label=f"{dimension} unusable required metrics",
                 value=len(unavailable),
                 statistic="count",
@@ -462,7 +452,8 @@ def build_assessment_profile(
             for metric in analyzed_drivers.get(dimension, [])
             if metric.availability is not None
             and metric.availability.classification in {"partial_optional", "unknown_applicability"}
-            and metric.availability.applicability_rule in {"optional_item", "optional_product_group"}
+            and metric.availability.applicability_rule
+            in {"optional_item", "optional_product_group"}
             and metric.coverage.available_market_count > 0
         )
         if not partial_optional:
@@ -512,6 +503,7 @@ def build_assessment_profile(
         market_profiles,
         assessed_count,
         add_ledger,
+        analysis_version,
     )
     priority_market_names = [
         profile.market_name for profile in market_profiles if profile.is_priority_market
@@ -615,13 +607,9 @@ def build_assessment_profile(
     tables = MFIDeterministicTables(
         dimension_rows=dimension_table_rows,
         regional_rows=regional_table_rows,
-        subsection_rows=sorted(
-            metric_table_rows["subsection"], key=lambda row: row.row_id
-        ),
+        subsection_rows=sorted(metric_table_rows["subsection"], key=lambda row: row.row_id),
         driver_rows=sorted(metric_table_rows["driver"], key=lambda row: row.row_id),
-        relevant_item_rows=sorted(
-            metric_table_rows["relevant_item"], key=lambda row: row.row_id
-        ),
+        relevant_item_rows=sorted(metric_table_rows["relevant_item"], key=lambda row: row.row_id),
         priority_market_rows=market_table_rows,
     )
     _validate_table_ledger_references(tables, ledger)
@@ -633,10 +621,8 @@ def build_assessment_profile(
     ]
     profile = MFIAssessmentProfile(
         analysis_schema_version=ANALYSIS_SCHEMA_VERSION,
-        analysis_version=ANALYSIS_VERSION,
-        methodology_version=str(
-            context.get("methodology_version") or METHODOLOGY_VERSION
-        ),
+        analysis_version=analysis_version,
+        methodology_version=str(context.get("methodology_version") or METHODOLOGY_VERSION),
         score_authority=str(context.get("score_authority") or SCORE_AUTHORITY),
         assessed_market_count=assessed_count,
         excluded_market_count=excluded_count,
@@ -652,11 +638,14 @@ def build_assessment_profile(
         tables=tables,
     )
     from .facts import enrich_profile
-    return MFIAssessmentProfile.model_validate(enrich_profile(profile.model_dump(), markets, context))
+
+    return MFIAssessmentProfile.model_validate(
+        enrich_profile(profile.model_dump(), markets, context)
+    )
 
 
 def _coerce_config(
-    config: Optional[MFIAnalysisConfig | Mapping[str, Any]],
+    config: MFIAnalysisConfig | Mapping[str, Any] | None,
 ) -> MFIAnalysisConfig:
     if config is None:
         return MFIAnalysisConfig()
@@ -688,14 +677,11 @@ def _validate_authoritative_markets(markets: Sequence[Mapping[str, Any]]) -> Non
         if not isinstance(dimension_scores, Mapping):
             raise ValueError(f"{market_name} has no authoritative dimension_scores")
         missing = [
-            dimension
-            for dimension in DISPLAY_DIMENSIONS
-            if dimension not in dimension_scores
+            dimension for dimension in DISPLAY_DIMENSIONS if dimension not in dimension_scores
         ]
         if missing:
             raise ValueError(
-                f"{market_name} is missing authoritative dimension score(s): "
-                + ", ".join(missing)
+                f"{market_name} is missing authoritative dimension score(s): " + ", ".join(missing)
             )
         for dimension in DISPLAY_DIMENSIONS:
             _validated_score(
@@ -756,9 +742,10 @@ def _linear_quantile(sorted_values: Sequence[float], probability: float) -> floa
     lower = int(position)
     upper = min(lower + 1, len(sorted_values) - 1)
     fraction = position - lower
-    return float(sorted_values[lower]) + (
-        float(sorted_values[upper]) - float(sorted_values[lower])
-    ) * fraction
+    return (
+        float(sorted_values[lower])
+        + (float(sorted_values[upper]) - float(sorted_values[lower])) * fraction
+    )
 
 
 def _add_statistic_ledger(
@@ -770,10 +757,10 @@ def _add_statistic_ledger(
     unit: str,
     orientation: str,
     evidence_scope: str,
-    dimension: Optional[str] = None,
-    market_name: Optional[str] = None,
-    region: Optional[str] = None,
-    source_metric_ids: Optional[Iterable[str]] = None,
+    dimension: str | None = None,
+    market_name: str | None = None,
+    region: str | None = None,
+    source_metric_ids: Iterable[str] | None = None,
 ) -> list[str]:
     values = (
         ("mean", statistics.mean),
@@ -801,9 +788,7 @@ def _add_statistic_ledger(
                 if statistic == "coverage"
                 else unit
             ),
-            orientation=(
-                "descriptive" if statistic == "coverage" else orientation
-            ),
+            orientation=("descriptive" if statistic == "coverage" else orientation),
             evidence_scope=evidence_scope,
             dimension=dimension,
             market_name=market_name,
@@ -895,10 +880,7 @@ def _build_regional_profiles(
         stats_by_dimension: dict[str, MFIStatisticalSummary] = {}
         ledger_by_dimension: dict[str, list[str]] = {}
         for dimension in DISPLAY_DIMENSIONS:
-            values = [
-                float(market["dimension_scores"][dimension])
-                for market in region_markets
-            ]
+            values = [float(market["dimension_scores"][dimension]) for market in region_markets]
             stats = _statistics(values, assessed_count)
             stats_by_dimension[dimension] = stats
             records.append({"name": dimension, "value": stats.mean})
@@ -1006,7 +988,7 @@ def _representation_basis(
     *,
     statistic: str,
     evidence_scope: str,
-    availability: Optional[MFIEvidenceAvailability],
+    availability: MFIEvidenceAvailability | None,
 ) -> str:
     """Decide which assessed markets stand behind a value.
 
@@ -1030,7 +1012,7 @@ def _representation_basis(
 _RESPONDENT_NOUNS = ("trader", "respondent", "response", "vendor")
 
 
-def _safe_subject(text: Optional[str]) -> Optional[str]:
+def _safe_subject(text: str | None) -> str | None:
     """Return a subject label only if it is safe inside a permitted phrase.
 
     Labels come from assessment data and are rejected outright rather than sanitised on
@@ -1058,9 +1040,9 @@ def _subject_phrase(
     evidence_scope: str,
     population_basis: str,
     representation_basis: str,
-    market_name: Optional[str],
-    region: Optional[str],
-    subject_label: Optional[str],
+    market_name: str | None,
+    region: str | None,
+    subject_label: str | None,
 ) -> str:
     """Return a deterministic noun phrase describing the value correctly.
 
@@ -1093,15 +1075,9 @@ def _subject_phrase(
     if statistic in _METRIC_AGGREGATE_STATISTICS:
         if population_basis == "trader_level_within_market":
             base = {
-                "derived_unfavorable_rate": (
-                    "the unweighted mean market-level unfavorable rate"
-                ),
-                "mean_raw_value": (
-                    "the unweighted mean of market-level trader proportions"
-                ),
-                "mean_normalized_value": (
-                    "the unweighted mean of market-level normalized scores"
-                ),
+                "derived_unfavorable_rate": ("the unweighted mean market-level unfavorable rate"),
+                "mean_raw_value": ("the unweighted mean of market-level trader proportions"),
+                "mean_normalized_value": ("the unweighted mean of market-level normalized scores"),
             }[statistic]
         else:
             base = {
@@ -1125,8 +1101,7 @@ def _subject_phrase(
         if population_basis == "trader_level_within_market":
             if statistic == "derived_market_unfavorable_rate":
                 return (
-                    f"the proportion of surveyed traders{where} reporting the "
-                    "unfavorable condition"
+                    f"the proportion of surveyed traders{where} reporting the unfavorable condition"
                 )
             if statistic == "market_explanatory_normalized_value":
                 return f"the normalized score derived from surveyed traders{where}"
@@ -1145,10 +1120,10 @@ def _ledger_semantics(
     statistic: str,
     unit: str,
     evidence_scope: str,
-    market_name: Optional[str] = None,
-    region: Optional[str] = None,
-    availability: Optional[MFIEvidenceAvailability] = None,
-    subject_label: Optional[str] = None,
+    market_name: str | None = None,
+    region: str | None = None,
+    availability: MFIEvidenceAvailability | None = None,
+    subject_label: str | None = None,
 ) -> MFILedgerSemantics:
     """Derive aggregation semantics for one ledger entry.
 
@@ -1172,16 +1147,12 @@ def _ledger_semantics(
     elif statistic in _METRIC_AGGREGATE_STATISTICS:
         aggregation_method = "unweighted_market_mean"
         population_basis = (
-            "trader_level_within_market"
-            if evidence_scope == _TRADER_SCOPE
-            else "market_level"
+            "trader_level_within_market" if evidence_scope == _TRADER_SCOPE else "market_level"
         )
     elif statistic in _SINGLE_MARKET_STATISTICS:
         aggregation_method = "market_value"
         population_basis = (
-            "trader_level_within_market"
-            if evidence_scope == _TRADER_SCOPE
-            else "market_level"
+            "trader_level_within_market" if evidence_scope == _TRADER_SCOPE else "market_level"
         )
     else:
         raise ValueError(
@@ -1225,7 +1196,7 @@ def _classify_evidence_availability(
     available: int,
     assessed_count: int,
     invalid: int,
-    raw: Optional[float],
+    raw: float | None,
     config: MFIAnalysisConfig,
     explicitly_inapplicable: int = 0,
 ) -> MFIEvidenceAvailability:
@@ -1238,7 +1209,12 @@ def _classify_evidence_availability(
     rule = str(getattr(definition, "applicability_rule", "required") or "required")
     complete = available >= assessed_count and invalid == 0
 
-    if not complete and explicitly_inapplicable > 0 and available + explicitly_inapplicable == assessed_count and invalid == 0:
+    if (
+        not complete
+        and explicitly_inapplicable > 0
+        and available + explicitly_inapplicable == assessed_count
+        and invalid == 0
+    ):
         classification = "not_applicable"
     elif rule == "quality_applicability":
         # The special component rule does not establish source applicability.
@@ -1269,6 +1245,7 @@ def _classify_evidence_availability(
 
 def _analyze_evidence(
     *,
+    analysis_version: str,
     dimension: str,
     summaries: Sequence[Mapping[str, Any]],
     assessed_count: int,
@@ -1287,10 +1264,14 @@ def _analyze_evidence(
         raw = _optional_float(summary.get("mean_raw_value"))
         normalized = _optional_float(summary.get("mean_normalized_value"))
         orientation = str(
-            summary.get("orientation")
-            or (definition.orientation if definition else "descriptive")
+            summary.get("orientation") or (definition.orientation if definition else "descriptive")
         )
-        unfavorable = _unfavorable_rate(raw, orientation)
+        unfavorable = _unfavorable_rate(
+            raw,
+            orientation,
+            unit=definition.unit if definition else str(summary.get("unit") or ""),
+            analysis_version=analysis_version,
+        )
         availability = _classify_evidence_availability(
             definition=definition,
             role=role,
@@ -1299,7 +1280,10 @@ def _analyze_evidence(
             invalid=int(summary.get("missing_count") or 0),
             raw=raw,
             config=config,
-            explicitly_inapplicable=sum(int((summary.get("applicability_counts") or {}).get(key, 0)) for key in ("not_applicable", "not_represented")),
+            explicitly_inapplicable=sum(
+                int((summary.get("applicability_counts") or {}).get(key, 0))
+                for key in ("not_applicable", "not_represented")
+            ),
         )
         if availability.warrants_warning:
             unavailable.append(metric_id)
@@ -1390,12 +1374,8 @@ def _analyze_evidence(
 
     _mark_relevant_items(driver_records, assessed_count, config)
 
-    subsections = [
-        _materialize_analyzed_metric(item, add_ledger) for item in subsection_records
-    ]
-    drivers = [
-        _materialize_analyzed_metric(item, add_ledger) for item in driver_records
-    ]
+    subsections = [_materialize_analyzed_metric(item, add_ledger) for item in subsection_records]
+    drivers = [_materialize_analyzed_metric(item, add_ledger) for item in driver_records]
     subsections.sort(
         key=lambda metric: (
             metric.weakness_rank is None,
@@ -1458,9 +1438,9 @@ def _mark_relevant_items(
         definition = item["definition"]
         if not definition or item["role"] != "category_driver":
             continue
-        categories[
-            (str(definition.question_group or ""), str(definition.product_group or ""))
-        ] = item
+        categories[(str(definition.question_group or ""), str(definition.product_group or ""))] = (
+            item
+        )
 
     required_markets = max(
         config.item_min_market_count,
@@ -1523,8 +1503,7 @@ def _materialize_analyzed_metric(
         "unit": str(summary.get("unit") or (definition.unit if definition else "")),
         "orientation": str(item["orientation"]),
         "evidence_scope": str(
-            summary.get("evidence_scope")
-            or (definition.evidence_scope if definition else "")
+            summary.get("evidence_scope") or (definition.evidence_scope if definition else "")
         ),
         "dimension": str(summary.get("dimension") or definition.dimension),
         "coverage": item["coverage"],
@@ -1534,8 +1513,7 @@ def _materialize_analyzed_metric(
         # required-evidence failure each need different wording.
         "availability": item.get("availability"),
         "subject_label": (
-            (definition.item_name if definition else None)
-            or str(summary.get("display_name") or "")
+            (definition.item_name if definition else None) or str(summary.get("display_name") or "")
         ),
     }
     if item["raw"] is not None:
@@ -1634,8 +1612,7 @@ def _build_market_profiles(
         stable_key=lambda record: _normalized_name(str(record["name"])),
     )
     selected_names = {
-        str(record["name"])
-        for record in ranked_markets[: config.priority_market_max]
+        str(record["name"]) for record in ranked_markets[: config.priority_market_max]
     }
     full_coverage = _coverage(assessed_count, assessed_count)
     profiles: list[MFIMarketProfile] = []
@@ -1682,9 +1659,7 @@ def _build_market_profiles(
             unfavorable_first=True,
             stable_key=lambda value: _DIMENSION_ORDER[str(value["name"])],
         )
-        weak_boundary = float(
-            dimension_records[config.market_weak_dimension_count - 1]["value"]
-        )
+        weak_boundary = float(dimension_records[config.market_weak_dimension_count - 1]["value"])
         dimension_profiles: list[MFIMarketDimensionProfile] = []
         for dimension_record in dimension_records:
             dimension = str(dimension_record["name"])
@@ -1723,10 +1698,7 @@ def _build_market_profiles(
                     score=score,
                     rank=int(dimension_record["rank"]),
                     selection_order=int(dimension_record["selection_order"]),
-                    is_weak=(
-                        score
-                        <= weak_boundary + config.ranking_tie_tolerance
-                    ),
+                    is_weak=(score <= weak_boundary + config.ranking_tie_tolerance),
                     ledger_metric_ids=[score_id, dimension_rank_id],
                 )
             )
@@ -1739,9 +1711,7 @@ def _build_market_profiles(
             selection_order=int(record["selection_order"]),
             is_priority_market=is_priority,
             selection_reasons=["lowest_overall_mfi"] if is_priority else [],
-            weak_dimensions=[
-                item for item in dimension_profiles if item.is_weak
-            ],
+            weak_dimensions=[item for item in dimension_profiles if item.is_weak],
             dimension_profile=dimension_profiles,
             ledger_metric_ids=[overall_id, rank_id],
         )
@@ -1761,9 +1731,7 @@ def _build_market_profiles(
                         "overall_mfi": profile.overall_mfi,
                         "score_rank": profile.score_rank,
                         "selection_order": profile.selection_order,
-                        "weak_dimensions": [
-                            item.dimension for item in profile.weak_dimensions
-                        ],
+                        "weak_dimensions": [item.dimension for item in profile.weak_dimensions],
                     },
                     ledger_metric_ids=[overall_id, rank_id, *weak_ids],
                 )
@@ -1776,11 +1744,10 @@ def _add_priority_market_evidence_ledger(
     market_profiles: Sequence[MFIMarketProfile],
     assessed_count: int,
     add_ledger: Any,
+    analysis_version: str,
 ) -> None:
     """Add auditable local evidence only for selected markets' weak dimensions."""
-    market_by_name = {
-        str(market["market_name"]): market for market in markets
-    }
+    market_by_name = {str(market["market_name"]): market for market in markets}
     for profile in market_profiles:
         if not profile.is_priority_market:
             continue
@@ -1809,19 +1776,13 @@ def _add_priority_market_evidence_ledger(
                     if not metric_id:
                         continue
                     available = int(raw_metric.get("market_coverage") or 0)
-                    total = int(
-                        raw_metric.get("market_coverage_total")
-                        or assessed_count
-                    )
+                    total = int(raw_metric.get("market_coverage_total") or assessed_count)
                     coverage = _coverage(available, total)
                     prefix = f"market.{market_token}.metric.{metric_id}"
                     common = {
-                        "orientation": str(
-                            raw_metric.get("orientation") or "descriptive"
-                        ),
+                        "orientation": str(raw_metric.get("orientation") or "descriptive"),
                         "evidence_scope": str(
-                            raw_metric.get("evidence_scope")
-                            or "assessed_market"
+                            raw_metric.get("evidence_scope") or "assessed_market"
                         ),
                         "dimension": dimension,
                         "market_name": profile.market_name,
@@ -1858,6 +1819,8 @@ def _add_priority_market_evidence_ledger(
                     unfavorable = _unfavorable_rate(
                         _optional_float(raw_value),
                         common["orientation"],
+                        unit=str(raw_metric.get("unit") or ""),
+                        analysis_version=analysis_version,
                     )
                     if (
                         unfavorable is not None
@@ -1877,8 +1840,7 @@ def _add_priority_market_evidence_ledger(
                     add_ledger(
                         f"{prefix}.coverage",
                         label=(
-                            f"{raw_metric.get('display_name', metric_id)}: "
-                            "assessed-market coverage"
+                            f"{raw_metric.get('display_name', metric_id)}: assessed-market coverage"
                         ),
                         value=coverage.coverage_ratio,
                         statistic="coverage_ratio",
@@ -1897,19 +1859,11 @@ def _build_localized_patterns(
     result: dict[str, MFILocalizedPatterns] = {}
     for dimension in DISPLAY_DIMENSIONS:
         region_bottom_one = sorted(
-            [
-                region
-                for region, ranks in regional_ranks.items()
-                if ranks[dimension] == 1
-            ],
+            [region for region, ranks in regional_ranks.items() if ranks[dimension] == 1],
             key=_normalized_name,
         )
         region_bottom_two = sorted(
-            [
-                region
-                for region, ranks in regional_ranks.items()
-                if ranks[dimension] <= 2
-            ],
+            [region for region, ranks in regional_ranks.items() if ranks[dimension] <= 2],
             key=_normalized_name,
         )
         ranked_markets = _rank_records(
@@ -1928,10 +1882,7 @@ def _build_localized_patterns(
         lowest_markets: list[str] = []
         for record in ranked_markets:
             market_name = str(record["name"])
-            ledger_id = (
-                f"market.{_context_token(market_name)}."
-                f"dimension.{_slug(dimension)}.stored"
-            )
+            ledger_id = f"market.{_context_token(market_name)}.dimension.{_slug(dimension)}.stored"
             if ledger_id not in ledger:
                 raise ValueError(f"Localized pattern has no ledger value: {ledger_id}")
             market_values.append(
@@ -1954,9 +1905,7 @@ def _build_localized_patterns(
                 stable_key=lambda record: _DIMENSION_ORDER[str(record["name"])],
             )
             dimension_record = next(
-                record
-                for record in market_dimension_records
-                if record["name"] == dimension
+                record for record in market_dimension_records if record["name"] == dimension
             )
             if int(dimension_record["rank"]) == 1:
                 lowest_markets.append(str(market["market_name"]))
@@ -1991,9 +1940,7 @@ def _metric_table_row(
             "orientation": metric.orientation,
             "evidence_scope": metric.evidence_scope,
             "available_market_count": metric.coverage.available_market_count,
-            "total_assessed_market_count": (
-                metric.coverage.total_assessed_market_count
-            ),
+            "total_assessed_market_count": (metric.coverage.total_assessed_market_count),
             "coverage_ratio": metric.coverage.coverage_ratio,
             "product_group": metric.product_group,
             "question_group": metric.question_group,
@@ -2008,10 +1955,19 @@ def _metric_table_row(
 
 
 def _unfavorable_rate(
-    mean_raw_value: Optional[float],
+    mean_raw_value: float | None,
     orientation: str,
-) -> Optional[float]:
+    *,
+    unit: str,
+    analysis_version: str,
+) -> float | None:
     if mean_raw_value is None:
+        return None
+    # A score/count is not a probability, even when its observed value is <= 1.
+    # Preserve the old derivation only for an explicitly frozen legacy analysis.
+    if analysis_version != LEGACY_ANALYSIS_VERSION and (
+        unit != "proportion" or not 0.0 <= mean_raw_value <= 1.0
+    ):
         return None
     if orientation == "higher_is_better":
         return 1.0 - mean_raw_value
@@ -2020,7 +1976,7 @@ def _unfavorable_rate(
     return None
 
 
-def _optional_float(value: Any) -> Optional[float]:
+def _optional_float(value: Any) -> float | None:
     if value is None:
         return None
     return float(value)
@@ -2028,10 +1984,7 @@ def _optional_float(value: Any) -> Optional[float]:
 
 def _official_metric_id(dimension: str) -> str:
     for metric_id, definition in METRIC_DEFINITIONS_BY_ID.items():
-        if (
-            definition.role == "official_score"
-            and definition.dimension == dimension
-        ):
+        if definition.role == "official_score" and definition.dimension == dimension:
             return metric_id
     raise ValueError(f"No official metric is registered for {dimension}")
 
@@ -2053,7 +2006,7 @@ def _excluded_count(metadata: Mapping[str, Any]) -> int:
 def _deduplicate_limitations(
     limitations: Sequence[MFILimitation],
 ) -> list[MFILimitation]:
-    seen: set[tuple[str, Optional[str], Optional[str], Optional[str]]] = set()
+    seen: set[tuple[str, str | None, str | None, str | None]] = set()
     result: list[MFILimitation] = []
     for limitation in limitations:
         key = (
@@ -2081,15 +2034,9 @@ def _validate_table_ledger_references(
         tables.priority_market_rows,
     ):
         for row in rows:
-            missing = [
-                metric_id
-                for metric_id in row.ledger_metric_ids
-                if metric_id not in ledger
-            ]
+            missing = [metric_id for metric_id in row.ledger_metric_ids if metric_id not in ledger]
             if missing:
-                raise ValueError(
-                    f"Table row {row.row_id} references missing ledger IDs: {missing}"
-                )
+                raise ValueError(f"Table row {row.row_id} references missing ledger IDs: {missing}")
 
 
 def _normalized_name(value: str) -> str:

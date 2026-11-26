@@ -1,30 +1,13 @@
-"""The app's one way to call a model: an LLMClient per drafter profile, traced the same way for every drafter.
+"""Shared LLM namespace.
 
-Only `vertex.py` talks to the SDK (google-genai on Vertex AI).
+MFI HITL imports neutral protocol/diagnostic modules (`diagnostics`, `structured_types`, etc.)
+without pulling VAM v1 runtime clients (`client`, `vertex`, `settings`, `tracing`) into memory.
+VAM v1 package-level re-exports resolve lazily via PEP 562 `__getattr__`.
 """
-from .client import LLMClient, default_provider
-from .errors import EMPTY, INVALID_JSON, LLMCallError, is_transient
-from .profiles import ModelProfile, market_monitor_profile
-from .protocol import FilePart, LLMRequest, LLMResponse, LLMResult
-from .schema import TRUNCATED_FINISH_REASONS, inspect_json_structure, parse_json_object
-from .settings import (
-    LLMRuntimeConfig,
-    LLMRuntimeConfigurationError,
-    LLMRuntimeStatus,
-    llm_runtime_config,
-    llm_runtime_status,
-)
-from .tracing import (
-    LLMCallDiagnostic,
-    LLMObservabilityConfig,
-    LLMRunDiagnostics,
-    Tracer,
-    current_tracer,
-    log_llm_run_summary,
-    observability_config,
-    tracing_run,
-)
-from .vertex import check_response_schema
+
+from __future__ import annotations
+
+from typing import Any
 
 __all__ = [
     "EMPTY",
@@ -57,3 +40,42 @@ __all__ = [
     "parse_json_object",
     "tracing_run",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    if name in {"LLMClient", "default_provider"}:
+        from . import client as mod
+    elif name in {"EMPTY", "INVALID_JSON", "LLMCallError", "is_transient"}:
+        from . import errors as mod
+    elif name in {"ModelProfile", "market_monitor_profile"}:
+        from . import profiles as mod
+    elif name in {"FilePart", "LLMRequest", "LLMResponse", "LLMResult"}:
+        from . import protocol as mod
+    elif name in {"TRUNCATED_FINISH_REASONS", "inspect_json_structure", "parse_json_object"}:
+        from . import schema as mod
+    elif name in {
+        "LLMRuntimeConfig",
+        "LLMRuntimeConfigurationError",
+        "LLMRuntimeStatus",
+        "llm_runtime_config",
+        "llm_runtime_status",
+    }:
+        from . import settings as mod
+    elif name in {
+        "LLMCallDiagnostic",
+        "LLMObservabilityConfig",
+        "LLMRunDiagnostics",
+        "Tracer",
+        "current_tracer",
+        "log_llm_run_summary",
+        "observability_config",
+        "tracing_run",
+    }:
+        from . import tracing as mod
+    elif name == "check_response_schema":
+        from . import vertex as mod
+    else:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(mod, name)
+    globals()[name] = value
+    return value

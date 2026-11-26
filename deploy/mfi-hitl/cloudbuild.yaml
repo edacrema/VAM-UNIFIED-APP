@@ -1,0 +1,57 @@
+# Manual Cloud Build trigger, repository branch: main.
+# Builds the standalone backend image; deployment remains an operator action.
+steps:
+  - id: package
+    # The full Python image includes Git, required by the snapshot packager.
+    # The production image still uses the existing pinned slim Dockerfile base.
+    name: python:3.12.4-bookworm@sha256:40eb6aea06bc8f9f1bb1f8467dd1f06f57cb7eba38a70e65e2d26effeaf737e8
+    entrypoint: python
+    env:
+      - PYTHONDONTWRITEBYTECODE=1
+      - GIT_CONFIG_COUNT=1
+      - GIT_CONFIG_KEY_0=safe.directory
+      - GIT_CONFIG_VALUE_0=/workspace
+    args:
+      - scripts/build_packaging_context.py
+      - --repository
+      - .
+      - --commit
+      - $COMMIT_SHA
+      - --output
+      - qa/cloud-build/context
+
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --platform=linux/amd64
+      - --build-arg=RUNTIME=standalone
+      - --label=org.opencontainers.image.revision=$COMMIT_SHA
+      - --label=org.opencontainers.image.source=https://github.com/edacrema/VAM_LLM_Human_in_the_Loop
+      - --tag=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/backend:$COMMIT_SHA-$BUILD_ID
+      - qa/cloud-build/context
+
+  - id: smoke
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -euc
+      - |
+        docker run --rm --network=none --interactive \
+          --entrypoint=/bin/sh \
+          '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/backend:$COMMIT_SHA-$BUILD_ID' \
+          -ec 'python - smoke /tmp/mfi/build-smoke --runtime standalone && cat /tmp/mfi/build-smoke/smoke.json' \
+          < scripts/container_probe.py
+
+# Cloud Build publishes only after every step (including the offline smoke) passes.
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/backend:$COMMIT_SHA-$BUILD_ID
+
+substitutions:
+  _REGION: europe-west3
+  _REPOSITORY: mfi-hitl
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+timeout: 1800s

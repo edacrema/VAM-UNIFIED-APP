@@ -1,0 +1,2 @@
+# Optional provider dependency; no Google SDK in the core lock.
+google-genai>=1.68,<2

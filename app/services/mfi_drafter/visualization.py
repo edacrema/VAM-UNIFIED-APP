@@ -8,14 +8,14 @@ node and from matplotlib image serialization.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from math import isclose
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 from pydantic import ValidationError
 
-from .schemas import MFICoverageSummary
-
+from .analytical_schemas import MFICoverageSummary
 
 MAP_LABEL_MAX = 15
 _COVERAGE_FIELDS = frozenset(
@@ -96,9 +96,7 @@ def validate_dimension_chart_coverage(
             strict=True,
         )
     except (ValidationError, TypeError, ValueError) as exc:
-        raise MFIVisualizationContractError(
-            f"{context} has an incompatible typed shape"
-        ) from exc
+        raise MFIVisualizationContractError(f"{context} has an incompatible typed shape") from exc
 
     available = coverage.available_market_count
     total = coverage.total_assessed_market_count
@@ -125,9 +123,7 @@ def validate_dimension_chart_coverage(
             f"{context} coverage_ratio is inconsistent with its counts"
         )
     if plotted_market_count < 0:
-        raise MFIVisualizationContractError(
-            f"{context} plotted market count cannot be negative"
-        )
+        raise MFIVisualizationContractError(f"{context} plotted market count cannot be negative")
     if available != int(plotted_market_count):
         raise MFIVisualizationContractError(
             f"{context} reports {available} available markets but the chart contains "
@@ -199,9 +195,7 @@ def place_map_callouts(
     for number, item in enumerate(selected, start=1):
         if use_selection_numbers:
             number = int(item.selection_order)
-        anchor_x, anchor_y = ax.transData.transform(
-            (float(item.longitude), float(item.latitude))
-        )
+        anchor_x, anchor_y = ax.transData.transform((float(item.longitude), float(item.latitude)))
         label_width = max(
             16.0 * pixels_per_point,
             (8.0 + 6.0 * len(str(number))) * pixels_per_point,
@@ -230,8 +224,7 @@ def place_map_callouts(
             ):
                 box = _centered_box(center_x, center_y, label_width, label_height)
                 if any(
-                    _boxes_overlap(box, existing, padding_pixels)
-                    for existing in accepted_boxes
+                    _boxes_overlap(box, existing, padding_pixels) for existing in accepted_boxes
                 ):
                     continue
                 chosen = (
@@ -295,9 +288,7 @@ def _edge_lane_centers(
     else:
         step = (usable_top - usable_bottom) / float(maximum - 1)
         y_values = tuple(usable_bottom + index * step for index in range(maximum))
-    candidates = [
-        (lane_x, y_value) for lane_x in lane_x_values for y_value in y_values
-    ]
+    candidates = [(lane_x, y_value) for lane_x in lane_x_values for y_value in y_values]
     candidates.sort(key=lambda point: (abs(point[1] - anchor_y), -point[1], -point[0]))
     return tuple(candidates)
 

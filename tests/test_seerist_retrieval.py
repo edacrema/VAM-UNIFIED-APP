@@ -242,15 +242,6 @@ def test_seerist_palestine_uses_ps_without_gaza_override():
     assert retriever.last_trace["country_override"] is None
 
 
-def test_mfi_and_market_monitor_share_the_gaza_aware_seerist_retriever():
-    mfi_context = import_graph_module("app.services.mfi_drafter.nodes.context_retrieval")
-    mm_news = import_graph_module("app.services.market_monitor.nodes.news_retrieval")
-
-    assert mfi_context.SeeristRetriever is SeeristRetriever
-    assert mm_news.SeeristRetriever is SeeristRetriever
-    assert mfi_context.gather_context is gather_context
-    assert mm_news.gather_context is gather_context
-
 
 def test_market_monitor_news_retrieval_combines_and_deduplicates(monkeypatch):
     mm_news = import_graph_module("app.services.market_monitor.nodes.news_retrieval")

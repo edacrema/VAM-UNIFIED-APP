@@ -1,0 +1,167 @@
+{
+  "source_commit": "0c143c40281155e2be54725848508d9ab2d9de48",
+  "source_branch": "VAM-LLM-Sep2026",
+  "starting_commit": "35e7df3",
+  "branch": "codex/round-06",
+  "implementation_commits": [
+    "c2d0de7",
+    "6163460",
+    "ebebf20",
+    "84e33fe"
+  ],
+  "selective_reference_reuse": [
+    {
+      "source": "app/services/mfi_drafter/report.py",
+      "git_blob_sha256": "420def6de63ae2d837e423b62d0f9ee44a933c6e36e5c671fdde9954837e2970",
+      "checkout_bytes_sha256": "2819973d5f043a28b77ba801925bb6ef2f61858131523f47f2a72b70288567dc",
+      "adapted": "Reviewed document order, overview two-decimal presentation, figure grouping and map caption/coverage behavior; reimplemented against typed canonical report blocks."
+    },
+    {
+      "source": "app/services/mfi_drafter/coverage.py",
+      "git_blob_sha256": "5d3cde602fc2a1f26734f8b9145edcb588a56ed605eae529a8503e9bdb8e25a4",
+      "checkout_bytes_sha256": "e10ae64de4cd365d7d3b07837fcc2d500f696f066a1ec77afd99fa2074944635",
+      "adapted": "Reviewed retained full annex/coverage requirements. Existing P04 persisted outputs are consumed without recalculation or new rounding."
+    }
+  ],
+  "new_implementation": [
+    "Immutable report input acceptance bound to confirmation events and exact dependency vectors",
+    "Deterministic canonical report-block assembler and production DOCX adapter",
+    "Fenced snapshot/export publication, historical output and original-snapshot retries",
+    "HTTP-only final preview and version-specific downloads",
+    "Native process recovery, full controlled browser output lifecycle and actual Word rendering QA"
+  ],
+  "existing_reviewed_dependencies": [
+    "shared/documents/schema.py and codec.py canonical validation/projection",
+    "shared/documents/docx.py hyperlink and independent OOXML numbering helpers",
+    "P04 persisted profile, figures, annex and coverage contract",
+    "Existing command ledger, operation leases, local artifact verification and publication fences"
+  ],
+  "not_transferred": [
+    "Legacy Streamlit orchestration",
+    "Markdown or plain-text flattening of confirmed rich text",
+    "Legacy model-dependent prose formatting",
+    "Automatic report or source regeneration"
+  ],
+  "preserved": [
+    "Approved product specification",
+    "Preparation v1/v2 and limited/full review checkpoint histories",
+    "Quantitative methodology, official values and exact P00/P04 parity",
+    "Revision/confirmation/source/market identity and dependencies",
+    "Core/frontend/provider dependency locks and isolated Google runtime",
+    "Historical baseline and handover records"
+  ],
+  "implementation_files": [
+    {
+      "path": "backend/app/api.py",
+      "sha256": "ae4fd61c9e7083f0562d047b189dc43d22c7ad9d3ee607c81b1de4d753b04310"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/nodes/assemble_report.py",
+      "sha256": "c13fa9817529a007d5edf1f2566872125ba26b49fc58bb66cb392d5a11edde24"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/operations.py",
+      "sha256": "618215471681cfb3504f77d49dc3b59679a01575ceabd3adf6ed186dcf970d21"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/report_service.py",
+      "sha256": "92efb6a6dfe536482185c73eb0249920ebcc155b263895cbc002662a41b01d44"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/review_flow.py",
+      "sha256": "834b4346c601978e751410e9fe4b89891e586a60934402e2a72d6a4ef7613579"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/router.py",
+      "sha256": "0b74444d9857950f07888f355bd17578bd113fa223eeda2648b9c710b44b162d"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/schemas.py",
+      "sha256": "0bd003887cb8d32d19e05ad218846c507f113678c62f5df1a55b3ea02c1abe9f"
+    },
+    {
+      "path": "backend/app/shared/documents/report.py",
+      "sha256": "9f88e7476ef7cf277f69f5d7c270632eb4892aaf73ac08a2801e0fbb06adfbdb"
+    },
+    {
+      "path": "backend/app/shared/documents/report_docx.py",
+      "sha256": "fce9a265eedaf730102213bf87235fb7b61b4253ecb7c49385387a071a0fe34f"
+    },
+    {
+      "path": "backend/app/worker.py",
+      "sha256": "71760d3868edd0aeee43c73877cde24eb19675d688be2b2eca4241a0a0aaa569"
+    },
+    {
+      "path": "backend/tests/browser_processes.py",
+      "sha256": "0d39fd287c7612f0ca8e875718da26b788d1b541adf91544e527cea9772afc6f"
+    },
+    {
+      "path": "backend/tests/qa_server.py",
+      "sha256": "2629c4f67087f5d755a8dcbcc7736d9766b4d2ad468bb4b15443dbe73125eb85"
+    },
+    {
+      "path": "backend/tests/report_process.py",
+      "sha256": "adc0eb9c15fe31b94e38326e7b316f4c2114666cdc32c8c7e109399a56104dca"
+    },
+    {
+      "path": "backend/tests/test_api_contracts.py",
+      "sha256": "a3d372da05109ab313379f28596472e3b620595e41e4b9e254483d6fc3871a2c"
+    },
+    {
+      "path": "backend/tests/test_report_recovery.py",
+      "sha256": "3f04cd8f37e155000ef345a26ba10bb8591d904316c9ad1bc72f578cea7efcf8"
+    },
+    {
+      "path": "backend/tests/test_reports.py",
+      "sha256": "888038f8411347c7493b1b27795f6dbf7189104c424b01c704317067a38d3688"
+    },
+    {
+      "path": "contracts/README.md",
+      "sha256": "95f4647f095e8a70d47702e95480786365c939169a750f67bdb4f6c7bda955ce"
+    },
+    {
+      "path": "contracts/fixtures/commands-v1.json",
+      "sha256": "ec7a75acb7ca06dc09f6c1389c23230dadbeb055fe760a3c2fd9879ad1102549"
+    },
+    {
+      "path": "contracts/openapi-v1.json",
+      "sha256": "b7b47da283747aff2bf8e381cb34c9e5a212df57b1b8738fe5368d56ac839b7a"
+    },
+    {
+      "path": "frontend/src/api/generated.ts",
+      "sha256": "aa5f38e46941195cabc5a1f32f04a0ce880b237dec063c32e91dab007cf2d057"
+    },
+    {
+      "path": "frontend/src/features/mfi-drafter/ReportPanel.tsx",
+      "sha256": "e65e0ea3026f02ae98089cbf1e2e66afd7ddbaf3f1170a68a95283e85120dc7d"
+    },
+    {
+      "path": "frontend/src/features/mfi-drafter/Workspace.tsx",
+      "sha256": "c87547c145f24724776f1a8d54415ecb532fb9afbb471a269549206cea6f3399"
+    },
+    {
+      "path": "frontend/src/styles/main.css",
+      "sha256": "36377ab24eca93378b0e141b3a60e0b9f6995929e5776b3c2ae89d50bc12902e"
+    },
+    {
+      "path": "frontend/tests/browser/full-review.spec.ts",
+      "sha256": "a3ebe2e0d030a477ac3cfdcaab0671b09d68964db42cd2eb5fc5c0656b2d6c6b"
+    },
+    {
+      "path": "frontend/tests/contract-fixtures.ts",
+      "sha256": "d97494412928a86467b4ea6d6d849242648d8f0505b2dda711440e88d2056c0c"
+    },
+    {
+      "path": "scripts/build_contract_fixtures.py",
+      "sha256": "77bc6c4d7a2263259972e8b7e8f1275956cb5c8387cce692309cd29b78af77f1"
+    }
+  ],
+  "verification_status": "accepted_p11_complete",
+  "acceptance_completed_on": "2026-10-14",
+  "acceptance_evidence": [
+    "qa/round6/retry-2026-10-14/full.xml",
+    "qa/round6/retry-2026-10-14/browser-results.json",
+    "qa/round6/visual-acceptance.json",
+    "qa/round6/retry-2026-10-14/preservation.json"
+  ]
+}

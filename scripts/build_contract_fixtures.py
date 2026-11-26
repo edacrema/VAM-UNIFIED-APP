@@ -1,0 +1,179 @@
+"""Generate synthetic shared payloads plus compile-checked TypeScript consumers."""
+
+import argparse
+import json
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+from uuid import UUID
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+# Standalone root command resolves the independently runnable backend first.
+from app.services.mfi_drafter import schemas as s  # noqa: E402
+from app.services.mfi_drafter.editor_proof import round_trip  # noqa: E402
+
+
+def identity(index):
+    return UUID(f"30000000-0000-4000-8000-{index:012d}")
+
+
+request = s.ProofRequest.model_validate_json(
+    (ROOT / "contracts/fixtures/editor-v1.json").read_text(encoding="utf-8")
+)
+result = round_trip(request)
+now = datetime(2026, 10, 8, 12, tzinfo=UTC)
+revision = s.TextRevision(
+    revision_id=identity(4),
+    unit_id=identity(2),
+    parent_revision_id=None,
+    origin="human_edit",
+    document=result.document,
+    plain_text=result.plain_text,
+    markdown=result.markdown,
+    content_sha256=result.content_sha256,
+    created_at=now,
+)
+command = s.ConfirmUnit(
+    request_id=identity(5),
+    expected_session_revision=4,
+    expected_unit_revision=2,
+    document=request.document,
+    expected_evidence_version_id=identity(3),
+    dependencies=(),
+)
+event = s.ConfirmationEvent(
+    confirmation_id=identity(6),
+    request_id=identity(5),
+    session_id=identity(1),
+    unit_id=identity(2),
+    revision_id=revision.revision_id,
+    content_sha256=revision.content_sha256,
+    session_revision=5,
+    evidence_version_id=identity(3),
+    dependencies=(),
+    confirmed_at=now,
+)
+fixtures = {
+    "assembly_request": s.Command(
+        request_id=identity(11), expected_session_revision=42
+    ),
+    "export_request": s.ExportRequest(
+        request_id=identity(12),
+        expected_session_revision=44,
+        report_snapshot_id=identity(13),
+    ),
+    "report_status": s.ReportStatus(
+        eligible=False, blocking_reason="review_incomplete", outputs=()
+    ),
+    "report_blocks": s.ReportDocument.model_validate(
+        {
+            "snapshot_id": str(identity(13)),
+            "title": "Synthetic report contract",
+            "blocks": [
+                {
+                    "kind": "title",
+                    "text": "Executive summary",
+                    "unit_id": str(identity(2)),
+                },
+                *(
+                    {
+                        "kind": "rich_text",
+                        "unit_id": str(identity(2)),
+                        "block": block.model_dump(mode="json"),
+                    }
+                    for block in result.blocks
+                ),
+                *(
+                    {"kind": "reference", "source": source.model_dump(mode="json")}
+                    for source in request.sources
+                ),
+            ],
+        }
+    ),
+    "proof_request": request,
+    "proof_result": result,
+    "save_request": s.SaveDraft(
+        request_id=identity(7),
+        expected_session_revision=4,
+        expected_unit_revision=2,
+        document=request.document,
+    ),
+    "confirm_request": command,
+    "rewrite_request": s.RewriteUnit(
+        **command.model_dump(exclude={"comment"}),
+        comment="Retain the figures and clarify the source qualification.",
+    ),
+    "reopen_request": s.ReopenUnit(
+        request_id=identity(10),
+        expected_session_revision=4,
+        expected_unit_revision=2,
+        confirmed_revision_id=identity(4),
+        expected_evidence_version_id=identity(3),
+        dependencies=(),
+    ),
+    "saved_response": s.SavedDraft(
+        request_id=identity(7),
+        session_revision=5,
+        unit_revision=3,
+        working_revision=revision,
+    ),
+    "confirmed_response": s.ConfirmedUnit(
+        request_id=identity(5),
+        session_revision=5,
+        unit_revision=3,
+        confirmed_revision=revision,
+        confirmation=event,
+        next_operation_id=identity(8),
+    ),
+    "conflict_response": s.ErrorResponse(
+        error=s.ApiError(
+            code="stale_unit_revision",
+            message="Reload the authoritative revision; preserve current editor text.",
+            request_id=identity(9),
+            latest_session_revision=5,
+            latest_unit_revision=3,
+        )
+    ),
+    "failed_operation": s.Operation(
+        operation_id=identity(8),
+        session_id=identity(1),
+        request_id=identity(5),
+        kind="rewrite",
+        expected_session_revision=5,
+        unit_id=identity(2),
+        expected_unit_revision=3,
+        evidence_version_id=identity(3),
+        status="failed",
+        attempt=1,
+        failure_class="model_timeout",
+        ended_at=now,
+    ),
+}
+payload = {
+    name: {"model": type(value).__name__, "value": value.model_dump(mode="json")}
+    for name, value in fixtures.items()
+}
+json_text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+ts_text = '// Generated by scripts/build_contract_fixtures.py; checked against generated OpenAPI types.\nimport type { components } from "../src/api/generated";\n\n'
+for name, value in payload.items():
+    ts_text += f'export const {name} = {json.dumps(value["value"], ensure_ascii=False, indent=2)} satisfies components["schemas"]["{value["model"]}"];\n\n'
+ts_text = ts_text.rstrip() + "\n"
+parser = argparse.ArgumentParser()
+parser.add_argument("--check", action="store_true")
+args = parser.parse_args()
+for path, content in (
+    (ROOT / "contracts/fixtures/commands-v1.json", json_text),
+    (ROOT / "frontend/tests/contract-fixtures.ts", ts_text),
+):
+    if args.check:
+        if not path.exists() or path.read_text(encoding="utf-8") != content:
+            raise SystemExit(f"Fixture drift: {path}")
+    else:
+        path.write_text(content, encoding="utf-8", newline="\n")
+print(
+    "Shared contract fixtures match"
+    if args.check
+    else "Shared contract fixtures generated"
+)

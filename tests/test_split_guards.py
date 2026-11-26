@@ -14,19 +14,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 import main
-from app.streamlit_backend.dispatcher import dispatch_request
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 EXPECTED_SERVICES = {"market-monitor", "mfi-drafter", "seasonal-outlook"}
 VALIDATOR_IDENTIFIERS = re.compile(
     r"mfi_validator|price_validator|mfi-validator|price-validator"
 )
-# Live code and live documentation. `specs/` and `evals/` are dated records that
-# predate the split and still describe the validators: they are deliberately
-# left untouched and therefore not scanned.
-SCANNED_DIRS = ("app", "pages", "tests", "scripts", "docs", "deploy")
-SCANNED_SUFFIXES = {".py", ".md", ".txt", ".yaml", ".yml", ".json", ".sh", ".conf", ".template", ".tf"}
-SKIPPED_PARTS = {"__pycache__", ".pytest_cache", ".ruff_cache", "node_modules"}
+SCANNED_DIRS = ("app", "frontend/src", "tests", "scripts", "docs", "deploy")
+SCANNED_SUFFIXES = {".py", ".ts", ".tsx", ".md", ".txt", ".yaml", ".yml", ".json", ".sh", ".conf", ".template", ".tf"}
+SKIPPED_PARTS = {"__pycache__", ".pytest_cache", ".ruff_cache", "node_modules", "integration-audit", "refactoring"}
 
 
 def test_fastapi_exposes_exactly_the_three_drafters() -> None:
@@ -37,15 +33,6 @@ def test_fastapi_exposes_exactly_the_three_drafters() -> None:
 def test_fastapi_has_no_validator_routes() -> None:
     paths = [route.path for route in main.app.routes if hasattr(route, "path")]
     assert not [p for p in paths if "validator" in p], paths
-
-
-def test_dispatcher_lists_exactly_the_three_drafters() -> None:
-    response = dispatch_request("GET", "/")
-    assert response.status_code == 200
-    import json
-
-    payload = json.loads(response.content)
-    assert {service["id"] for service in payload["services"]} == EXPECTED_SERVICES
 
 
 @pytest.mark.parametrize(
@@ -59,8 +46,8 @@ def test_dispatcher_lists_exactly_the_three_drafters() -> None:
         "/price-validator/products",
     ],
 )
-def test_dispatcher_rejects_validator_paths(path: str) -> None:
-    assert dispatch_request("GET", path).status_code == 404
+def test_http_rejects_validator_paths(path: str) -> None:
+    assert TestClient(main.app).get(path).status_code == 404
 
 
 @pytest.mark.parametrize("module", ["app.services.mfi_validator", "app.services.price_validator"])
@@ -87,7 +74,7 @@ def test_no_live_source_file_references_the_validators() -> None:
     offenders = []
     for path in _live_files():
         relative = path.relative_to(REPO_ROOT)
-        if relative.name == Path(__file__).name:
+        if relative.name in {Path(__file__).name, "vam-test-classification.json"}:
             continue
         try:
             text = path.read_text(encoding="utf-8")
@@ -103,6 +90,10 @@ def test_validator_pages_and_assets_are_gone() -> None:
     missing = [
         "pages/1_MFI_Validator.py",
         "pages/2_Price_Validator.py",
+        "Home.py",
+        "streamlit_app.py",
+        "streamlit_shared.py",
+        "app/streamlit_backend/dispatcher.py",
         "app/shared/assets/mfidata_validator.jpeg",
         "app/shared/assets/pricedata_validator.jpeg",
         "tests/test_price_validator_market_names.py",

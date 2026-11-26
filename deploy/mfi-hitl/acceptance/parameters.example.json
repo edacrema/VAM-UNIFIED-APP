@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "baseline_hitl_commit": "ed248d0de1a953d4070ecaf50cbacd65ddc702e2",
+  "vam_commit": "0c143c40281155e2be54725848508d9ab2d9de48",
+  "cloud_execution_enabled": false,
+  "scheduler_paused": true,
+  "terraform_inputs": {
+    "project_id": null,
+    "project_number": null,
+    "region": null,
+    "name_prefix": null,
+    "worker_url": null,
+    "reconciler_url": null,
+    "frontend_origin": null,
+    "runtime_emails": null,
+    "delivery_email": null,
+    "delivery_subject": null,
+    "scheduler_email": null,
+    "scheduler_subject": null,
+    "migration_email": null,
+    "image": null,
+    "api_image": null,
+    "cloud_sql_connection": null,
+    "vpc_connector": null,
+    "postgres_schema": null,
+    "runtime_dsn_secret": null,
+    "migration_dsn_secret": null,
+    "seerist_secret": null,
+    "secret_version": null,
+    "artifact_bucket": null,
+    "artifact_prefix": null,
+    "vertex_project": null,
+    "vertex_location": null,
+    "model_id": null,
+    "reliefweb_appname": null,
+    "api_invokers": null,
+    "api_role": null,
+    "max_instances": null,
+    "api_request_timeout_seconds": null,
+    "access_policy": null
+  },
+  "decisions": [
+    {
+      "id": "D01",
+      "decision": "Progetto GCP e numero progetto; account operatore autorizzato",
+      "evidence": "Nessun progetto/account autorizzato per inventario.",
+      "value": null,
+      "status": "missing",
+      "consequences": "Blocca anche letture remote; non usare account attivo o ADC.",
+      "local_work": "Validatori offline e procedura di inventario."
+    },
+    {
+      "id": "D02",
+      "decision": "Regioni Run/Tasks/Scheduler, Cloud SQL, bucket, registry e Vertex",
+      "evidence": "La regione del test mock è sintetica; non è una scelta.",
+      "value": null,
+      "status": "missing",
+      "consequences": "Residenza, latenza, costi e disponibilità modello da approvare.",
+      "local_work": "Mappa dei parametri e verifica sintattica."
+    },
+    {
+      "id": "D03",
+      "decision": "Ambiente dedicato di test e separazione dalla produzione",
+      "evidence": "Nessuna risorsa esistente inventariata.",
+      "value": null,
+      "status": "missing",
+      "consequences": "Richiedere target e owner; vietato usare Price Cache o dati legacy.",
+      "local_work": "Inventario esatto degli indirizzi IaC proposti."
+    },
+    {
+      "id": "D04",
+      "decision": "Risorse da riusare o creare e relativo proprietario",
+      "evidence": "Modulo esistente richiede riferimenti SQL/GCS/VPC/SA/segreti.",
+      "value": null,
+      "status": "missing",
+      "consequences": "Nessuna creazione esterna al modulo è implicita; niente import/state remoto.",
+      "local_work": "Elenco prerequisiti e perimetro delle future autorizzazioni."
+    },
+    {
+      "id": "D05",
+      "decision": "Cloud SQL: istanza, database, schema, owner, runtime role, versione, HA",
+      "evidence": "Migrazioni 001/002; runtime privo di DDL; cinque namespace saver.",
+      "value": null,
+      "status": "missing",
+      "consequences": "DSN separati, schema dedicato, pool e permessi da provare.",
+      "local_work": "Proiezioni SQL, piano prove ruoli e restore."
+    },
+    {
+      "id": "D06",
+      "decision": "Backup: finestra quiescente, frequenza, destinazione, RPO/RTO",
+      "evidence": "Contratto fase 5/6 richiede stop writer e inventario generation.",
+      "value": null,
+      "status": "missing",
+      "consequences": "RPO/RTO non approvati; non dichiarare restore operativo accettato.",
+      "local_work": "Confronto hash e DOCX, checklist quiescenza."
+    },
+    {
+      "id": "D07",
+      "decision": "Bucket/prefix, retention, versioning, lifecycle, conservazione QA",
+      "evidence": "Oggetti immutabili e generation fissate; nessun GC implicito.",
+      "value": null,
+      "status": "missing",
+      "consequences": "Nessun lifecycle o retention applicabile senza decisione.",
+      "local_work": "Manifest artefatti e controlli di integrità."
+    },
+    {
+      "id": "D08",
+      "decision": "Secret Manager: riferimenti e versioni per runtime, owner e fonti",
+      "evidence": "IaC usa tre nomi di segreto e una versione comune esplicita.",
+      "value": null,
+      "status": "missing",
+      "consequences": "Non chiedere valori in chat. Se servono versioni diverse, modifica IaC e mock prima di applicare.",
+      "local_work": "Mappa variabili→secret_key_ref, sanificazione ricevute."
+    },
+    {
+      "id": "D09",
+      "decision": "Registry, repository, builder/publisher e provenienza immagini",
+      "evidence": "Immagini fase 7 locali; digest registry/deploy non osservati.",
+      "value": null,
+      "status": "missing",
+      "consequences": "Image ID locale non certifica il digest del manifest remoto.",
+      "local_work": "SHA sorgente, contesto, lock e catena digest distinta."
+    },
+    {
+      "id": "D10",
+      "decision": "Frontend, origin/domìni e accesso autenticato API",
+      "evidence": "React separato; deny-all-v1; CORS non autentica.",
+      "value": null,
+      "status": "missing",
+      "consequences": "Serve design browser/IdP/gateway e test upload/download; nessun frontend cloud nel modulo.",
+      "local_work": "Catalogo HTTP v1 e piano accesso negativo/positivo."
+    },
+    {
+      "id": "D11",
+      "decision": "Sei identità: API, worker, reconciler, migrazione, Tasks delivery, Scheduler",
+      "evidence": "Sei valori distinti richiesti da precondition IaC.",
+      "value": null,
+      "status": "missing",
+      "consequences": "Subject numerici immutabili per delivery/Scheduler; utenti separati.",
+      "local_work": "Matrice IAM e schede verifica identità senza token."
+    },
+    {
+      "id": "D12",
+      "decision": "Identità utenti e proprietà/condivisione delle sessioni",
+      "evidence": "Unica policy produttiva deny-all-v1. Utente: decisioni non ancora definite.",
+      "value": null,
+      "status": "missing",
+      "consequences": "Positivo browser bloccato; futura policy solo dopo regole esplicite e regressioni.",
+      "local_work": "Matrice risorse utente, nessun allow-all o header fiduciario."
+    },
+    {
+      "id": "D13",
+      "decision": "Modello fisico, progetto Vertex e fonti autorizzate",
+      "evidence": "Adapter Vertex e fonti ReliefWeb/Seerist; nessuna nuova chiamata ammessa.",
+      "value": null,
+      "status": "missing",
+      "consequences": "Non inferire modello da fixture mock né cambiare profili/prompts.",
+      "local_work": "Prove sintetiche e conteggi modello/retrieval separati."
+    },
+    {
+      "id": "D14",
+      "decision": "Dati consentiti, classificazione, licenze fonti e revisori",
+      "evidence": "Fixture sintetiche locali; dati reali non autorizzati.",
+      "value": null,
+      "status": "missing",
+      "consequences": "Niente upload/retrieval reale senza corpus approvato e conservazione definita.",
+      "local_work": "Hash del corpus approvabile e schede review vuote."
+    },
+    {
+      "id": "D15",
+      "decision": "Quote, budget massimo per prova e budget complessivo",
+      "evidence": "Nessun valore approvato; costi reali non osservati.",
+      "value": null,
+      "status": "missing",
+      "consequences": "Fermare prima di live se budget/quote non noti; costi ritardati non sono zero.",
+      "local_work": "Schema misure con cost_complete=false e limiti osservabili."
+    },
+    {
+      "id": "D16",
+      "decision": "Concorrenza iniziale, massimo istanze, soglie di arresto",
+      "evidence": "Baseline: API 8, worker/reconciler 1, coda 2/s e 2 simultanei; max_instances esplicito.",
+      "value": null,
+      "status": "missing",
+      "consequences": "Sono valori tecnici proposti, non capacità o spesa approvata.",
+      "local_work": "Confronto contratto runtime e piano carico limitato."
+    },
+    {
+      "id": "D17",
+      "decision": "Rete/egress/VPC e modalità privata dei servizi",
+      "evidence": "IaC ingress ALL con IAM invoker; VPC PRIVATE_RANGES_ONLY.",
+      "value": null,
+      "status": "missing",
+      "consequences": "Privato significa IAM, non internal-only. Egress pubblico per fonti/certs; org policy da verificare.",
+      "local_work": "Piano rete/certs senza inviare traffico remoto."
+    },
+    {
+      "id": "D18",
+      "decision": "Sessioni HITL locali e report/dati MFI legacy",
+      "evidence": "Conservazione richiesta; fase 9 non autorizzata.",
+      "value": null,
+      "status": "missing",
+      "consequences": "Nessuna migrazione/cutover/navigazione implicita.",
+      "local_work": "Runbook rollback solo codice e archivio locale conservato."
+    },
+    {
+      "id": "D19",
+      "decision": "Finestra prove guasti, operatore e autorizzazioni granulari",
+      "evidence": "Provisioning/deployment/prove cloud sospesi dall’utente.",
+      "value": null,
+      "status": "missing",
+      "consequences": "Ogni guasto e cleanup remoto richiede scope esplicito; continuare preparazione.",
+      "local_work": "Metodi supportati documentati e runner live inibito."
+    }
+  ],
+  "runtime_contract": {
+    "version": 1,
+    "applied": false,
+    "worker": {
+      "processes": 1,
+      "concurrency": 1,
+      "application_budget_seconds": 280,
+      "local_lease_max_seconds": 300,
+      "host_request_timeout_seconds": 295,
+      "task_dispatch_deadline_seconds": 300
+    },
+    "shutdown": {
+      "uvicorn_graceful_seconds": 8,
+      "supervisor_process_group_kill_seconds": 9,
+      "reaping_budget_seconds": 0.5,
+      "cloud_run_documented_sigterm_to_sigkill_seconds": 10,
+      "historical_300_second_grace_is_not_a_platform_guarantee": true
+    },
+    "keep_alive_seconds": 5,
+    "api_host_timeout": "Explicit IaC parameter; preserve the selected VAM host contract",
+    "scheduler": {
+      "cron": "* * * * *",
+      "minimum_interval_seconds": 60,
+      "paused_until_future_acceptance": true,
+      "authenticated": true,
+      "audience": "Explicit reconciler URL, distinct from worker",
+      "body": {
+        "version": 1
+      }
+    },
+    "startup_probe": "TCP only",
+    "http_liveness": "Absent: synchronous graph can occupy the worker event loop",
+    "client_disconnect": "Does not promise cancellation of request-bound computation",
+    "cloud_acceptance": "not_run_user_deferred"
+  }
+}

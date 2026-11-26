@@ -7,10 +7,15 @@ from app.services.market_monitor.price_backfill import (
 )
 from app.services.market_monitor import data_loader as mm_data
 from app.services.market_monitor import router as mm_router
-from app.services.mfi_drafter import router as mfi_router
-from app.streamlit_backend import dispatcher
-from streamlit_shared import ordered_live_output_sections
+from fastapi.testclient import TestClient
+from app.api import app as vam_app
 
+
+
+_CLIENT = TestClient(vam_app)
+
+def _dispatch(method, path, *, json_body=None, params=None):
+    return _CLIENT.request(method, path, json=json_body, params=params)
 
 class FakeBasketSelection:
     def __init__(self, *, include_secondary=False):
@@ -132,7 +137,7 @@ def test_market_monitor_async_status_exposes_live_outputs_and_artifacts(monkeypa
 
     monkeypatch.setattr(mm_router, "run_report_generation", fake_run_report_generation)
 
-    response = dispatcher.dispatch_request(
+    response = _dispatch(
         "POST",
         "/market-monitor/generate-async",
         json_body={
@@ -164,11 +169,11 @@ def test_market_monitor_async_status_exposes_live_outputs_and_artifacts(monkeypa
     assert live_outputs["reliefweb"]["documents"][0]["url"] == "https://reliefweb.test/report"
 
     artifact_path = live_outputs["databridges"]["download_artifacts"][0]["download_path"]
-    artifact_response = dispatcher.dispatch_request("GET", artifact_path)
+    artifact_response = _dispatch("GET", artifact_path)
     assert artifact_response.status_code == 200
-    assert artifact_response.headers["Content-Type"] == "application/json"
+    assert artifact_response.headers["content-type"] == "application/json"
 
-    result_response = dispatcher.dispatch_request(
+    result_response = _dispatch(
         "GET",
         f"/market-monitor/result/{run_id}",
     )
@@ -218,7 +223,7 @@ def test_market_monitor_async_failure_stores_price_gap_report(monkeypatch, immed
 
     monkeypatch.setattr(mm_router, "run_report_generation", fake_run_report_generation)
 
-    response = dispatcher.dispatch_request(
+    response = _dispatch(
         "POST",
         "/market-monitor/generate-async",
         json_body={
@@ -257,7 +262,7 @@ def test_market_monitor_dispatcher_routes_reportable_months(monkeypatch):
         },
     )
 
-    response = dispatcher.dispatch_request(
+    response = _dispatch(
         "GET",
         "/market-monitor/countries/South%20Sudan/reportable-months",
     )
@@ -277,7 +282,7 @@ def test_market_monitor_dispatcher_forwards_two_basket_reportability_selection(m
 
     monkeypatch.setattr(mm_data, "get_reportable_months", fake_reportable)
 
-    response = dispatcher.dispatch_request(
+    response = _dispatch(
         "GET",
         "/market-monitor/countries/South%20Sudan/reportable-months",
         params={
@@ -300,7 +305,7 @@ def test_market_monitor_dispatcher_forwards_two_basket_reportability_selection(m
 
 
 def test_market_monitor_dispatcher_reportability_alias_conflict_is_422():
-    response = dispatcher.dispatch_request(
+    response = _dispatch(
         "GET",
         "/market-monitor/countries/South%20Sudan/reportable-months",
         params={"basket_version_id": "old", "primary_basket_version_id": "new"},
@@ -341,7 +346,7 @@ def test_market_monitor_dispatcher_routes_reportable_months_refresh(monkeypatch)
 
     monkeypatch.setattr(mm_data, "refresh_reportable_months_from_databridges", fake_refresh)
 
-    response = dispatcher.dispatch_request(
+    response = _dispatch(
         "POST",
         "/market-monitor/countries/South%20Sudan/reportable-months/refresh",
         json_body={"basket_version_id": "basket-v1"},
@@ -361,7 +366,7 @@ def test_market_monitor_dispatcher_refresh_forwards_two_basket_selection(monkeyp
 
     monkeypatch.setattr(mm_data, "refresh_reportable_months_from_databridges", fake_refresh)
 
-    response = dispatcher.dispatch_request(
+    response = _dispatch(
         "POST",
         "/market-monitor/countries/South%20Sudan/reportable-months/refresh",
         json_body={
@@ -389,7 +394,7 @@ def test_market_monitor_dispatcher_reportable_months_unavailable_returns_503(mon
 
     monkeypatch.setattr(mm_data, "get_reportable_months", fake_reportable_months)
 
-    response = dispatcher.dispatch_request(
+    response = _dispatch(
         "GET",
         "/market-monitor/countries/South%20Sudan/reportable-months",
     )
@@ -404,7 +409,7 @@ def test_market_monitor_dispatcher_reportable_months_refresh_conflict_returns_40
 
     monkeypatch.setattr(mm_data, "refresh_reportable_months_from_databridges", fake_refresh)
 
-    response = dispatcher.dispatch_request(
+    response = _dispatch(
         "POST",
         "/market-monitor/countries/South%20Sudan/reportable-months/refresh",
         json_body={"basket_version_id": "old"},
@@ -465,11 +470,11 @@ def test_market_monitor_dispatcher_routes_plural_basket_contract(monkeypatch):
         },
     )
 
-    get_response = dispatcher.dispatch_request(
+    get_response = _dispatch(
         "GET",
         "/market-monitor/countries/South%20Sudan/baskets",
     )
-    save_response = dispatcher.dispatch_request(
+    save_response = _dispatch(
         "POST",
         "/market-monitor/countries/South%20Sudan/baskets/secondary",
         json_body={
@@ -478,11 +483,11 @@ def test_market_monitor_dispatcher_routes_plural_basket_contract(monkeypatch):
             "items": [{"commodity_id": 2, "weight_quantity": 3}],
         },
     )
-    history_response = dispatcher.dispatch_request(
+    history_response = _dispatch(
         "GET",
         "/market-monitor/countries/South%20Sudan/baskets/secondary/history?limit=5",
     )
-    archive_response = dispatcher.dispatch_request(
+    archive_response = _dispatch(
         "DELETE",
         "/market-monitor/countries/South%20Sudan/baskets/secondary",
     )
@@ -499,7 +504,7 @@ def test_market_monitor_dispatcher_routes_plural_basket_contract(monkeypatch):
 
 
 def test_market_monitor_dispatcher_generation_validation_matches_api(monkeypatch):
-    response = dispatcher.dispatch_request(
+    response = _dispatch(
         "POST",
         "/market-monitor/generate",
         json_body={
@@ -536,7 +541,7 @@ def test_market_monitor_dispatcher_ignores_stale_secondary_when_excluded(monkeyp
         },
     )
 
-    response = dispatcher.dispatch_request(
+    response = _dispatch(
         "POST",
         "/market-monitor/generate",
         json_body={
@@ -552,53 +557,3 @@ def test_market_monitor_dispatcher_ignores_stale_secondary_when_excluded(monkeyp
     assert captured["resolve"]["secondary_basket_version_id"] == "stale-secondary"
     assert response.json()["food_baskets"]["secondary"] is None
     assert response.json()["secondary_basket_included"] is False
-
-
-def test_mfi_csv_calls_of_the_pages_reach_the_router(monkeypatch, deferred_launch):
-    from app.services.mfi_drafter.synthetic_fixtures import SyntheticSpec, build_csv_bytes
-    csv = build_csv_bytes(SyntheticSpec(market_count=1, region_count=1))
-    files = {"file": ("mfi.csv", csv, "text/csv")}
-    monkeypatch.setenv("MFI_DRAFTER_ANALYSIS_VERSION", "2")
-    monkeypatch.setattr(mfi_router, "run_mfi_report_generation", lambda **kwargs: {"run_id": kwargs["run_id"]})
-
-    validate_response = dispatcher.dispatch_request("POST", "/mfi-drafter/validate-csv", files=files)
-    async_response = dispatcher.dispatch_request("POST", "/mfi-drafter/generate-from-csv-async", files=files)
-
-    assert validate_response.status_code == 200 and validate_response.json()["valid"] is True
-    assert async_response.status_code == 200 and async_response.json()["status"] == "pending"
-    assert len(deferred_launch) == 1
-
-
-def test_mfi_dispatcher_removed_survey_endpoints_return_404():
-    survey_response = dispatcher.dispatch_request("POST", "/mfi-drafter/generate-from-survey", json_body={"survey_id": 123})
-    surveys_response = dispatcher.dispatch_request("GET", "/mfi-drafter/countries/South%20Sudan/surveys")
-
-    assert survey_response.status_code == 404
-    assert surveys_response.status_code == 404
-    assert survey_response.json()["detail"] == surveys_response.json()["detail"] == "Not Found"
-
-
-def test_mfi_dispatcher_info_advertises_csv_upload_and_the_light_workflow():
-    from app.services.mfi_drafter.contracts import NODES
-
-    info = dispatcher.dispatch_request("GET", "/mfi-drafter/info").json()
-
-    assert info["supports_csv_upload"] is True
-    assert info["data_source"] == "Uploaded processed MFI CSV"
-    assert info["csv_upload"]["endpoint"] == "/generate-from-csv"
-    assert "inputs" not in info
-    assert "databridges" not in info
-    assert [node["id"] for node in info["workflow_nodes"]] == list(NODES)
-
-
-def test_ordered_live_output_sections_prioritizes_standard_order():
-    ordered = ordered_live_output_sections(
-        {
-            "reliefweb": {"kind": "documents"},
-            "extra": {"kind": "unknown"},
-            "seerist": {"kind": "documents"},
-            "databridges": {"kind": "table"},
-        }
-    )
-
-    assert [name for name, _payload in ordered] == ["databridges", "seerist", "reliefweb", "extra"]

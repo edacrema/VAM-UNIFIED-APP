@@ -1,141 +1,260 @@
-"""Public lightweight MFI execution, shared by HTTP and in-process dispatch."""
-from __future__ import annotations
-import inspect
-import uuid
-from importlib.metadata import version
-from .errors import MFIRunError
-from .contracts import WORKFLOW, BUNDLE, MAX_CHARACTERS, MAX_INPUT_TOKENS, MAX_OUTPUT_TOKENS, NODES
-from .runtime import PROFILE, SUMMARY_TIMEOUT_SECONDS, Reporter, RunLedger
+"""Transport-independent MFI application facade; reads never dispatch work."""
+
+from dataclasses import dataclass
+from uuid import UUID
+
+from app.services.mfi_drafter import (
+    editor_proof,
+    preparation_service,
+    report_service,
+    source_service,
+)
+from app.services.mfi_drafter import schemas as s
+from app.services.mfi_drafter.context_service import read_context
+from app.services.mfi_drafter.operations import retry
+from app.services.mfi_drafter.preparation import FigureList
+from app.services.mfi_drafter.preparation_service import MAX_CSV_BYTES as MAX_CSV_BYTES
+from app.services.mfi_drafter.runtime import MfiRuntime
+from app.services.mfi_drafter.source_schemas import ArticleList
+from app.services.mfi_drafter.workspace import RelevanceView, UnitPlan, read_evidence
+from app.shared.persistence.ports import ArtifactScope, StorageConflict
+from app.shared.types import ArtifactRef
 
 
-def effective_contract():
-    from .contracts import response_schema
-    from .prompts import instructions
-    from .reliable_contracts import fingerprint
-    return {"workflow": WORKFLOW, "bundle": BUNDLE, "model": PROFILE.model, "location": PROFILE.location,
-        "temperature": PROFILE.temperature, "analysis_schema": "2.1", "narrative_schema": "3.0", "methodology": "databridge-current",
-        "timeout": PROFILE.timeout_seconds, "summary_timeout": SUMMARY_TIMEOUT_SECONDS, "max_attempts": 2, "sdk_retries": 0,
-        "max_characters": MAX_CHARACTERS, "max_input_tokens": MAX_INPUT_TOKENS, "max_output_tokens": MAX_OUTPUT_TOKENS,
-        "schema_hashes": {"sections": fingerprint(response_schema()), "review": fingerprint(response_schema(True))},
-        "prompt_hashes": {node: fingerprint(instructions(node)) for node in NODES if node.startswith(("draft_", "review_", "correct_")) or node == "executive_summary"},
-        "dependencies": {name:version(name) for name in ("pydantic", "langgraph", "google-genai")}}
+@dataclass(frozen=True)
+class Download:
+    content: bytes
+    mime_type: str
+    sha256: str
+    filename: str | None = None
 
 
-def runtime_status():
-    return {"status": "configured", "provider": "vertex_ai", **effective_contract(),
-            "access_validation": "performed_on_invocation"}
+def read_record(deps, collection, identity, session_id=None):
+    value = deps.repository.read(collection, identity)
+    if value is None or (session_id is not None and value.get("session_id") != str(session_id)):
+        raise StorageConflict("record_not_found")
+    return value
 
 
-PHASE_DESCRIPTIONS = {
-    "prepare_analysis": "Builds the deterministic assessment profile from the CSV",
-    "context_retrieval": "Retrieves ReliefWeb and Seerist context documents",
-    "charts": "Renders the charts and maps",
-    "draft_dimensions": "Drafts the dimension sections",
-    "draft_markets": "Drafts the market sections",
-    "review_dimensions": "Reviews the dimension drafts",
-    "review_markets": "Reviews the market drafts",
-    "correct_dimensions": "Revises the dimension drafts when the review asks for it",
-    "correct_markets": "Revises the market drafts when the review asks for it",
-    "executive_summary": "Drafts the executive summary and country context",
-    "assemble_report": "Assembles the report blocks",
-}
+def validate_csv(deps: MfiRuntime, content: bytes, request_id: UUID):
+    return preparation_service.validate_input(deps, content, request_id)
 
 
-def service_info():
-    """Service metadata shared by the HTTP router and the in-process dispatcher."""
-    from app.shared.llm import observability_config
-    from .features import mfi_release_control
-    from .schemas import MFI_DIMENSIONS
-    release_control = mfi_release_control()
-    return {
-        "id": "mfi-drafter",
-        "name": "MFI Report Generator",
-        "description": "Generates full Market Functionality Index (MFI) reports. "
-                       "Analyzes 9 market functionality dimensions and generates "
-                       "visualizations, an executive summary, and recommendations.",
-        "version": "2.0.0",
-        "release_control": release_control.model_dump(),
-        "generation_enabled": release_control.enabled,
-        "llm_observability": observability_config().model_dump(),
-        "llm_runtime": runtime_status(),
-        "supports_csv_upload": True,
-        "data_source": "Uploaded processed MFI CSV",
-        "csv_upload": {
-            "endpoint": "/generate-from-csv",
-            "async_endpoint": "/generate-from-csv-async",
-            "validate_endpoint": "/validate-csv",
-            "required_columns": ["MarketName", "Adm0Name", "Adm1Name", "LevelID", "DimensionName",
-                                 "VariableName", "OutputValue", "TradersSampleSize"],
-            "optional_columns": ["MarketLatitude", "MarketLongitude", "Adm2Name", "StartDate", "EndDate"],
-            "description": "Upload the final processed or elaborated MFI CSV to generate the report.",
-        },
-        "outputs": {
-            "run_id": "Unique generation identifier",
-            "workflow_revision": "Workflow that produced the report",
-            "release_control": "Deployment-control snapshot",
-            "assessment_profile": "Deterministic scores, rankings, limitations and tables",
-            "mean_mfi_across_assessed_markets": "Unweighted mean MFI across the assessed markets",
-            "market_score_distribution": "Assessed-market scores in order",
-            "light_narrative": "Final dimension, market and summary sections",
-            "review_reports": "Reviews of the dimension and market drafts",
-            "report_blocks": "Reader-facing report content, also used for the DOCX export",
-            "visualizations": "Charts and maps in Base64 format",
-            "context_status": "Context retrieval status",
-            "document_references": "Context documents available to the report",
-            "generation_diagnostics": "Phase status, progress and model attempts",
-            "llm_diagnostics": "Model call trace summary",
-            "success": "True if generation is completed",
-        },
-        "workflow_nodes": [
-            {"id": node, "name": node.replace("_", " ").capitalize(), "description": PHASE_DESCRIPTIONS[node]}
-            for node in NODES
-        ],
-        "mfi_dimensions": MFI_DIMENSIONS,
+def create_session(command: s.CreateSession, deps: MfiRuntime):
+    return preparation_service.create_session(deps, command)
+
+
+def list_sessions(deps: MfiRuntime, cursor: str | None = None, limit: int = 20):
+    sessions, next_cursor = deps.repository.list_sessions(cursor, limit)
+    for session in sessions:
+        deps.artifacts.read_verified(ArtifactRef.model_validate(session["input"]))
+        if session.get("evidence_version_id"):
+            read_evidence(deps, UUID(session["session_id"]))
+    return s.SessionList(
+        sessions=tuple(s.ReportSession.model_validate(x) for x in sessions), next_cursor=next_cursor
+    )
+
+
+def get_session(session_id: UUID, deps: MfiRuntime):
+    session = s.ReportSession.model_validate(read_record(deps, "sessions", session_id))
+    deps.artifacts.read_verified(session.input)
+    if session.evidence_version_id:
+        read_evidence(deps, session_id)
+    return session
+
+
+def get_preparation(session_id: UUID, deps: MfiRuntime):
+    return preparation_service.read_preparation(deps, session_id)
+
+
+def get_analysis(session_id: UUID, deps: MfiRuntime):
+    preparation = preparation_service.read_preparation(deps, session_id)
+    if preparation.profile is None:
+        raise StorageConflict("analysis_not_complete")
+    return preparation_service.read_json(deps.artifacts, preparation.profile)
+
+
+def list_figures(session_id: UUID, deps: MfiRuntime, cursor: int = 0, limit: int = 20):
+    figures = preparation_service.read_preparation(deps, session_id).figures
+    return FigureList(
+        figures=figures[cursor : cursor + limit],
+        next_cursor=cursor + limit if cursor + limit < len(figures) else None,
+    )
+
+
+def get_evidence(session_id: UUID, deps: MfiRuntime):
+    return read_evidence(deps, session_id)
+
+
+def get_context(session_id: UUID, deps: MfiRuntime):
+    return read_context(deps, session_id)
+
+
+def get_unit_plan(session_id: UUID, deps: MfiRuntime):
+    evidence = read_evidence(deps, session_id)
+    return UnitPlan(
+        evidence_version_id=evidence.evidence_version_id,
+        units=tuple(
+            s.ReviewUnit.model_validate(read_record(deps, "units", u.unit_id, session_id))
+            for u in evidence.unit_plan
+        ),
+    )
+
+
+def get_relevance(
+    session_id: UUID,
+    deps: MfiRuntime,
+    dimension_id: str | None = None,
+    market_key: str | None = None,
+    unit_id: UUID | None = None,
+):
+    evidence = read_evidence(deps, session_id)
+    units = {
+        u.unit_id
+        for u in evidence.unit_plan
+        if (dimension_id is None or u.dimension_id == dimension_id)
+        and (market_key is None or u.market_key == market_key)
+        and (unit_id is None or u.unit_id == unit_id)
     }
+    return RelevanceView(
+        evidence_version_id=evidence.evidence_version_id,
+        mappings=tuple(m for m in evidence.relevance if m.unit_id in units),
+    )
 
 
-def inputs_for(**kwargs):
-    bound = inspect.signature(run_mfi_report_generation).bind(**kwargs)
-    bound.apply_defaults()
-    return {k:v for k,v in bound.arguments.items() if k not in {"on_step", "llm_trace_sink", "release_control", "provider"}}
+def get_unit(session_id: UUID, unit_id: UUID, deps: MfiRuntime):
+    from app.services.mfi_drafter.drafting import read_unit
+
+    return read_unit(deps, session_id, unit_id)
 
 
-def validate_submission(csv_data):
-    """Refuse a CSV submission up front when its report could not be drawn."""
-    from .map_basemap import preflight_maps, MFICartographyError
-    try:
-        preflight_maps(csv_data)
-    except MFICartographyError as exc:
-        # Existing HTTP/Streamlit handlers preserve this explicit configuration cause.
-        raise MFIRunError(str(exc), 503) from exc
+def save_draft(session_id: UUID, unit_id: UUID, command: s.SaveDraft, deps: MfiRuntime):
+    from app.services.mfi_drafter.revisions import commit_editor
+
+    return commit_editor(deps.repository, session_id, unit_id, command, deps=deps)
 
 
-def run_mfi_report_generation(country, data_collection_start, data_collection_end, markets, csv_data,
-        on_step=None, release_control=None, run_id=None, llm_trace_sink=None, *, provider=None):
-    from app.shared.llm import LLMClient, Tracer
-    from .features import require_mfi_analysis_v2
-    from .graph import build_graph
-    from .map_basemap import preflight_maps
-    control = require_mfi_analysis_v2(release_control)
-    preflight_maps(csv_data)
-    run_id = run_id or "mfi_"+uuid.uuid4().hex[:8]
-    inputs = inputs_for(country=country, data_collection_start=data_collection_start, data_collection_end=data_collection_end,
-        markets=markets, csv_data=csv_data, run_id=run_id)
-    ledger = RunLedger(run_id)
-    ledger.change(lambda v: v.update(light_phases={name: {"status": "pending"} for name in NODES}))
-    tracer = Tracer(service=PROFILE.service, run_id=run_id)
-    reporter = Reporter(ledger, tracer, on_step=on_step, trace_sink=llm_trace_sink)
-    tracer.live = lambda _trace: reporter()
-    graph = build_graph(ledger, LLMClient(PROFILE, tracer=tracer, provider=provider), reporter)
-    try:
-        result = graph.invoke({"base": {**inputs, "release_control": control.model_dump()}}, config={"recursion_limit": 30})["report"]
-    except Exception:
-        reporter.finish("failed")
-        raise
-    diagnostics = reporter.finish("completed")
-    result["llm_diagnostics"] = diagnostics.pop("llm_diagnostics")
-    result["generation_diagnostics"] = diagnostics
-    result["response_contract_bundle"] = BUNDLE
-    result["effective_contract"] = effective_contract()
-    result["llm_calls"] = diagnostics["model_attempt_total"]
+def confirm(session_id: UUID, unit_id: UUID, command: s.ConfirmUnit, deps: MfiRuntime):
+    from app.services.mfi_drafter.revisions import commit_editor
+
+    return commit_editor(deps.repository, session_id, unit_id, command, confirm=True, deps=deps)
+
+
+def rewrite(session_id: UUID, unit_id: UUID, command: s.RewriteUnit, deps: MfiRuntime):
+    from app.services.mfi_drafter.review_flow import act
+
+    return act(deps, session_id, unit_id, command, "rewrite")
+
+
+def reopen(session_id: UUID, unit_id: UUID, command: s.ReopenUnit, deps: MfiRuntime):
+    from app.services.mfi_drafter.review_flow import act
+
+    return act(deps, session_id, unit_id, command, "reopen")
+
+
+def continue_full_review(session_id: UUID, command: s.Command, deps: MfiRuntime):
+    from app.services.mfi_drafter.review_flow import continue_full
+
+    return continue_full(deps, session_id, command)
+
+
+def source_decision(session_id: UUID, command: s.SourceDecision, deps: MfiRuntime):
+    return source_service.decide(deps, session_id, command)
+
+
+def continue_preparation(session_id: UUID, command: s.Command, deps: MfiRuntime):
+    return source_service.continue_preparation(deps, session_id, command)
+
+
+def get_sources(session_id: UUID, deps: MfiRuntime):
+    return source_service.read_sources(deps, session_id)
+
+
+def list_articles(session_id: UUID, deps: MfiRuntime, cursor: int = 0, limit: int = 20):
+    sources = source_service.articles(source_service.read_sources(deps, session_id))
+    return ArticleList(
+        articles=sources[cursor : cursor + limit],
+        next_cursor=cursor + limit if cursor + limit < len(sources) else None,
+    )
+
+
+def get_article(session_id: UUID, source_id: UUID, deps: MfiRuntime):
+    return source_service.article_detail(deps, session_id, source_id)
+
+
+def get_operation(session_id: UUID, operation_id: UUID, deps: MfiRuntime):
+    operation = s.Operation.model_validate(
+        read_record(deps, "operations", operation_id, session_id)
+    )
+    for artifact in operation.output_artifacts:
+        deps.artifacts.read_verified(artifact)
+    return operation
+
+
+def retry_operation(
+    session_id: UUID, operation_id: UUID, command: s.RetryOperation, deps: MfiRuntime
+):
+    result = retry(deps.repository, session_id, operation_id, command, artifacts=deps.artifacts)
+    op = read_record(deps, "operations", result["operation_id"], session_id)
+    if op["kind"] in {"assemble", "export"}:
+        report_service.verify_accepted(deps, result["operation_id"])
     return result
+
+
+def export_report(session_id: UUID, command: s.ExportRequest, deps: MfiRuntime):
+    return report_service.export(deps, session_id, command)
+
+
+def assemble_report(session_id: UUID, command: s.Command, deps: MfiRuntime):
+    return report_service.assemble(deps, session_id, command)
+
+
+def get_reports(session_id: UUID, deps: MfiRuntime, cursor: str = "", limit: int = 20):
+    return report_service.status(deps, session_id, cursor, limit)
+
+
+def get_report_preview(session_id: UUID, snapshot_id: UUID, deps: MfiRuntime):
+    return report_service.preview(deps, session_id, snapshot_id)
+
+
+def download_report(session_id: UUID, export_id: UUID, deps: MfiRuntime):
+    value = s.ReportExport.model_validate(
+        read_record(deps, "report_exports", export_id, session_id)
+    )
+    read_record(deps, "report_snapshots", value.snapshot_id, session_id)
+    return Download(
+        deps.artifacts.read_verified(value.artifact),
+        report_service.DOCX_MIME,
+        value.artifact.sha256,
+        value.filename,
+    )
+
+
+def get_artifact(session_id: UUID, artifact_id: UUID, deps: MfiRuntime):
+    value = read_record(deps, "artifacts", f"{session_id}:{artifact_id}", session_id)
+    ref = ArtifactRef.model_validate(value["artifact"])
+    return Download(deps.artifacts.read_verified(ref), ref.mime_type, ref.sha256)
+
+
+def proof_round_trip(command: s.ProofRequest):
+    return editor_proof.round_trip(command)
+
+
+def proof_docx(command: s.ProofRequest):
+    return editor_proof.docx(command)
+
+
+def start_drafting(session_id: UUID, command: s.StartDraft, deps: MfiRuntime):
+    from app.services.mfi_drafter.drafting import start
+
+    return start(deps, session_id, command)
+
+
+def list_operations(session_id: UUID, deps: MfiRuntime, cursor: str = "", limit: int = 100):
+    read_record(deps, "sessions", session_id)
+    with deps.repository.transaction(artifact_scope=ArtifactScope(include_new=False)) as tx:
+        page = tx.scan("operations", session_id=session_id, after=cursor, limit=limit)
+    return s.SessionOperations(
+        operations=tuple(s.Operation.model_validate(v) for v in page),
+        next_cursor=page[-1]["operation_id"] if len(page) == limit else None,
+    )

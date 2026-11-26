@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "historical_baseline": "refactor-baseline-v1.json",
+  "renames": [
+    {
+      "old": "app.services.mfi_drafter.graph.PreparationState",
+      "new": "app.services.mfi_drafter.state.PreparationState",
+      "evidence": "Five-namespace Session 2 bundle restore; exact TypedDict and topology comparison"
+    },
+    {
+      "old": "app.services.mfi_drafter.graph.DraftState",
+      "new": "app.services.mfi_drafter.state.DraftState",
+      "evidence": "Five-namespace Session 2 bundle restore; exact TypedDict and topology comparison"
+    }
+  ],
+  "class_renames": {
+    "app.services.mfi_drafter.graph.DraftState": "app.services.mfi_drafter.state.DraftState",
+    "app.services.mfi_drafter.graph.PreparationState": "app.services.mfi_drafter.state.PreparationState",
+    "app.shared.documents.report.ReportColumn": "app.services.mfi_drafter.report_models.ReportColumn",
+    "app.shared.documents.report.ReportDocument": "app.services.mfi_drafter.report_models.ReportDocument",
+    "app.shared.documents.report.ReportFigure": "app.services.mfi_drafter.report_models.ReportFigure",
+    "app.shared.documents.report.ReportNote": "app.services.mfi_drafter.report_models.ReportNote",
+    "app.shared.documents.report.ReportReference": "app.services.mfi_drafter.report_models.ReportReference",
+    "app.shared.documents.report.ReportTable": "app.services.mfi_drafter.report_models.ReportTable",
+    "app.shared.documents.report.ReportText": "app.services.mfi_drafter.report_models.ReportText",
+    "app.shared.documents.report.ReportTitle": "app.services.mfi_drafter.report_models.ReportTitle",
+    "app.shared.infrastructure.factory.Dependencies": "app.services.mfi_drafter.runtime.MfiRuntime",
+    "app.shared.llm.structured_types.ModelRequest": "app.services.mfi_drafter.model_contracts.ModelRequest",
+    "app.shared.persistence.ports.SessionRepository": "app.services.mfi_drafter.storage_policy.SessionRepository",
+    "app.shared.runs.operations.ExecutionBudgetError": "app.services.mfi_drafter.operation_runtime.ExecutionBudgetError",
+    "app.shared.runs.operations.OperationContext": "app.services.mfi_drafter.operation_runtime.OperationContext"
+  },
+  "scope": "renames contains only the two names present in the frozen baseline; class_renames enumerates all relocated classes, with no blanket normalization or shims."
+}

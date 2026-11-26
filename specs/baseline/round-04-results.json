@@ -1,0 +1,569 @@
+{
+  "date": "2026-10-13",
+  "branch": "codex/round-04",
+  "implemented_tasks": [
+    "P07.01-P07.09",
+    "P08.01-P08.08"
+  ],
+  "completed_acceptance": [
+    "P07 bounded slice",
+    "P07.09 bounded live smoke",
+    "P08",
+    "M2"
+  ],
+  "incomplete_acceptance": [],
+  "p09_started": false,
+  "verification": "Controlled fault/browser gates plus real sources/Gemini and live browser; synthetic assessment, local production persistence and separate worker",
+  "gates": [
+    {
+      "path": "qa/round4-completion/final-full.xml",
+      "tests": 551,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 23,
+      "passed": 528,
+      "seconds": 1790.494
+    },
+    {
+      "path": "qa/round4-completion/provider-draft.xml",
+      "tests": 9,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "passed": 9,
+      "seconds": 4.443
+    },
+    {
+      "path": "qa/round4-completion/repair-final.xml",
+      "tests": 3,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "passed": 3,
+      "seconds": 46.807
+    },
+    {
+      "path": "qa/round4-completion/contracts-final.xml",
+      "tests": 52,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "passed": 52,
+      "seconds": 285.963
+    }
+  ],
+  "final_distinct_backend_across_full_and_provider": 537,
+  "full_run_all_green": true,
+  "frontend": {
+    "vitest_passed": 3,
+    "chromium_passed": 10,
+    "browser_evidence": "qa/round4-completion/browser-final",
+    "live_browser_passed": true,
+    "build_passed": true,
+    "chunk_advisory_kb": 649.18,
+    "gzip_kb": 202.54,
+    "desktop_and_narrow_visually_inspected": true
+  },
+  "static_checks": [
+    "Ruff lint/format (134 files)",
+    "Architecture",
+    "OpenAPI drift",
+    "Shared fixture drift",
+    "TypeScript contract drift",
+    "Frontend lint/format/types",
+    "Git diff check"
+  ],
+  "analytical_parity": {
+    "p00_dataframe_outputs_exact": 3,
+    "pinned_csv_outputs_byte_identical": 12,
+    "methodology_changed": false,
+    "tolerances_added": false
+  },
+  "product_spec_sha256": "e13dacdf0862080ba3901be448c671ca7257a077ee981d55da53c6bc8cf1da11",
+  "reference": {
+    "commit": "0c143c40281155e2be54725848508d9ab2d9de48",
+    "branch": "VAM-LLM-Sep2026",
+    "read_only": true,
+    "final_status_clean": true
+  },
+  "live_preparation": {
+    "session_id": "8484827b-c023-4929-84ae-a8abfcc9d929",
+    "input": "synthetic South Sudan; two assessed markets; 1-31 January 2026",
+    "session_status": "awaiting_review",
+    "evidence_version_id": "72bcd062-d88e-59ed-b542-d13332159c0b",
+    "sources": [
+      {
+        "provider": "reliefweb",
+        "status": "succeeded",
+        "accepted_articles": 8,
+        "usable_text_articles": 7
+      },
+      {
+        "provider": "seerist",
+        "status": "succeeded",
+        "accepted_articles": 2,
+        "usable_text_articles": 2
+      }
+    ],
+    "context_completed_batches": 4,
+    "usable_text_sources_covered": 9,
+    "accepted_findings": 2,
+    "supporting_passages": 3,
+    "context_recorded_call_attempts": 11,
+    "context_call_outcomes": {
+      "succeeded": 4,
+      "failed": 7
+    },
+    "context_recorded_failures": {
+      "unsupported_context_passage": 3,
+      "malformed_context_output": 3,
+      "model_quota_exceeded": 1
+    },
+    "usage_note": "Validation-rejected calls have unknown usage where receipts omit it; null does not mean zero.",
+    "successful_context_usage": [
+      {
+        "input_tokens": 5201,
+        "output_tokens": 2464,
+        "latency_ms": 20452
+      },
+      {
+        "input_tokens": 3792,
+        "output_tokens": 19,
+        "latency_ms": 5500
+      },
+      {
+        "input_tokens": 4427,
+        "output_tokens": 19,
+        "latency_ms": 6062
+      },
+      {
+        "input_tokens": 4448,
+        "output_tokens": 1994,
+        "latency_ms": 17812
+      }
+    ],
+    "continue_acknowledgments": 0,
+    "review_ready": true,
+    "prior_schema_only_session_retained": "qa/round4-completion/schema-only-session.json"
+  },
+  "live_browser": {
+    "session_id": "8484827b-c023-4929-84ae-a8abfcc9d929",
+    "synthetic_assessment": true,
+    "real_sources_and_gemini": true,
+    "findings": 2,
+    "resumed_explicit_draft_retry": true,
+    "first_operation_id": "3765b27e-e50c-4cdf-ac82-0d6f09a043ae",
+    "first_unit_id": "9faf41ac-902f-50b2-a777-8dea0a487ee8",
+    "generated_revision_id": "db912900-e596-44f2-a35a-1732655b9e71",
+    "first_review_ready": true,
+    "autosave_persisted": true,
+    "restore_passed": true,
+    "next_operation_id": "f1d23505-9354-4e0c-9f84-47c041dc6825",
+    "exact_confirmation_persisted": true,
+    "formatting_persisted": true,
+    "confirmed_revision_id": "0e39238e-7914-4ccb-b7c0-3e100a2a3057",
+    "second_unit_id": "0b0aeb5a-5184-5ee7-9685-c1f5a371e7de",
+    "second_review_ready": true,
+    "frozen_evidence_unchanged": true,
+    "status": "succeeded",
+    "second_prompt_contains_exact_confirmed_edit": true,
+    "second_prompt_dependency_matches": true,
+    "accepted_confirmations": 1,
+    "later_pending_units": 11,
+    "second_unit_confirmed": false
+  },
+  "live_draft_calls": [
+    {
+      "operation_id": "e1b19037-c58b-4df4-811d-3ddb5bb683db",
+      "unit_id": "9faf41ac-902f-50b2-a777-8dea0a487ee8",
+      "attempt": 2,
+      "status": "failed",
+      "failure_class": "model_quota_exceeded",
+      "retry_of": "4c04762e-ecf8-4293-b592-5ce0f3def232",
+      "input_tokens": null,
+      "output_tokens": null,
+      "latency_ms": null,
+      "model_settings": {
+        "location": "global",
+        "max_output_tokens": 4096,
+        "model_id": "gemini-3.1-pro-preview",
+        "profile": "mfi_draft",
+        "provider_version": "google-genai/1.75.0",
+        "reasoning_effort": "low",
+        "response_schema_version": "vertex-subset-v1",
+        "schema_version": "1",
+        "sdk_attempts": 1,
+        "temperature": 1.0,
+        "timeout_seconds": 60
+      },
+      "request_fingerprint": "4aa9618096c0f1c5ee80cf4d3264b2c4ba82d9a342d4607b87e1f48606c22392",
+      "finish_reason": null,
+      "dependencies": []
+    },
+    {
+      "operation_id": "e1b19037-c58b-4df4-811d-3ddb5bb683db",
+      "unit_id": "9faf41ac-902f-50b2-a777-8dea0a487ee8",
+      "attempt": 1,
+      "status": "failed",
+      "failure_class": "draft_validation_failed",
+      "retry_of": null,
+      "input_tokens": 14105,
+      "output_tokens": 878,
+      "latency_ms": 17905,
+      "model_settings": {
+        "location": "global",
+        "max_output_tokens": 4096,
+        "model_id": "gemini-3.1-pro-preview",
+        "profile": "mfi_draft",
+        "provider_version": "google-genai/1.75.0",
+        "reasoning_effort": "low",
+        "response_schema_version": "vertex-subset-v1",
+        "schema_version": "1",
+        "sdk_attempts": 1,
+        "temperature": 1.0,
+        "timeout_seconds": 60
+      },
+      "request_fingerprint": "92c1876e6715835372b98ecb449c41c46f7aa9dc5a538262617468850c8134e3",
+      "finish_reason": null,
+      "dependencies": []
+    },
+    {
+      "operation_id": "3765b27e-e50c-4cdf-ac82-0d6f09a043ae",
+      "unit_id": "9faf41ac-902f-50b2-a777-8dea0a487ee8",
+      "attempt": 1,
+      "status": "succeeded",
+      "failure_class": null,
+      "retry_of": "022663a5-1fc3-4e90-b0b3-39367f5692fc",
+      "input_tokens": 14434,
+      "output_tokens": 308,
+      "latency_ms": 8640,
+      "model_settings": {
+        "location": "global",
+        "max_output_tokens": 4096,
+        "model_id": "gemini-3.1-pro-preview",
+        "profile": "mfi_draft",
+        "provider_version": "google-genai/1.75.0",
+        "reasoning_effort": "low",
+        "response_schema_version": "vertex-subset-v1",
+        "schema_version": "1",
+        "sdk_attempts": 1,
+        "temperature": 1.0,
+        "timeout_seconds": 60
+      },
+      "request_fingerprint": "92c1876e6715835372b98ecb449c41c46f7aa9dc5a538262617468850c8134e3",
+      "finish_reason": null,
+      "dependencies": []
+    },
+    {
+      "operation_id": "f1d23505-9354-4e0c-9f84-47c041dc6825",
+      "unit_id": "0b0aeb5a-5184-5ee7-9685-c1f5a371e7de",
+      "attempt": 1,
+      "status": "succeeded",
+      "failure_class": null,
+      "retry_of": null,
+      "input_tokens": 19820,
+      "output_tokens": 515,
+      "latency_ms": 10437,
+      "model_settings": {
+        "location": "global",
+        "max_output_tokens": 4096,
+        "model_id": "gemini-3.1-pro-preview",
+        "profile": "mfi_draft",
+        "provider_version": "google-genai/1.75.0",
+        "reasoning_effort": "low",
+        "response_schema_version": "vertex-subset-v1",
+        "schema_version": "1",
+        "sdk_attempts": 1,
+        "temperature": 1.0,
+        "timeout_seconds": 60
+      },
+      "request_fingerprint": "f397e567d440747a002ac8b9ef89bdea0bf4e9f44a8f02abf1302f9c9584529a",
+      "finish_reason": null,
+      "dependencies": [
+        {
+          "content_sha256": "a401b6c49773d48644dcbbfc836c41f0d5773cefed5199f656d7e847f603233a",
+          "revision_id": "0e39238e-7914-4ccb-b7c0-3e100a2a3057",
+          "schema_version": "1",
+          "unit_id": "9faf41ac-902f-50b2-a777-8dea0a487ee8"
+        }
+      ]
+    }
+  ],
+  "live_provider_probe": {
+    "generative_calls": 0,
+    "timeout_seconds": 60,
+    "settings": {
+      "profile": "mfi_draft",
+      "provider_version": "google-genai/1.75.0",
+      "model_id": "gemini-3.1-pro-preview",
+      "temperature": 1.0,
+      "max_output_tokens": 256,
+      "location": "global",
+      "timeout_seconds": 60,
+      "sdk_attempts": 1,
+      "reasoning_effort": "low",
+      "response_schema_version": "vertex-subset-v1"
+    },
+    "input_tokens": 86,
+    "status": "succeeded",
+    "elapsed_seconds": 11.656
+  },
+  "source_credential_presence_at_completion": {
+    "SEERIST_API_KEY": false,
+    "RELIEFWEB_APPNAME": false
+  },
+  "source_credentials_restoration_required_for_new_sessions": false,
+  "model_production_fallback": false,
+  "core_google_packages_installed": false,
+  "core_and_frontend_locks_changed_this_completion": false,
+  "cloud_provisioning_or_deployment": false,
+  "remote_added_or_pushed": false,
+  "limitations": [
+    "23 missing private Benin/Haiti fixture skips",
+    "Synthetic assessment and QA confirmation; no complete report or human analyst acceptance",
+    "Month-level source wording led to inferred event-day bounds; P12/P15 must assess date precision and entailment",
+    "Analytical fingerprint receipt does not prove prose numerical accuracy or recommendations",
+    "Full report/rewrite/reopen/export remain future phases",
+    "Office rendering not repeated; no full accessibility/performance audit",
+    "Vite chunk-size advisory"
+  ],
+  "retained_completion_failures": [
+    "qa/round4-completion/full.xml",
+    "qa/round4-completion/durability.xml",
+    "qa/round4-completion/recovery-final.xml",
+    "qa/round4-completion/browser-initial",
+    "Earlier context/draft schema, passage, configuration and quota failures retained in live-data"
+  ],
+  "failure_reconciliation": {
+    "windows_process_kill": "Native interpreter PID, fresh atomic marker per invocation; actual kill/restart proven",
+    "test_lease": "Ordinary test lease 5 seconds instead of 1; recovery waits observed expiry. Dedicated expiry tests retained. Production lease remains 300 seconds.",
+    "supervisor_startup": "45-second test startup watchdog; no production deadline extension",
+    "browser_focus": "Wait for actual Tiptap editor focus and visible inserted text before immediate Confirm",
+    "gemini_schema": "Native bounded provider grammar, all fields required, valid UUID guidance and nonempty lists; strict original validation retained"
+  },
+  "process_cleanup": {
+    "verified_owned_qa_servers_stopped": true,
+    "temporary_ports_free": [
+      8002,
+      5173,
+      5174
+    ],
+    "unrelated_8000_processes_preserved": [
+      63144,
+      45732
+    ],
+    "data_and_artifacts_preserved": true,
+    "stopped_process_ids": [
+      25496,
+      44784,
+      70052,
+      39720,
+      69712,
+      65664
+    ]
+  },
+  "historical_2026_10_12": {
+    "date": "2026-10-12",
+    "branch": "codex/round-04",
+    "implemented_tasks": [
+      "P07.01-P07.08",
+      "P08.01-P08.08"
+    ],
+    "incomplete_acceptance": [
+      "P07.09 required real preparation/single-section smoke",
+      "P07",
+      "P08 dependent acceptance",
+      "M2"
+    ],
+    "p09_started": false,
+    "verification": "Explicit controlled providers; actual separate HTTP API/worker, production local repository/artifact/checkpoints/executor",
+    "gates": [
+      {
+        "path": "qa/p08/full-final.xml",
+        "tests": 527,
+        "failures": 1,
+        "errors": 0,
+        "skipped": 23,
+        "passed": 503,
+        "seconds": 1841.176,
+        "failed_cases": [
+          "test_process_restart_restores_candidate_edit_confirmation_and_checkpoint[candidate_saved]"
+        ]
+      },
+      {
+        "path": "qa/p08/final-backend-gate.xml",
+        "tests": 84,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 84,
+        "seconds": 804.672,
+        "failed_cases": []
+      },
+      {
+        "path": "qa/p07/provider-tests-final.xml",
+        "tests": 4,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 4,
+        "seconds": 10.987,
+        "failed_cases": []
+      },
+      {
+        "path": "qa/p07/controlled-gate-v4.xml",
+        "tests": 10,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 10,
+        "seconds": 357.017,
+        "failed_cases": []
+      },
+      {
+        "path": "qa/p08/durability-recheck.xml",
+        "tests": 1,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "passed": 1,
+        "seconds": 20.212,
+        "failed_cases": []
+      }
+    ],
+    "frontend": {
+      "vitest_passed": 3,
+      "chromium_passed": 10,
+      "browser_evidence": "qa/p08/browser-current-final",
+      "build_passed": true,
+      "chunk_advisory_kb": 649.18,
+      "gzip_kb": 202.54,
+      "desktop_and_narrow_visually_inspected": true
+    },
+    "static_checks": [
+      "Ruff lint/format (125 files)",
+      "Architecture",
+      "OpenAPI drift",
+      "Shared fixture drift",
+      "TypeScript contract drift",
+      "Frontend lint/format/types",
+      "Git diff check"
+    ],
+    "analytical_parity": {
+      "p00_dataframe_outputs_exact": 3,
+      "pinned_csv_outputs_byte_identical": 12,
+      "methodology_changed": false,
+      "tolerances_added": false
+    },
+    "product_spec_sha256": "e13dacdf0862080ba3901be448c671ca7257a077ee981d55da53c6bc8cf1da11",
+    "reference": {
+      "commit": "0c143c40281155e2be54725848508d9ab2d9de48",
+      "branch": "VAM-LLM-Sep2026",
+      "read_only": true,
+      "final_status_clean": true
+    },
+    "live_preparation": {
+      "input": "synthetic South Sudan; two assessed markets; 1–31 January 2026",
+      "session_status": "awaiting_context_decision",
+      "operation_status": "awaiting_human",
+      "sources": [
+        {
+          "provider": "reliefweb",
+          "status": "failed",
+          "diagnostic_code": "missing_credentials",
+          "accepted_articles": 0
+        },
+        {
+          "provider": "seerist",
+          "status": "failed",
+          "diagnostic_code": "missing_credentials",
+          "accepted_articles": 0
+        }
+      ],
+      "continue_acknowledgments": 0,
+      "context_model_generations": 0,
+      "draft_model_generations": 0,
+      "review_ready": false,
+      "limitation": "Preparation blocked at genuine source decision; no Continue acknowledgment was invented."
+    },
+    "live_provider_probe": {
+      "scope": "bounded token-count availability only; no narrative generation",
+      "generative_calls": 0,
+      "settings": {
+        "profile": "mfi_draft",
+        "provider_version": "google-genai/1.75.0",
+        "model_id": "gemini-3.1-pro-preview",
+        "temperature": 1.0,
+        "max_output_tokens": 256,
+        "location": "global",
+        "timeout_seconds": 20,
+        "sdk_attempts": 1
+      },
+      "status": "blocked",
+      "failure_code": "model_timeout",
+      "elapsed_seconds": 36.484
+    },
+    "model_production_fallback": false,
+    "core_google_packages_installed": false,
+    "core_and_frontend_locks_changed": false,
+    "cloud_provisioning_or_deployment": false,
+    "remote_added_or_pushed": false,
+    "limitations": [
+      "23 missing private Benin/Haiti fixture skips",
+      "Required real preparation/section acceptance incomplete",
+      "Zero live context/draft narrative generations; provider count timed out",
+      "Analytical fingerprint receipt does not prove prose numerical accuracy or source entailment",
+      "Full report/rewrite/reopen/export remain future phases",
+      "Office rendering not repeated; no full accessibility/performance audit",
+      "Vite chunk-size advisory"
+    ],
+    "retained_earlier_failures": [
+      "qa/p07/prechange.xml",
+      "qa/p07/drafting-gate-v3.xml",
+      "qa/p07/provider-tests.xml",
+      "qa/p07/provider-tests-v2.xml",
+      "qa/p08/full-local.xml",
+      "qa/p08/browser-first",
+      "qa/p08/browser-final",
+      "qa/p08/browser-final-v2",
+      "qa/p08/browser-current-backend"
+    ],
+    "process_cleanup": {
+      "verified_owned_qa_servers_stopped": true,
+      "record": "qa/p08/process-cleanup.json"
+    },
+    "final_distinct_backend_across_full_provider_and_recheck": {
+      "passed": 508,
+      "skipped": 23,
+      "unresolved_failures": 0,
+      "unresolved_errors": 0
+    },
+    "full_run_not_claimed_as_all_green": true,
+    "failure_reconciliation": {
+      "case": [
+        "test_process_restart_restores_candidate_edit_confirmation_and_checkpoint[candidate_saved]"
+      ],
+      "cause": "One-second retained test lease expired before successor completion; publication fenced, status remained running",
+      "recheck": "qa/p08/durability-recheck.xml",
+      "original_test_lease_and_assertions_unchanged": true,
+      "separate_final_84_gate_also_passed_case": true
+    }
+  },
+  "source_credential_followup": {
+    "date": "2026-10-13",
+    "user_reported_restored": true,
+    "source_fields_present": {
+      "SEERIST_API_KEY": true,
+      "RELIEFWEB_APPNAME": true
+    },
+    "model_fields_present": {
+      "MFI_MODEL_PROVIDER": true,
+      "GEMINI_PYTHON": true,
+      "GEMINI_MODEL": true,
+      "VERTEX_LOCATION": true
+    },
+    "gemini_selected_and_isolated_runtime_present": true,
+    "verification": "Presence only; values never printed or recorded; no new external requests",
+    "restart_or_next_start_required_to_load_file": true
+  }
+}

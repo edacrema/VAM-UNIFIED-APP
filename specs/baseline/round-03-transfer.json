@@ -1,0 +1,51 @@
+{
+  "source_commit": "0c143c40281155e2be54725848508d9ab2d9de48",
+  "transfer": "Selective adaptation, no legacy workflow/UI or cloud secret lookup",
+  "sources": [
+    {
+      "source": "app/shared/context/news.py",
+      "sha256": "73085e3f773d0e44a9ccf0fb8d1abb8922c315fa2dc4618b57e0f1487c880bf3"
+    },
+    {
+      "source": "app/shared/context/retrievers.py",
+      "sha256": "390a27a4e4cf04a6c58dca3336c660fb2a5200335414a00451dc54169b3f3f7d"
+    },
+    {
+      "source": "app/services/mfi_drafter/context_status.py",
+      "sha256": "5c78efdf79fec5233bc8beb6bba9657acd2592ca5fe89c21ca0a80f359079498"
+    },
+    {
+      "source": "app/services/mfi_drafter/nodes/context_retrieval.py",
+      "sha256": "db1cf4dacb28397336013c9a9356962cff834cdc25c865cd896a8e5e4f0df736"
+    }
+  ],
+  "preserved": [
+    "economy/topic/focus queries",
+    "assessment country/date scope",
+    "ReliefWeb first",
+    "newest-first provider order",
+    "within-provider first encounter",
+    "Seerist geography mappings and Gaza override",
+    "per-query and aggregate 8-record caps"
+  ],
+  "replaced": [
+    "silent optional failure",
+    "raw provider errors in traces",
+    "title-as-full-text",
+    "unacknowledged degradation",
+    "cross-provider provenance loss",
+    "5000-character silent truncation",
+    "hidden HTTP retries"
+  ],
+  "verification": {
+    "clients": "Controlled httpx transports; no live endpoints",
+    "storage": "Production SQLite/artifacts/checkpoints/executor",
+    "model": "Explicit test-only ControlledModel via neutral port; no production fallback"
+  },
+  "tests": {
+    "retained_dispositions": "Existing test-assertions.json context/retrieval dispositions inspected; query/order/provenance adapted, optional failure and title fallback assertions replaced",
+    "p05": "backend/tests/test_sources.py",
+    "p06": "backend/tests/test_context_workspace.py",
+    "crash_driver": "backend/tests/preparation_process.py"
+  }
+}

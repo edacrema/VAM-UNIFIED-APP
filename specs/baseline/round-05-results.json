@@ -1,0 +1,293 @@
+{
+  "date": "2026-10-13",
+  "branch": "codex/round-05",
+  "starting_commit": "a602e73",
+  "implemented_tasks": [
+    "P09.01-P09.08",
+    "P10.01-P10.08"
+  ],
+  "verification": "Controlled providers, real local persistence, native API/worker kills and separate-process Chromium journeys",
+  "p11_started": false,
+  "full_live_provider_or_analyst_acceptance_claimed": false,
+  "gates": [
+    {
+      "tests": 564,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 23,
+      "seconds": 2430.316,
+      "passed": 541,
+      "path": "qa/round5/full1.xml"
+    },
+    {
+      "tests": 9,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "seconds": 3.942,
+      "passed": 9,
+      "path": "qa/round5/provider.xml"
+    },
+    {
+      "tests": 6,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "seconds": 255.993,
+      "passed": 6,
+      "path": "qa/round5/recovery1.xml"
+    },
+    {
+      "tests": 5,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "seconds": 683.547,
+      "passed": 5,
+      "path": "qa/round5/target3.xml"
+    }
+  ],
+  "full_run_all_green": true,
+  "distinct_backend_passes_in_full_and_provider": 550,
+  "targeted_passes_overlap_full_suite": true,
+  "frontend": {
+    "eslint": "passed",
+    "prettier": "passed",
+    "typescript": "passed",
+    "contract_drift": "passed",
+    "vitest_passed": 3,
+    "build": "passed",
+    "bundle_kb": 653.91,
+    "gzip_kb": 203.57,
+    "advisory": "Vite chunk exceeds 500 kB",
+    "chromium_passed": 11,
+    "browser_stats": {
+      "startTime": "2026-10-13T13:45:02.805Z",
+      "duration": 526087.907,
+      "expected": 11,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "browser_evidence": "qa/round5/browser-final",
+    "screenshots_visually_inspected": true
+  },
+  "static_checks": {
+    "basis": "Observed successful commands in this Round 5 session; full/backend and browser reports are separate.",
+    "backend": {
+      "ruff_lint": "passed",
+      "ruff_format_files": 143,
+      "architecture": "passed",
+      "openapi_drift": "passed",
+      "shared_fixtures_drift": "passed"
+    },
+    "frontend": {
+      "eslint": "passed",
+      "prettier": "passed",
+      "typescript": "passed",
+      "contract_drift": "passed",
+      "vitest_passed": 3,
+      "build": "passed",
+      "bundle_kb": 653.91,
+      "gzip_kb": 203.57,
+      "advisory": "Vite chunk exceeds 500 kB"
+    },
+    "parity": {
+      "p00_dataframes_exact": 3,
+      "pinned_csv_bytes_identical": 12,
+      "tolerances_added": false
+    },
+    "git_diff_check": "passed"
+  },
+  "browser_persisted_journey": {
+    "session_id": "ff18903c-1190-4632-9ea0-ed78bd7b7355",
+    "evidence_version_id": "d2f624cc-4798-5b53-bdb4-7674fc5a98e4",
+    "status": "review_complete",
+    "unit_kinds": [
+      "dimension",
+      "dimension",
+      "dimension",
+      "dimension",
+      "dimension",
+      "dimension",
+      "dimension",
+      "dimension",
+      "dimension",
+      "market",
+      "market",
+      "country_context",
+      "executive_summary"
+    ],
+    "unit_ids": [
+      "64f69796-991b-55ff-93e7-32d125432a26",
+      "c23b8385-c954-5c89-a277-47a7660cbeee",
+      "b9de9f93-839a-58b4-adcc-6ccf927a6101",
+      "26637de0-ab4f-5153-99fd-904caa5393c3",
+      "10e213de-c6d2-5a66-aabf-40d411d20ed9",
+      "996e8be8-58d2-58ce-b1d1-a5870680b220",
+      "e390b4b0-0ed9-5a56-8153-28992ff6ec29",
+      "81ad7d7b-6f3c-51d1-84b7-9b33df37e3d7",
+      "a62c0fec-34ff-5d6d-8071-9007d62cb4c0",
+      "e40bcef0-3816-59a8-ad91-c0d995f8d900",
+      "d966e26c-18a5-5a41-af2e-72e4d020187d",
+      "34ba0392-2407-5460-b91c-8688a1b44f46",
+      "6d6772af-3ec3-503c-8dc1-5856677c40eb"
+    ],
+    "canonical_confirmed_artifacts_verified": 13,
+    "summary_body_vector_verified": [
+      {
+        "schema_version": "1",
+        "unit_id": "64f69796-991b-55ff-93e7-32d125432a26",
+        "revision_id": "a8ecb408-0f54-4249-9e82-6db1cdddaeae",
+        "content_sha256": "577e8cb4f33ad8a4eb590866f8622d8c32abe2da9c98743ac2942c5d1d119fbf"
+      },
+      {
+        "schema_version": "1",
+        "unit_id": "c23b8385-c954-5c89-a277-47a7660cbeee",
+        "revision_id": "3744caaa-823c-491e-8863-41618bcf5d65",
+        "content_sha256": "9c9f0c88d4fc1ef275fd326873e81963436c27cd82be5ba1c348c87d5f0df66a"
+      },
+      {
+        "schema_version": "1",
+        "unit_id": "b9de9f93-839a-58b4-adcc-6ccf927a6101",
+        "revision_id": "b904e40d-9ba0-400b-a3fd-31b079b12c44",
+        "content_sha256": "80b8fa9080f085529fde591e67583d6c02b62d8e28b2782034cf80ab05bd9b12"
+      },
+      {
+        "schema_version": "1",
+        "unit_id": "26637de0-ab4f-5153-99fd-904caa5393c3",
+        "revision_id": "18e3b8c2-3b25-4f87-ad28-9e336c8d55f3",
+        "content_sha256": "2a17cacd4d51a38f0b9dfa94f8ced4cef99fcfd16e667aa835320ff83a51a439"
+      },
+      {
+        "schema_version": "1",
+        "unit_id": "10e213de-c6d2-5a66-aabf-40d411d20ed9",
+        "revision_id": "be089092-5b6d-4730-97b0-82d4cf05abfd",
+        "content_sha256": "ee12e8038e668fca4142319021c81fc48010d84aa1ac5509ce37aa4de5f902f4"
+      },
+      {
+        "schema_version": "1",
+        "unit_id": "996e8be8-58d2-58ce-b1d1-a5870680b220",
+        "revision_id": "3d579250-0d01-4046-b790-e60b46c2e404",
+        "content_sha256": "5b8ca8a0a9be528e1350cefc0ae3acc0cf2e075869bddf9bb7ead370b7764235"
+      },
+      {
+        "schema_version": "1",
+        "unit_id": "e390b4b0-0ed9-5a56-8153-28992ff6ec29",
+        "revision_id": "e82a03ac-1249-4528-ad4d-72c6e233d353",
+        "content_sha256": "f6604e8099d2952f0f9b95088d4a538f8c898d0fa0cf30afa3cb850298b7a975"
+      },
+      {
+        "schema_version": "1",
+        "unit_id": "81ad7d7b-6f3c-51d1-84b7-9b33df37e3d7",
+        "revision_id": "11555cf4-2f56-4718-b8a3-0ec3398d247f",
+        "content_sha256": "e2f66c2e2d6624f4b26ad27688bfbc17ca8267e558464fc41f531db015bb521e"
+      },
+      {
+        "schema_version": "1",
+        "unit_id": "a62c0fec-34ff-5d6d-8071-9007d62cb4c0",
+        "revision_id": "972dde3a-b143-43df-b445-95c533c4891d",
+        "content_sha256": "070bcbc6951e30287d0f0694f688d3a059d730d88091e433a2d70a95c8a0d90b"
+      },
+      {
+        "schema_version": "1",
+        "unit_id": "e40bcef0-3816-59a8-ad91-c0d995f8d900",
+        "revision_id": "3a2c80ce-2b9d-4ccd-b5b9-d836615582f3",
+        "content_sha256": "1a97a27d50cffcbc4f95719bfd6c082b0c3a3037f47bbab9fdbd2c3ab67f100d"
+      },
+      {
+        "schema_version": "1",
+        "unit_id": "d966e26c-18a5-5a41-af2e-72e4d020187d",
+        "revision_id": "3643f22c-cc3b-4256-9d04-1a68f9997984",
+        "content_sha256": "8e3601c7efc855ac8235af8238bf71e9ffd3c1e2815e6690c143f12cd1d11d00"
+      },
+      {
+        "schema_version": "1",
+        "unit_id": "34ba0392-2407-5460-b91c-8688a1b44f46",
+        "revision_id": "7fb26338-99ae-445f-9abd-e2ec9ec613d6",
+        "content_sha256": "2ed391540ebc489eeec4c719706811139cb56ef69fb5c10f6bb3a2f9d4ad5b00"
+      }
+    ],
+    "draft_call_outcomes": {
+      "succeeded": 15,
+      "failed": 1
+    },
+    "accepted_review_actions": {
+      "rewrite": 1,
+      "reopen": 2
+    },
+    "confirmation_events": 16,
+    "report_snapshot_created": false,
+    "separate_owned_services_stopped": true
+  },
+  "product_spec_sha256": "e13dacdf0862080ba3901be448c671ca7257a077ee981d55da53c6bc8cf1da11",
+  "reference": {
+    "commit": "0c143c40281155e2be54725848508d9ab2d9de48",
+    "branch": "VAM-LLM-Sep2026",
+    "read_only": true,
+    "final_status_clean": true
+  },
+  "checkpoint_strategy": "Explicit mfi-full-review-v1; preserves mfi-preparation-v1/v2 and mfi-review-slice-v1 without reinterpretation",
+  "intermediate_runs": [
+    {
+      "tests": 1,
+      "errors": 0,
+      "failures": 1,
+      "skipped": 0,
+      "seconds": 82.467,
+      "passed": 0,
+      "path": "qa/round5/target.xml",
+      "reason": "Sparse-versus-defaulted canonical assertion; fixed and rechecked"
+    },
+    {
+      "path": "qa/round5/browser1",
+      "passed": 5,
+      "failed": 2,
+      "not_run": 4,
+      "reason": "Held route removal race and misencoded test labels"
+    },
+    {
+      "path": "qa/round5/browser2",
+      "passed": 10,
+      "failed": 1,
+      "reason": "Non-unique browser status locator"
+    },
+    {
+      "path": "qa/round5/browser3",
+      "passed": 10,
+      "failed": 1,
+      "reason": "Polling before reopen HTTP acceptance"
+    },
+    {
+      "path": "qa/round5/browser4",
+      "passed": 0,
+      "failed": 1,
+      "reason": "Test used failed instead of operation_failed; domain reached intentional summary failure"
+    },
+    {
+      "path": "qa/round5/browser5",
+      "passed": 10,
+      "failed": 1,
+      "reason": "Editor proof began before native API was ready; global startup check added"
+    },
+    {
+      "path": "qa/round5/contracts1-temp and earlier fresh seed/run bundles",
+      "result": "Sandboxed/aborted runs are retained, not counted as passes"
+    }
+  ],
+  "limitations": [
+    "23 unavailable private-fixture skips",
+    "P11 preview/export is not implemented",
+    "P12/P15 full live and analyst quality acceptance is unrun",
+    "Large full-unit inputs fail explicitly at the existing budget",
+    "Vite chunk-size advisory",
+    "Office rendering and full accessibility/performance acceptance remain later gates"
+  ],
+  "credentials_modified": false,
+  "sdk_or_core_locks_changed": false,
+  "remote_push_deployment_or_provisioning": false,
+  "tested_implementation_commits": [
+    "4277ba7",
+    "b2e9d8a"
+  ]
+}

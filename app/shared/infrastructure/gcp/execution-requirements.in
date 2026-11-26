@@ -1,0 +1,7 @@
+# Separate server environment on top of unchanged core lock. Not model SDK.
+google-auth==2.61.0
+cryptography==50.0.2
+cffi==2.1.1
+pyasn1==0.6.5
+pyasn1-modules==0.4.2
+pycparser==3.12

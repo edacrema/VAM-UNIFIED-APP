@@ -1,17 +1,29 @@
 """Strict Full MFI data preparation, validation, and typed evidence loading."""
+
 from __future__ import annotations
 
 import io
-import math
 import logging
+import math
 from collections import defaultdict
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, BinaryIO, Iterable, Optional, Union
+from typing import Any, BinaryIO
 
 import pandas as pd
-from .input_validation import MFIInputError, clean, market_metadata, parse_collection_date, prepare_identities
-from .reliable_contracts import InputFinding, ValidatedAssessment, WORKFLOW_REVISION, fingerprint
 
+from .analytical_schemas import (
+    MFIExcludedMarketRecord,
+    MFIMethodologyWarning,
+    MFIMetric,
+    MFIMetricSummary,
+)
+from .input_validation import (
+    MFIInputError,
+    clean,
+    parse_collection_date,
+    prepare_identities,
+)
 from .methodology import (
     ANALYSIS_SCHEMA_VERSION,
     DISPLAY_DIMENSIONS,
@@ -28,12 +40,7 @@ from .methodology import (
     calculate_dimension_score,
     within_score_tolerance,
 )
-from .schemas import (
-    MFIExcludedMarketRecord,
-    MFIMethodologyWarning,
-    MFIMetric,
-    MFIMetricSummary,
-)
+from .reliable_contracts import WORKFLOW_REVISION, InputFinding, ValidatedAssessment, fingerprint
 
 logger = logging.getLogger(__name__)
 
@@ -50,9 +57,19 @@ REQUIRED_COLUMNS = {
 REQUIRED_COLLECTION_DATE_FIELDS = ("StartDate", "EndDate")
 
 DATABRIDGES_COLUMN_MAP = {
-    "applicability_status": "MetricApplicability", "applicabilityStatus": "MetricApplicability", "ApplicabilityStatus": "MetricApplicability",
-    "survey_id": "SurveyID", "market_id": "MarketID", "adm0_code": "Adm0Code", "adm1_code": "Adm1Code", "adm2_code": "Adm2Code",
-    **{alias: target for target in ("SurveyID", "MarketID", "Adm0Code", "Adm1Code", "Adm2Code") for alias in (target[0].lower() + target[1:], target.replace("ID", "Id"), target.lower())},
+    "applicability_status": "MetricApplicability",
+    "applicabilityStatus": "MetricApplicability",
+    "ApplicabilityStatus": "MetricApplicability",
+    "survey_id": "SurveyID",
+    "market_id": "MarketID",
+    "adm0_code": "Adm0Code",
+    "adm1_code": "Adm1Code",
+    "adm2_code": "Adm2Code",
+    **{
+        alias: target
+        for target in ("SurveyID", "MarketID", "Adm0Code", "Adm1Code", "Adm2Code")
+        for alias in (target[0].lower() + target[1:], target.replace("ID", "Id"), target.lower())
+    },
     "marketName": "MarketName",
     "market_name": "MarketName",
     "adm0Name": "Adm0Name",
@@ -82,14 +99,14 @@ DATABRIDGES_COLUMN_MAP = {
     "market_longitude": "MarketLongitude",
 }
 
-CSVSource = Union[BinaryIO, bytes, str, Path]
+CSVSource = BinaryIO | bytes | str | Path
 
 
 def load_mfi_from_csv(
     file_content: CSVSource,
-    country_override: Optional[str] = None,
-    start_date_override: Optional[str] = None,
-    end_date_override: Optional[str] = None,
+    country_override: str | None = None,
+    start_date_override: str | None = None,
+    end_date_override: str | None = None,
 ) -> dict[str, Any]:
     """Load a complete processed DataBridge CSV through the shared preparation path."""
     return load_mfi_from_dataframe(
@@ -102,9 +119,9 @@ def load_mfi_from_csv(
 
 def load_mfi_from_dataframe(
     df: pd.DataFrame,
-    country_override: Optional[str] = None,
-    start_date_override: Optional[str] = None,
-    end_date_override: Optional[str] = None,
+    country_override: str | None = None,
+    start_date_override: str | None = None,
+    end_date_override: str | None = None,
 ) -> dict[str, Any]:
     """Build the canonical Phase-1 representation for authoritative Full MFI records."""
     prepared = _prepare_dataframe(df)
@@ -119,8 +136,18 @@ def load_mfi_from_dataframe(
         end = parse_collection_date(end_date_override or row.get("EndDate"))
         if start == "Unknown" or end == "Unknown" or start > end:
             message = f"Invalid collection interval at source row {row['_source_row']}"
-            raise MFIInputError(message, [InputFinding(code="invalid_collection_interval", severity="error",
-                message=message, row_references=[row["_source_row"]], fields=["StartDate", "EndDate"]).model_dump()])
+            raise MFIInputError(
+                message,
+                [
+                    InputFinding(
+                        code="invalid_collection_interval",
+                        severity="error",
+                        message=message,
+                        row_references=[row["_source_row"]],
+                        fields=["StartDate", "EndDate"],
+                    ).model_dump()
+                ],
+            )
     source_metadata = dict(prepared.attrs)
     prepared.attrs.clear()  # pandas deep-copies attrs during every row/column projection
     included_markets, excluded_records = _classify_market_records(prepared)
@@ -149,12 +176,20 @@ def load_mfi_from_dataframe(
         subsections, subsection_warnings = _extract_evidence_group(
             rows_by_key,
             market_name,
-            (definition for definitions in SUBSECTIONS_BY_DIMENSION.values() for definition in definitions),
+            (
+                definition
+                for definitions in SUBSECTIONS_BY_DIMENSION.values()
+                for definition in definitions
+            ),
         )
         drivers, driver_warnings = _extract_evidence_group(
             rows_by_key,
             market_name,
-            (definition for definitions in DRIVERS_BY_DIMENSION.values() for definition in definitions),
+            (
+                definition
+                for definitions in DRIVERS_BY_DIMENSION.values()
+                for definition in definitions
+            ),
         )
         methodology_warnings.extend(subsection_warnings)
         methodology_warnings.extend(driver_warnings)
@@ -175,19 +210,24 @@ def load_mfi_from_dataframe(
         representative = market_df.iloc[0]
         admin1 = _clean_text(representative.get("Adm1Name")) or ""
         market_key = str(representative["_market_key"])
-        traders, latitude, longitude, metadata_findings = source_metadata["market_metadata"][market_key]
+        traders, latitude, longitude, metadata_findings = source_metadata["market_metadata"][
+            market_key
+        ]
         input_findings.extend(metadata_findings)
         for metric in [*subsections, *drivers]:
             if metric.validation_status in {"duplicate", "out_of_range", "formula_mismatch"} or (
                 metric.parsing_status in {"empty", "nonnumeric", "nonfinite"}
                 and metric.applicability not in {"not_applicable", "not_represented"}
             ):
-                input_findings.append(InputFinding(
-                    code=f"evidence_{metric.validation_status if metric.validation_status != 'valid' else metric.parsing_status}",
-                    message=f"{market_name}: {metric.display_name} has invalid explanatory evidence ({metric.validation_status}; {metric.parsing_status}).",
-                    market_key=market_key, row_references=metric.source_rows,
-                    fields=["OutputValue", metric.variable_name],
-                ).model_dump())
+                input_findings.append(
+                    InputFinding(
+                        code=f"evidence_{metric.validation_status if metric.validation_status != 'valid' else metric.parsing_status}",
+                        message=f"{market_name}: {metric.display_name} has invalid explanatory evidence ({metric.validation_status}; {metric.parsing_status}).",
+                        market_key=market_key,
+                        row_references=metric.source_rows,
+                        fields=["OutputValue", metric.variable_name],
+                    ).model_dump()
+                )
         overall = official_scores["MFI"]
 
         evidence_models[market_key] = {
@@ -226,17 +266,44 @@ def load_mfi_from_dataframe(
     warnings = [warning.message for warning in methodology_warnings]
     warnings.extend(item["message"] for item in input_findings if item["severity"] != "info")
     validated = ValidatedAssessment(
-        input_fingerprint=fingerprint(df.astype(object).where(pd.notna(df), None).to_dict("records")),
-        country_identity=source_metadata["country_identity"], survey_id=source_metadata["survey_id"],
-        market_identities=identities, findings=input_findings,
+        input_fingerprint=fingerprint(
+            df.astype(object).where(pd.notna(df), None).to_dict("records")
+        ),
+        country_identity=source_metadata["country_identity"],
+        survey_id=source_metadata["survey_id"],
+        market_identities=identities,
+        findings=input_findings,
         included_market_keys=[m["market_key"] for m in market_records],
-        excluded_market_keys=[key for key, identity in identities.items() if identity["display_label"] not in included_markets],
-        official_scores={m["market_key"]: {"overall_mfi": m["overall_mfi"], "dimensions": m["dimension_scores"]} for m in market_records},
-        evidence_validity={m["market_key"]: {metric.metric_id: {"validation": metric.validation_status, "parsing": metric.parsing_status, "applicability": metric.applicability}
-            for group in evidence_models[m["market_key"]].values() for metric in group} for m in market_records},
-        metadata_provenance={"country_override": country_override, "start_date_override": start_date_override, "end_date_override": end_date_override},
+        excluded_market_keys=[
+            key
+            for key, identity in identities.items()
+            if identity["display_label"] not in included_markets
+        ],
+        official_scores={
+            m["market_key"]: {"overall_mfi": m["overall_mfi"], "dimensions": m["dimension_scores"]}
+            for m in market_records
+        },
+        evidence_validity={
+            m["market_key"]: {
+                metric.metric_id: {
+                    "validation": metric.validation_status,
+                    "parsing": metric.parsing_status,
+                    "applicability": metric.applicability,
+                }
+                for group in evidence_models[m["market_key"]].values()
+                for metric in group
+            }
+            for m in market_records
+        },
+        metadata_provenance={
+            "country_override": country_override,
+            "start_date_override": start_date_override,
+            "end_date_override": end_date_override,
+        },
     ).model_dump()
-    known_traders = sum(m["traders_surveyed"] for m in market_records if m["traders_surveyed"] is not None)
+    known_traders = sum(
+        m["traders_surveyed"] for m in market_records if m["traders_surveyed"] is not None
+    )
     known_count = sum(m["traders_surveyed"] is not None for m in market_records)
 
     return {
@@ -269,17 +336,27 @@ def load_mfi_from_dataframe(
     }
 
 
-def validate_csv_structure(file_content: Union[BinaryIO, bytes]) -> dict[str, Any]:
+def validate_csv_structure(file_content: BinaryIO | bytes) -> dict[str, Any]:
     """Validate the complete upload using the same preparation and semantic path as loading."""
+    validation, _ = validate_and_load_csv(file_content)
+    return validation
+
+
+def validate_and_load_csv(
+    file_content: BinaryIO | bytes,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Return validation and its already-loaded assessment without repeating semantic work."""
     try:
         frame = _read_full_csv(file_content)
     except Exception as exc:
-        return _validation_failure(f"Failed to read CSV: {exc}")
+        return _validation_failure(f"Failed to read CSV: {exc}"), None
 
     standardised = _standardise_columns(frame.copy())
     missing = sorted(REQUIRED_COLUMNS - set(standardised.columns))
     missing_metadata = [
-        field for field in REQUIRED_COLLECTION_DATE_FIELDS if _first_date(standardised, field) == "Unknown"
+        field
+        for field in REQUIRED_COLLECTION_DATE_FIELDS
+        if _first_date(standardised, field) == "Unknown"
     ]
     preview = _build_preview(standardised)
     errors: list[str] = []
@@ -290,7 +367,7 @@ def validate_csv_structure(file_content: Union[BinaryIO, bytes]) -> dict[str, An
             "Missing or invalid required collection metadata: " + ", ".join(missing_metadata)
         )
 
-    loaded: Optional[dict[str, Any]] = None
+    loaded: dict[str, Any] | None = None
     input_findings: list[dict] = []
     if not errors:
         try:
@@ -301,13 +378,11 @@ def validate_csv_structure(file_content: Union[BinaryIO, bytes]) -> dict[str, An
 
     has_normalized = False
     if "LevelID" in standardised.columns:
-        has_normalized = bool(
-            (pd.to_numeric(standardised["LevelID"], errors="coerce") == 1).any()
-        )
+        has_normalized = bool((pd.to_numeric(standardised["LevelID"], errors="coerce") == 1).any())
     if not has_normalized and not any("LevelID=1" in error for error in errors):
         errors.append("No normalized scores found (LevelID=1 is required)")
 
-    return {
+    validation = {
         "valid": not errors,
         "missing_columns": missing,
         "missing_metadata_fields": missing_metadata,
@@ -319,6 +394,7 @@ def validate_csv_structure(file_content: Union[BinaryIO, bytes]) -> dict[str, An
         "excluded_market_records": loaded["excluded_market_records"] if loaded else [],
         "input_findings": loaded.get("input_findings", []) if loaded else input_findings,
     }
+    return validation, loaded if validation["valid"] else None
 
 
 def _read_full_csv(file_content: CSVSource) -> pd.DataFrame:
@@ -357,9 +433,7 @@ def _prepare_dataframe(df: pd.DataFrame) -> pd.DataFrame:
     prepared.attrs.clear()
     prepared["LevelID"] = pd.to_numeric(prepared["LevelID"], errors="coerce")
     prepared["OutputValue"] = pd.to_numeric(prepared["OutputValue"], errors="coerce")
-    prepared["TradersSampleSize"] = pd.to_numeric(
-        prepared["TradersSampleSize"], errors="coerce"
-    )
+    prepared["TradersSampleSize"] = pd.to_numeric(prepared["TradersSampleSize"], errors="coerce")
     for column in ("MarketLatitude", "MarketLongitude"):
         if column in prepared.columns:
             prepared[column] = pd.to_numeric(prepared[column], errors="coerce")
@@ -430,17 +504,21 @@ def _classify_market_records(
             if pd.isna(value):
                 market_errors.append(f"non-numeric {definition.variable_name}")
             elif not 0.0 <= float(value) <= 10.0:
-                market_errors.append(
-                    f"out-of-range {definition.variable_name}={float(value)}"
-                )
+                market_errors.append(f"out-of-range {definition.variable_name}={float(value)}")
         if market_errors:
             failures.append(f"{market_name}: {', '.join(market_errors)}")
-            findings.append(InputFinding(
-                code="invalid_official_scores", severity="error", message=failures[-1],
-                market_key=str(market_df.iloc[0]["_market_key"]),
-                row_references=sorted({int(row) for rows in level_one["_source_rows"] for row in rows}),
-                fields=["LevelID", "DimensionName", "VariableName", "OutputValue"],
-            ).model_dump())
+            findings.append(
+                InputFinding(
+                    code="invalid_official_scores",
+                    severity="error",
+                    message=failures[-1],
+                    market_key=str(market_df.iloc[0]["_market_key"]),
+                    row_references=sorted(
+                        {int(row) for rows in level_one["_source_rows"] for row in rows}
+                    ),
+                    fields=["LevelID", "DimensionName", "VariableName", "OutputValue"],
+                ).model_dump()
+            )
         else:
             included.append(market_name)
 
@@ -492,12 +570,22 @@ def _extract_evidence_group(
         if rows is None:
             rows = pd.DataFrame(columns=["OutputValue", "TradersSampleSize"])
         count = len(rows)
-        raw_value = float(rows["OutputValue"].iloc[0]) if count and pd.notna(rows["OutputValue"].iloc[0]) else None
+        raw_value = (
+            float(rows["OutputValue"].iloc[0])
+            if count and pd.notna(rows["OutputValue"].iloc[0])
+            else None
+        )
         applicability = "available"
         validation = "valid"
-        normalized: Optional[float] = None
+        normalized: float | None = None
 
-        parse_status = str(rows["_output_state"].iloc[0]) if count and "_output_state" in rows else "valid" if raw_value is not None else "absent"
+        parse_status = (
+            str(rows["_output_state"].iloc[0])
+            if count and "_output_state" in rows
+            else "valid"
+            if raw_value is not None
+            else "absent"
+        )
         if count == 0 or raw_value is None or not math.isfinite(raw_value):
             validation = "missing"
             applicability = "missing"
@@ -512,7 +600,11 @@ def _extract_evidence_group(
         explicit = {clean(v).casefold() for v in rows.get("MetricApplicability", []) if clean(v)}
         semantic_applicability = "applicable" if validation == "valid" else "unknown"
         basis = "observed" if semantic_applicability == "applicable" else "unknown"
-        if len(explicit) == 1 and next(iter(explicit)) in {"applicable", "not_applicable", "not_represented"}:
+        if len(explicit) == 1 and next(iter(explicit)) in {
+            "applicable",
+            "not_applicable",
+            "not_represented",
+        }:
             semantic_applicability = next(iter(explicit))
             basis = "explicit_source_column"
             if semantic_applicability != "applicable":
@@ -559,10 +651,14 @@ def _extract_evidence_group(
         )
         metrics.append(metric)
 
-        should_warn = definition.role in {
-            "official_subsection",
-            "dimension_validation_component",
-        } and validation != "valid"
+        should_warn = (
+            definition.role
+            in {
+                "official_subsection",
+                "dimension_validation_component",
+            }
+            and validation != "valid"
+        )
         if should_warn:
             warnings.append(
                 _evidence_warning(
@@ -573,7 +669,11 @@ def _extract_evidence_group(
                     count,
                 )
             )
-        elif validation in {"duplicate", "out_of_range"} or parse_status in {"nonnumeric", "nonfinite", "empty"}:
+        elif validation in {"duplicate", "out_of_range"} or parse_status in {
+            "nonnumeric",
+            "nonfinite",
+            "empty",
+        }:
             warnings.append(
                 _evidence_warning(
                     market_name,
@@ -590,7 +690,7 @@ def _evidence_warning(
     market_name: str,
     definition: MetricDefinition,
     validation: str,
-    raw_value: Optional[float],
+    raw_value: float | None,
     count: int,
 ) -> MFIMethodologyWarning:
     if validation == "missing":
@@ -639,17 +739,18 @@ def _validate_dimension_formulas(
 ) -> None:
     metrics_by_id = {metric.metric_id: metric for metric in subsections}
     for dimension in DISPLAY_DIMENSIONS:
-        components = [
-            metric for metric in subsections if metric.dimension == dimension
-        ]
+        components = [metric for metric in subsections if metric.dimension == dimension]
         if not components or any(
-            metric.validation_status != "valid" or metric.raw_value is None
-            for metric in components
+            metric.validation_status != "valid" or metric.raw_value is None for metric in components
         ):
             continue
         expected = calculate_dimension_score(
             dimension,
-            {metric.metric_id: metric.raw_value for metric in components if metric.raw_value is not None},
+            {
+                metric.metric_id: metric.raw_value
+                for metric in components
+                if metric.raw_value is not None
+            },
         )
         if expected is None:
             for metric in components:
@@ -742,8 +843,7 @@ def _apply_assessment_coverage(
         if metric.applicability_status == "available" and metric.validation_status == "valid":
             coverage[metric.metric_id] += 1
         elif metric.applicability_status == "missing" or (
-            metric.applicability_status == "available"
-            and metric.validation_status != "valid"
+            metric.applicability_status == "available" and metric.validation_status != "valid"
         ):
             missing[metric.metric_id] += 1
     for metric in all_metrics:
@@ -762,9 +862,7 @@ def _build_metric_summaries(
             for metric in metrics:
                 grouped[metric.metric_id].append(metric)
 
-    summaries: dict[str, list[dict[str, Any]]] = {
-        dimension: [] for dimension in DISPLAY_DIMENSIONS
-    }
+    summaries: dict[str, list[dict[str, Any]]] = {dimension: [] for dimension in DISPLAY_DIMENSIONS}
     for metric_id, metrics in grouped.items():
         reference = metrics[0]
         available = [
@@ -775,18 +873,13 @@ def _build_metric_summaries(
             and metric.raw_value is not None
         ]
         normalized = [
-            metric.normalized_value
-            for metric in available
-            if metric.normalized_value is not None
+            metric.normalized_value for metric in available if metric.normalized_value is not None
         ]
         numerator = sum(metric.raw_value for metric in available if metric.raw_value is not None)
         denominator = len(available)
         missing_count = sum(
             metric.applicability_status == "missing"
-            or (
-                metric.applicability_status == "available"
-                and metric.validation_status != "valid"
-            )
+            or (metric.applicability_status == "available" and metric.validation_status != "valid")
             for metric in metrics
         )
         summary = MFIMetricSummary(
@@ -795,15 +888,16 @@ def _build_metric_summaries(
             display_name=reference.display_name,
             role=reference.role,
             mean_raw_value=numerator / denominator if denominator else None,
-            mean_normalized_value=(
-                sum(normalized) / len(normalized) if normalized else None
-            ),
+            mean_normalized_value=(sum(normalized) / len(normalized) if normalized else None),
             aggregation_numerator=numerator if denominator else None,
             aggregation_denominator=denominator,
             available_market_count=denominator,
             total_assessed_market_count=total_markets,
             missing_count=missing_count,
-            applicability_counts={state: sum(metric.applicability == state for metric in metrics) for state in ("applicable", "not_applicable", "not_represented", "unknown")},
+            applicability_counts={
+                state: sum(metric.applicability == state for metric in metrics)
+                for state in ("applicable", "not_applicable", "not_represented", "unknown")
+            },
             unit=reference.unit,
             orientation=reference.orientation,
             evidence_scope=reference.evidence_scope,
@@ -817,9 +911,7 @@ def _build_metric_summaries(
 
 
 def _group_evidence_by_dimension(metrics: list[MFIMetric]) -> dict[str, list[dict[str, Any]]]:
-    grouped: dict[str, list[dict[str, Any]]] = {
-        dimension: [] for dimension in DISPLAY_DIMENSIONS
-    }
+    grouped: dict[str, list[dict[str, Any]]] = {dimension: [] for dimension in DISPLAY_DIMENSIONS}
     for metric in metrics:
         grouped[metric.dimension].append(metric.model_dump())
     return grouped
@@ -836,9 +928,7 @@ def _build_preview(df: pd.DataFrame) -> dict[str, Any]:
         ]
     if "Adm1Name" in df.columns:
         preview["regions_count"] = int(df["Adm1Name"].nunique())
-        preview["regions"] = [
-            _clean_text(value) for value in df["Adm1Name"].dropna().unique()
-        ]
+        preview["regions"] = [_clean_text(value) for value in df["Adm1Name"].dropna().unique()]
     if "DimensionName" in df.columns:
         preview["dimensions"] = [
             _clean_text(value) for value in df["DimensionName"].dropna().unique()
@@ -871,27 +961,23 @@ def _standardise_columns(df: pd.DataFrame) -> pd.DataFrame:
 def _validate_required_columns(df: pd.DataFrame) -> None:
     missing = REQUIRED_COLUMNS - set(df.columns)
     if missing:
-        raise ValueError(
-            f"MFI data missing required columns: {', '.join(sorted(missing))}"
-        )
+        raise ValueError(f"MFI data missing required columns: {', '.join(sorted(missing))}")
 
 
 def _first_date(df: pd.DataFrame, column: str) -> str:
     if column not in df.columns or df[column].dropna().empty:
         return "Unknown"
-    values = [_format_date(row.get(column)) for row in df.attrs.get("source_intervals", [])] if df.attrs.get("source_intervals") else [_format_date(v) for v in df[column].dropna().tolist()]
+    values = (
+        [_format_date(row.get(column)) for row in df.attrs.get("source_intervals", [])]
+        if df.attrs.get("source_intervals")
+        else [_format_date(v) for v in df[column].dropna().tolist()]
+    )
     valid = [v for v in values if v != "Unknown"]
     return (max(valid) if column == "EndDate" else min(valid)) if valid else "Unknown"
 
 
-def _required_collection_date(
-    df: pd.DataFrame, column: str, override: Optional[str]
-) -> str:
-    resolved = (
-        _format_date(override)
-        if override not in (None, "")
-        else _first_date(df, column)
-    )
+def _required_collection_date(df: pd.DataFrame, column: str, override: str | None) -> str:
+    resolved = _format_date(override) if override not in (None, "") else _first_date(df, column)
     if resolved == "Unknown":
         raise ValueError(
             f"MFI data requires a valid {column} value. Upload a corrected processed "
@@ -904,7 +990,7 @@ def _format_date(value: Any) -> str:
     return parse_collection_date(value)
 
 
-def _clean_text(value: Any) -> Optional[str]:
+def _clean_text(value: Any) -> str | None:
     if value is None or pd.isna(value):
         return None
     return str(value).strip()
@@ -915,11 +1001,13 @@ def _first_non_null(values: pd.Series) -> Any:
     return available.iloc[0] if not available.empty else None
 
 
-def _nullable_int(value: Any) -> Optional[int]:
+def _nullable_int(value: Any) -> int | None:
     if value is None or pd.isna(value):
         return None
     try:
         number = float(value)
-        return int(number) if math.isfinite(number) and number >= 0 and number.is_integer() else None
+        return (
+            int(number) if math.isfinite(number) and number >= 0 and number.is_integer() else None
+        )
     except (TypeError, ValueError):
         return None

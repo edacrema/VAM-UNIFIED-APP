@@ -1,0 +1,40 @@
+# Manual trigger on main. Builds/publishes the static frontend; does not deploy services.
+steps:
+  - id: build-frontend
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --platform=linux/amd64
+      - --file=frontend/Dockerfile
+      - --build-arg=VITE_API_BASE_URL=${_API_BASE_URL}
+      - --build-arg=VITE_MFI_API_BASE_URL=${_MFI_API_BASE_URL}
+      - --build-arg=VITE_VAM_API_BASE_URL=${_VAM_API_BASE_URL}
+      - --label=org.opencontainers.image.revision=$COMMIT_SHA
+      - --label=org.opencontainers.image.source=https://github.com/edacrema/VAM_LLM_Human_in_the_Loop
+      - --tag=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/frontend:$COMMIT_SHA-$BUILD_ID
+      - .
+
+  - id: smoke-frontend
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    env:
+      - MFI_FRONTEND_IMAGE=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/frontend:$COMMIT_SHA-$BUILD_ID
+      - MFI_EXPECTED_API_BASE_URL=${_API_BASE_URL}
+    args:
+      - scripts/check_frontend_container.sh
+
+# Publication occurs only after the isolated HTTP smoke passes.
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/frontend:$COMMIT_SHA-$BUILD_ID
+
+substitutions:
+  _REGION: europe-west3
+  _REPOSITORY: mfi-hitl
+  _API_BASE_URL: https://mfi-hitl-api-700809585638.europe-west3.run.app
+  _MFI_API_BASE_URL: ""
+  _VAM_API_BASE_URL: ""
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+timeout: 1800s

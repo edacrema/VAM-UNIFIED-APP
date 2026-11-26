@@ -1,11 +1,11 @@
 import io
 
 from docx import Document
+from fastapi.testclient import TestClient
 
+import main
 from app.services.market_monitor.report_blocks import WORD_THEME, build_market_monitor_report_blocks
-from app.services.market_monitor.ui import REPORT_TABLES
 from app.shared.documents.docx import render_docx
-import streamlit_shared as shared
 
 
 def _basket(role, name, description, scope="national", regions=None, version=1):
@@ -162,25 +162,8 @@ def test_docx_renders_basket_definition_table_without_missing_figure_placeholder
     assert len(document.inline_shapes) == 0
 
 
-def test_streamlit_renderer_shows_read_only_basket_table(monkeypatch):
-    result = _two_basket_result()
-    table = next(block for block in build_market_monitor_report_blocks(result) if block.type == "table")
-    rendered_frames = []
-
-    monkeypatch.setattr(shared.st, "dataframe", lambda frame, **_kwargs: rendered_frames.append(frame))
-    monkeypatch.setattr(shared.st, "write", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(shared, "decode_base64_data", lambda value: str(value).encode("utf-8"))
-
-    shared.render_report_blocks(
-        [table.model_dump(), {"type": "figure", "figure_id": "missing"}], {}, tables=REPORT_TABLES
-    )
-
-    assert rendered_frames[0].columns.tolist() == ["Basket / role", "Description", "Scope", "Composition"]
-    assert rendered_frames[0].iloc[1, 0] == "Pastoral basket (Secondary)"
-
-
-def test_dispatcher_service_info_documents_phase5_visualization_contract():
-    response = shared.dispatch_request("GET", "/market-monitor/info")
+def test_fastapi_service_info_documents_phase5_visualization_contract():
+    response = TestClient(main.app).get("/market-monitor/info")
 
     assert response.status_code == 200
     assert response.json()["basket_visualizations"]["canonical"] == [

@@ -1,0 +1,248 @@
+{
+  "version": 1,
+  "applied": false,
+  "confirmed_existing_resources": [],
+  "static_cardinality": "28 + N API invokers; assumes three runtime keys and three distinct secret names",
+  "resources": [
+    {
+      "terraform_address": "google_cloud_run_v2_service.role",
+      "instances": [
+        "api",
+        "worker",
+        "reconciler"
+      ],
+      "action": "create_proposed",
+      "target": "${name_prefix}-${role}",
+      "rationale": "Tre servizi IAM autenticati; API può essere vam-api su immagine VAM. Nessun traffico VAM operativo.",
+      "approved": false
+    },
+    {
+      "terraform_address": "google_cloud_run_v2_job.migration",
+      "instances": [
+        null
+      ],
+      "action": "create_proposed",
+      "target": "${name_prefix}-migration",
+      "rationale": "Job creato ma non eseguito; DSN owner, max_retries=0, parallelism=1.",
+      "approved": false
+    },
+    {
+      "terraform_address": "google_cloud_tasks_queue.execution",
+      "instances": [
+        null
+      ],
+      "action": "create_proposed",
+      "target": "${name_prefix}-execution",
+      "rationale": "Coda dedicata; default piattaforma può essere RUNNING. Non creare task durante provisioning. Pausa separata prima dei test.",
+      "approved": false
+    },
+    {
+      "terraform_address": "google_cloud_scheduler_job.reconciler",
+      "instances": [
+        null
+      ],
+      "action": "create_proposed",
+      "target": "${name_prefix}-reconcile",
+      "rationale": "paused=true; nessuna attivazione automatica.",
+      "approved": false
+    },
+    {
+      "terraform_address": "google_cloud_run_v2_service_iam_member.delivery",
+      "instances": [
+        null
+      ],
+      "action": "grant_proposed",
+      "target": "worker: roles/run.invoker → delivery",
+      "rationale": "Consente solo invocazione worker alla identità di consegna.",
+      "approved": false
+    },
+    {
+      "terraform_address": "google_cloud_run_v2_service_iam_member.scheduler",
+      "instances": [
+        null
+      ],
+      "action": "grant_proposed",
+      "target": "reconciler: roles/run.invoker → scheduler",
+      "rationale": "Identità chiamante distinta dalla runtime reconciler.",
+      "approved": false
+    },
+    {
+      "terraform_address": "google_cloud_run_v2_service_iam_member.api",
+      "instances": [
+        "${api_invokers}"
+      ],
+      "action": "grant_proposed",
+      "target": "api: roles/run.invoker → ogni membro approvato",
+      "rationale": "Cardinalità N non decisa. Vietati allUsers/allAuthenticatedUsers; non sostituisce policy prodotto.",
+      "approved": false
+    },
+    {
+      "terraform_address": "google_cloud_tasks_queue_iam_member.enqueue",
+      "instances": [
+        null
+      ],
+      "action": "grant_proposed",
+      "target": "queue: roles/cloudtasks.enqueuer → reconciler",
+      "rationale": "Solo reconciler produce consegne dalla outbox.",
+      "approved": false
+    },
+    {
+      "terraform_address": "google_service_account_iam_member.delivery_act_as",
+      "instances": [
+        null
+      ],
+      "action": "grant_proposed",
+      "target": "delivery SA: roles/iam.serviceAccountUser → reconciler",
+      "rationale": "Permette selezione identità OIDC nel task, non ruolo runtime worker.",
+      "approved": false
+    },
+    {
+      "terraform_address": "google_service_account_iam_member.delivery_token",
+      "instances": [
+        null
+      ],
+      "action": "grant_proposed",
+      "target": "delivery SA: roles/iam.serviceAccountTokenCreator → Tasks service agent",
+      "rationale": "Emissione token; ruolo più ampio del solo OIDC. Verificare grant serviceAgent già esistente e necessità prima di autorizzare; nessuna deduzione da mock.",
+      "approved": false
+    },
+    {
+      "terraform_address": "google_project_iam_member.sql",
+      "instances": [
+        "${api_email}",
+        "${worker_email}",
+        "${reconciler_email}",
+        "${migration_email}"
+      ],
+      "action": "grant_proposed",
+      "target": "project: roles/cloudsql.client",
+      "rationale": "Connessione Cloud SQL; non assegna permessi SQL. Owner e runtime DB separati.",
+      "approved": false
+    },
+    {
+      "terraform_address": "google_project_iam_member.vertex",
+      "instances": [
+        null
+      ],
+      "action": "grant_proposed",
+      "target": "vertex_project: roles/aiplatform.user → worker",
+      "rationale": "Solo worker chiama modello MFI; ruolo progetto da sottoporre a revisione organizzativa.",
+      "approved": false
+    },
+    {
+      "terraform_address": "google_storage_bucket_iam_member.reader",
+      "instances": [
+        "${api_email}",
+        "${worker_email}",
+        "${reconciler_email}"
+      ],
+      "action": "grant_proposed",
+      "target": "bucket: roles/storage.objectViewer",
+      "rationale": "API legge export, worker legge input, reconciler verifica manifest nel recovery; grant bucket-wide.",
+      "approved": false
+    },
+    {
+      "terraform_address": "google_storage_bucket_iam_member.creator",
+      "instances": [
+        "${api_email}",
+        "${worker_email}"
+      ],
+      "action": "grant_proposed",
+      "target": "bucket: roles/storage.objectCreator",
+      "rationale": "Creazione immutabile senza delete; bucket dedicato obbligatorio se isolamento prefix non approvato.",
+      "approved": false
+    },
+    {
+      "terraform_address": "google_secret_manager_secret_iam_member.runtime",
+      "instances": [
+        "api:runtime",
+        "api:seerist",
+        "worker:runtime",
+        "worker:seerist",
+        "reconciler:runtime",
+        "reconciler:seerist"
+      ],
+      "action": "grant_proposed",
+      "target": "tre runtime × due secret: roles/secretmanager.secretAccessor",
+      "rationale": "Factory produttiva richiede provider/config fonti per tutti i ruoli. Ampiezza esplicita; future riduzioni richiedono modifica e test, non omissione silenziosa.",
+      "approved": false
+    },
+    {
+      "terraform_address": "google_secret_manager_secret_iam_member.migration",
+      "instances": [
+        null
+      ],
+      "action": "grant_proposed",
+      "target": "owner secret: roles/secretmanager.secretAccessor → migration",
+      "rationale": "Mai assegnare segreto owner a runtime.",
+      "approved": false
+    }
+  ],
+  "external_prerequisites": [
+    {
+      "resource": "project/APIs/service agents",
+      "action": "undecided_reuse_or_create",
+      "approved_value": null
+    },
+    {
+      "resource": "six service accounts",
+      "action": "undecided_reuse_or_create",
+      "approved_value": null
+    },
+    {
+      "resource": "Cloud SQL instance/database/roles/backup",
+      "action": "planned_new_dedicated_mfi_instance_not_authorized_to_execute",
+      "approved_value": null
+    },
+    {
+      "resource": "GCS bucket/prefix/retention",
+      "action": "undecided_reuse_or_create",
+      "approved_value": null
+    },
+    {
+      "resource": "three Secret Manager secrets/versions",
+      "action": "undecided_reuse_or_create",
+      "approved_value": null
+    },
+    {
+      "resource": "Artifact Registry repository",
+      "action": "undecided_reuse_or_create",
+      "approved_value": null
+    },
+    {
+      "resource": "VPC connector/network/egress",
+      "action": "undecided_reuse_or_create",
+      "approved_value": null
+    },
+    {
+      "resource": "frontend/origin/public standalone MFI API",
+      "action": "public_shared_test_no_human_idp_endpoints_pending",
+      "approved_value": null
+    },
+    {
+      "resource": "budget/quotas/monitoring",
+      "action": "no_monetary_ceiling_selected_quotas_and_monitoring_pending",
+      "approved_value": null
+    },
+    {
+      "resource": "isolated restore database/bucket",
+      "action": "undecided_reuse_or_create",
+      "approved_value": null
+    },
+    {
+      "resource": "Terraform state custody and operator access",
+      "action": "user_console_only_no_agent_cloud_access_no_remote_state",
+      "approved_value": null
+    }
+  ],
+  "omitted_operations": [
+    "API enablement",
+    "SQL/GCS/SA/secret/registry provisioning",
+    "image push",
+    "migration execution",
+    "Scheduler resume",
+    "model or retrieval calls",
+    "legacy migration",
+    "VAM cutover"
+  ]
+}

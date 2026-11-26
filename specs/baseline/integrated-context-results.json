@@ -1,0 +1,81 @@
+{
+  "date": "2026-10-23",
+  "preparation_graph": "mfi-preparation-v3",
+  "context_policy": "integrated-drafting-v1",
+  "controlled": {
+    "historical_backend_cases_passed": 63,
+    "new_backend_cases_passed": 6,
+    "frontend_unit_cases_passed": 11,
+    "fast_gates_passed": 12,
+    "chromium_full_queue_cases_passed": 1,
+    "initial_new_test_assertion_failures_corrected": 4
+  },
+  "live_sessions": [
+    {
+      "file": "download (7).csv",
+      "input_sha256": "376576ae644a30b42aa12f3a9bbcdf3c612d82f50ec85146d8f2e0e878d79f85",
+      "country": "Gaza",
+      "session_id": "62886e25-46a1-48ba-aa24-aee429f897a0",
+      "status": "ready_for_drafting",
+      "figures": 20,
+      "articles": 5,
+      "operation_status": "succeeded",
+      "context_status": "integrated_drafting"
+    },
+    {
+      "file": "MFI_Full_Benin_surveyid5896.csv",
+      "input_sha256": "16f7a134937ffd3e9b06975e8f3100e2e88fab986b6ef2f59644229ee97ff7d1",
+      "country": "Benin",
+      "session_id": "db5a2a82-7fc5-441c-b9b7-8f605d42cd39",
+      "status": "ready_for_drafting",
+      "figures": 18,
+      "articles": 4,
+      "operation_status": "succeeded",
+      "context_status": "integrated_drafting"
+    },
+    {
+      "file": "MFI_Full_Haiti_surveyid5899.csv",
+      "input_sha256": "0e2d1c3ff6e61fd185102043ee4a147ca94f2d3a140515bd5e86d16a4f6147e9",
+      "country": "Haiti",
+      "session_id": "1be25bb0-9786-4576-87f5-ef9c9677537d",
+      "status": "ready_for_drafting",
+      "figures": 20,
+      "articles": 10,
+      "operation_status": "succeeded",
+      "context_status": "integrated_drafting"
+    }
+  ],
+  "model_calls_for_live_session_creation": 0,
+  "real_generation_tested": false,
+  "preservation": {
+    "existing_records": 2094,
+    "unchanged_existing_records": true,
+    "existing_artifacts": 767,
+    "unchanged_existing_artifacts": true,
+    "unchanged_historical_checkpoints": true,
+    "active_operations": 0,
+    "new_sessions": 3
+  },
+  "read_only_packaging": [
+    {
+      "country": "Gaza",
+      "units_checked": 26,
+      "largest_request_bytes": 91675,
+      "scope": "Frozen evidence without future confirmed prose; no domain writes"
+    },
+    {
+      "country": "Benin",
+      "units_checked": 26,
+      "largest_request_bytes": 99809,
+      "scope": "Frozen evidence without future confirmed prose; no domain writes"
+    },
+    {
+      "country": "Haiti",
+      "units_checked": 26,
+      "largest_request_bytes": 117706,
+      "scope": "Frozen evidence without future confirmed prose; no domain writes"
+    }
+  ],
+  "local_run_root": "qa/round7/integrated-context/local-01",
+  "receipts_root": "qa/round7/integrated-context"
+}

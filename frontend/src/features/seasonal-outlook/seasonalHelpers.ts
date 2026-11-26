@@ -1,0 +1,370 @@
+import type {
+  LlmCallRecord,
+  LlmDiagnosticsData,
+} from "../../shared-ui/LlmDiagnosticsPanel";
+import type {
+  CalendarSeason,
+  EvidenceChange,
+  PendingMapItem,
+  SeasonMode,
+  SeasonalEvidenceDocument,
+  SeasonalLimits,
+  SeasonalMapRecord,
+  SeasonalOperation,
+  SeasonalRegion,
+} from "./types";
+
+export const PRODUCTS: Record<string, string> = {
+  observed: "Observed rainfall (% of average)",
+  short_term: "Pure ten-day forecast",
+  mixed: "One-month observations + forecast",
+  seasonal_rain: "Seasonal rainfall forecast",
+  seasonal_temperature: "Seasonal temperature forecast",
+  other: "Other / not yet identified",
+};
+
+export const DEFAULT_LIMITS: SeasonalLimits = {
+  maps: 12,
+  file_bytes: 30_000_000,
+  total_bytes: 50_000_000,
+  pixels: 45_000_000,
+};
+
+const METADATA_FIELDS = [
+  "title_as_read",
+  "product_kind",
+  "variable",
+  "metric",
+  "units",
+  "reference_baseline",
+  "period_as_read",
+  "valid_start",
+  "valid_end",
+  "issue_date",
+  "geographic_coverage",
+  "legend_as_read",
+  "readability",
+] as const;
+
+const CONTRACT_FAILURE_CODES = new Set([
+  "llm_empty_or_unreadable_response",
+  "llm_response_truncated",
+  "llm_invalid_json",
+  "llm_response_contract_error",
+]);
+
+function mod12(n: number): number {
+  return ((n % 12) + 12) % 12;
+}
+
+export function basename(filename: string): string {
+  const parts = filename.split(/[/\\]/);
+  return parts[parts.length - 1] || filename;
+}
+
+export function suggestedProduct(filename: string): string {
+  const name = basename(filename);
+  const match =
+    /^\d{2}_(observed|short_term|mixed|seasonal_rain|seasonal_temperature)__.+$/.exec(
+      name,
+    );
+  return match?.[1] ?? "other";
+}
+
+export function regionOption(region: SeasonalRegion): string {
+  const code =
+    region.region_id === "eastern_africa_yemen"
+      ? "AFY"
+      : region.map_codes[0] || region.region_id.toUpperCase();
+  return `${code} — ${region.label}`;
+}
+
+export function seasonMode(month: number, rainyMonths: number[]): SeasonMode {
+  if (rainyMonths.includes(month)) {
+    return "past_and_future";
+  }
+  if (rainyMonths.length > 0) {
+    const first = rainyMonths[0];
+    const last = rainyMonths[rainyMonths.length - 1];
+    if (month === mod12(first - 2) + 1) {
+      return "future_only";
+    }
+    if (month === mod12(last) + 1) {
+      return "past_only";
+    }
+  }
+  return "excluded";
+}
+
+export function parseMonthFromIsoDate(reportDate: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(reportDate.trim());
+  if (!match) return null;
+  const month = Number(match[2]);
+  return month >= 1 && month <= 12 ? month : null;
+}
+
+export function calendarFor(
+  region: SeasonalRegion | null | undefined,
+  reportDate: string,
+): CalendarSeason[] {
+  if (!region) return [];
+  const month = parseMonthFromIsoDate(reportDate);
+  if (month === null) return [];
+  return region.seasons.map((s) => ({
+    season_id: s.season_id,
+    label: s.label,
+    rainy_months: s.rainy_months,
+    mode: seasonMode(month, s.rainy_months),
+  }));
+}
+
+export function checklist(calendar: CalendarSeason[]): string[] {
+  const modes = new Set(calendar.map((c) => c.mode));
+  const wanted = new Set<string>();
+  if (modes.has("past_and_future") || modes.has("past_only")) {
+    wanted.add("observed");
+  }
+  if (modes.has("past_and_future") || modes.has("future_only")) {
+    wanted.add("short_term");
+    wanted.add("mixed");
+    wanted.add("seasonal_rain");
+    wanted.add("seasonal_temperature");
+  }
+  return Object.keys(PRODUCTS).filter((key) => wanted.has(key));
+}
+
+function deepEqual(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+export function evidenceDiff(
+  v1: SeasonalEvidenceDocument,
+  v2: SeasonalEvidenceDocument,
+): EvidenceChange[] {
+  const changes: EvidenceChange[] = [];
+  const beforeById = new Map(v1.maps.map((m) => [m.figure_id, m]));
+  for (const current of v2.maps) {
+    const old = beforeById.get(current.figure_id);
+    if (!old) continue;
+    for (const field of [...METADATA_FIELDS, "limitations"] as const) {
+      if (!deepEqual(old[field], current[field])) {
+        changes.push({
+          figure_id: current.figure_id,
+          target: "metadata",
+          field,
+          before: old[field],
+          after: current[field],
+        });
+      }
+    }
+    const oldSignals = new Map(old.signals.map((s) => [s.evidence_id, s]));
+    const newSignals = new Map(current.signals.map((s) => [s.evidence_id, s]));
+    const allIds = Array.from(
+      new Set([...oldSignals.keys(), ...newSignals.keys()]),
+    ).sort();
+    for (const eid of allIds) {
+      const prevSig = oldSignals.get(eid);
+      const nextSig = newSignals.get(eid);
+      if (!deepEqual(prevSig, nextSig)) {
+        changes.push({
+          figure_id: current.figure_id,
+          target: "signal",
+          evidence_id: eid,
+          action: !prevSig ? "added" : !nextSig ? "removed" : "modified",
+          before: prevSig ?? null,
+          after: nextSig ?? null,
+        });
+      }
+    }
+  }
+  return changes;
+}
+
+export function orderedOperations(
+  operations: Record<string, SeasonalOperation> | undefined | null,
+): SeasonalOperation[] {
+  if (!operations) return [];
+  return Object.values(operations).sort(
+    (a, b) => (a.created_at ?? 0) - (b.created_at ?? 0),
+  );
+}
+
+export function seasonalLlmDiagnostics(
+  operations: SeasonalOperation[],
+): LlmDiagnosticsData | null {
+  const calls: LlmCallRecord[] = [];
+  let succeeded = 0;
+  let failed = 0;
+  let contractFailed = 0;
+  let currentCallId: string | null = null;
+
+  for (const op of operations) {
+    for (const raw of op.calls ?? []) {
+      const status =
+        raw.status === "validated" || raw.status === "response_saved"
+          ? "succeeded"
+          : raw.status === "failed"
+            ? "failed"
+            : "running";
+      if (status === "succeeded") succeeded += 1;
+      if (status === "failed") {
+        failed += 1;
+        if (raw.failure_code && CONTRACT_FAILURE_CODES.has(raw.failure_code)) {
+          contractFailed += 1;
+        }
+      }
+      if (status === "running" && raw.call_id) {
+        currentCallId = raw.call_id;
+      }
+      const startedIso =
+        typeof raw.started_at === "number"
+          ? new Date(raw.started_at * 1000).toISOString()
+          : raw.started_at;
+      calls.push({
+        call_id: raw.call_id,
+        node: op.phase,
+        operation: raw.stage || op.action,
+        artifact_type: raw.prompt_version,
+        correction_attempt: raw.attempt,
+        status,
+        started_at: startedIso,
+        duration_ms:
+          typeof raw.duration_seconds === "number"
+            ? Math.round(raw.duration_seconds * 1000)
+            : null,
+        model: raw.model || raw.requested_model,
+        failure_code: raw.failure_code || null,
+        disposition: raw.finish_reason || null,
+      });
+    }
+  }
+
+  if (calls.length === 0) return null;
+  return {
+    current_call_id: currentCallId,
+    succeeded_calls: succeeded,
+    recovered_calls: 0,
+    failed_calls: failed,
+    contract_failed_calls: contractFailed,
+    payload_persistence_failures: 0,
+    calls,
+  };
+}
+
+export async function sha256Hex(
+  bytes: ArrayBuffer | Uint8Array,
+): Promise<string> {
+  const view =
+    bytes instanceof Uint8Array
+      ? (bytes.buffer.slice(
+          bytes.byteOffset,
+          bytes.byteOffset + bytes.byteLength,
+        ) as ArrayBuffer)
+      : bytes;
+  const digest = await crypto.subtle.digest("SHA-256", view);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export async function deterministicRequestId(seed: string): Promise<string> {
+  const bytes = new TextEncoder().encode(seed);
+  const hex = await sha256Hex(bytes);
+  return hex.slice(0, 48);
+}
+
+export function randomRequestId(prefix = "req"): string {
+  const uuid = crypto.randomUUID().replace(/-/g, "");
+  return `${prefix}_${uuid}`;
+}
+
+export interface PendingValidationResult {
+  readyToUpload: PendingMapItem[];
+  skippedAlreadySaved: PendingMapItem[];
+  errors: string[];
+}
+
+export function validatePendingMaps(
+  pending: PendingMapItem[],
+  savedMaps: SeasonalMapRecord[],
+  reportDate: string,
+  limits: SeasonalLimits = DEFAULT_LIMITS,
+): PendingValidationResult {
+  const errors: string[] = [];
+  const savedHashes = new Set(savedMaps.map((m) => m.object.sha256));
+  const readyToUpload: PendingMapItem[] = [];
+  const skippedAlreadySaved: PendingMapItem[] = [];
+  const seenPending = new Set<string>();
+
+  for (const item of pending) {
+    if (savedHashes.has(item.sha256)) {
+      skippedAlreadySaved.push(item);
+      continue;
+    }
+    if (seenPending.has(item.sha256)) {
+      errors.push(`Duplicate image in selection: ${item.file.name}.`);
+      continue;
+    }
+    seenPending.add(item.sha256);
+
+    const lower = item.file.name.toLowerCase();
+    if (
+      !lower.endsWith(".png") &&
+      !lower.endsWith(".jpg") &&
+      !lower.endsWith(".jpeg") &&
+      !lower.endsWith(".webp")
+    ) {
+      errors.push(
+        `${item.file.name}: Use PNG, JPEG, or WebP forecast map images.`,
+      );
+    }
+    if (item.file.size <= 0 || item.file.size > limits.file_bytes) {
+      errors.push(
+        `${item.file.name}: Each image must be between 1 byte and ${Math.round(limits.file_bytes / 1_000_000)} MB.`,
+      );
+    }
+    if (item.decodeError) {
+      errors.push(`${item.file.name}: ${item.decodeError}`);
+    }
+    if (
+      item.width !== null &&
+      item.height !== null &&
+      item.width * item.height > limits.pixels
+    ) {
+      errors.push(
+        `${item.file.name}: Image exceeds ${Math.round(limits.pixels / 1_000_000)} million pixels.`,
+      );
+    }
+    if (!PRODUCTS[item.product]) {
+      errors.push(`${item.file.name}: Select a valid product category.`);
+    }
+    if (item.issueDate && reportDate && item.issueDate > reportDate) {
+      errors.push(
+        `${item.file.name}: Issue date (${item.issueDate}) cannot be later than report cutoff (${reportDate}).`,
+      );
+    }
+    if (item.note.length > 10_000) {
+      errors.push(`${item.file.name}: Note exceeds 10,000 characters.`);
+    }
+    readyToUpload.push(item);
+  }
+
+  const totalCount = savedMaps.length + readyToUpload.length;
+  if (totalCount > limits.maps) {
+    errors.push(
+      `At most ${limits.maps} maps are allowed per analysis (${totalCount} selected/saved).`,
+    );
+  }
+  const savedBytes = savedMaps.reduce(
+    (acc, m) => acc + (m.object.size || 0),
+    0,
+  );
+  const newBytes = readyToUpload.reduce((acc, m) => acc + m.file.size, 0);
+  if (savedBytes + newBytes > limits.total_bytes) {
+    errors.push(
+      `Combined map size exceeds ${Math.round(limits.total_bytes / 1_000_000)} MB.`,
+    );
+  }
+
+  return { readyToUpload, skippedAlreadySaved, errors };
+}

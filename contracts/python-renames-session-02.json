@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "historical_baseline": "refactor-baseline-v1.json",
+  "renames": [
+    {
+      "old": "app.shared.documents.schema.CanonicalDocument",
+      "new": "app.shared.documents.rich_text.schema.CanonicalDocument",
+      "evidence": "scripts/check_namespace_restore.py: retained TextRevision JSON/hash/artifacts and native confirmed report/export; checkpoint bytes inspected in bundle manifest"
+    }
+  ]
+}

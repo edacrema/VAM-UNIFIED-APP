@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "renames": [],
+  "class_renames": {
+    "app.api.Health": "app.services.mfi_drafter.http.Health"
+  },
+  "scope": "Health is an HTTP response model, not a persistent type. No baseline python_names authorization, persistent rename, alias or migration is added. The exact class AST is checked separately."
+}

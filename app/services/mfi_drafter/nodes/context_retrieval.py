@@ -1,64 +1,222 @@
-"""Node context_retrieval: external context for the MFI report, ReliefWeb and Seerist documents, no model calls."""
-from __future__ import annotations
+"""Sequential provider attempts. Accepted outcomes precede the next request."""
 
-import logging
-from typing import Any, Dict
+import hashlib
+from uuid import UUID, uuid4, uuid5
 
-from app.shared.context.news import gather_context
-from app.shared.context.retrievers import ReliefWebRetriever, SeeristRetriever
-from ..context_status import resolve_context_status
-from ..evidence import source_map
-
-logger = logging.getLogger(__name__)
-
-TOPIC_TERMS = ["market functionality", "food security", "supply", "availability", "access"]
+from app.services.mfi_drafter.operation_runtime import ExecutionBudgetError, now
+from app.services.mfi_drafter.preparation_service import publish_artifact
+from app.services.mfi_drafter.schemas import AssessmentPeriod, SourceOutcome, SourceRecord
+from app.services.mfi_drafter.source_policy import PROVIDERS, QUERY_POLICY_VERSION, RETAINED_LIMIT
+from app.services.mfi_drafter.source_schemas import SourceAttempt, SourceState
+from app.shared.context.articles.models import SourceFailure
+from app.shared.persistence.records import record, require, update
 
 
-def retrieve_context_documents(state: Dict[str, Any]) -> Dict[str, Any]:
-    """Fetch, merge and de-duplicate context documents for the assessment period."""
-    country = state.get("country", "")
-    logger.info(f"[ContextRetrieval] Fetching context for {country}")
-
-    context = gather_context(
-        ReliefWebRetriever(verbose=False),
-        SeeristRetriever(verbose=False),
-        country=country,
-        start_date=state.get("data_collection_start", ""),
-        end_date=state.get("data_collection_end", ""),
-        reliefweb_terms=TOPIC_TERMS,
-        seerist_terms=TOPIC_TERMS,
-        seerist_focus=["market functionality", "market", "availability", "access", "food security"],
-        limit=8,
+def snapshot(deps, context, provider, article):
+    body = (
+        deps.artifacts.put_immutable(article.content.encode("utf-8"), "text/plain")
+        if article.content
+        else None
     )
-    docs = context.documents
-    statuses = {name: context.status(name) for name in ("ReliefWeb", "Seerist")}
-    return {
-        "contextual_documents": docs,
-        "document_references": context.references(),
-        "seerist_documents": list(context.seerist),
-        "reliefweb_documents": list(context.reliefweb),
-        "context_counts": context.counts(),
-        "context_status": resolve_context_status(retriever_statuses=statuses, documents=docs, statements=[],
-                                                 extraction_mode="not_started").model_dump(),
-        "retriever_traces": context.traces,
+    digest = body.sha256 if body else hashlib.sha256(article.title.encode()).hexdigest()
+    return SourceRecord(
+        source_id=uuid5(UUID(context.session_id), f"{provider}:{article.document_id}:{digest}"),
+        provider=provider,
+        provider_document_id=article.document_id,
+        title=article.title,
+        url=article.url,
+        published_date=article.published_date,
+        retrieved_at=now(),
+        event_period=AssessmentPeriod(start=article.event_start, end=article.event_end)
+        if article.event_start and article.event_end
+        else None,
+        quality="full_text" if body else "metadata_only",
+        article=body,
+        material_key=article.material_key,
+        quality_limitations=("No usable article body returned",)
+        if not body
+        else ("Provider summary only; full article body unavailable",)
+        if article.content_kind == "summary"
+        else (),
+    )
+
+
+def context_retrieval(deps, context):
+    def request_budget(seconds):
+        try:
+            return context.request_budget(seconds)
+        except ExecutionBudgetError as exc:
+            # The next HTTP request has not been sent. Retain completed pages
+            # through SourceFailure and offer the normal source recovery choices.
+            raise SourceFailure(exc.code) from exc
+
+    if deps.repository.read("source_state", context.session_id) is None:
+        context.publish(
+            lambda tx, op, session: tx.put(
+                "source_state",
+                context.session_id,
+                record(SourceState(session_id=context.session_id)),
+            )
+        )
+    session = deps.repository.read("sessions", context.session_id)
+    scope = {
+        "country": session["country"],
+        "start_date": session["assessment_period"]["start"],
+        "end_date": session["assessment_period"]["end"],
+        "limit": RETAINED_LIMIT,
     }
+    for provider in PROVIDERS:
+        state = SourceState.model_validate(deps.repository.read("source_state", context.session_id))
+        old = next((o for o in state.outcomes if o.provider == provider), None)
+        if old is not None and provider not in state.retry_providers:
+            for source in old.sources:
+                if source.article:
+                    deps.artifacts.read_verified(source.article)
+            continue
+        client = deps.sources[provider]
+        context.require_time(client.timeout)
+        attempt = SourceAttempt(
+            session_id=context.session_id,
+            attempt_id=uuid4(),
+            provider=provider,
+            attempt=state.attempt_counters.get(provider, old.attempt if old else 0) + 1,
+            operation_id=context.operation_id,
+            started_at=now(),
+        )
 
+        def started(tx, op, session, provider=provider, attempt=attempt):
+            # An older unreturned attempt remains explicit uncertainty on retry.
+            for previous in tx.scan("source_attempts", session_id=context.session_id):
+                if previous["provider"] == provider and previous["status"] == "running":
+                    update(
+                        tx,
+                        "source_attempts",
+                        previous["attempt_id"],
+                        previous,
+                        status="uncertain",
+                        diagnostic_code="external_outcome_unknown",
+                    )
+            tx.put("source_attempts", attempt.attempt_id, record(attempt))
+            source_state = require(tx, "source_state", context.session_id)
+            update(
+                tx,
+                "source_state",
+                context.session_id,
+                source_state,
+                attempt_counters={
+                    **source_state.get("attempt_counters", {}),
+                    provider: attempt.attempt,
+                },
+            )
+            current = require(tx, "preparation", context.session_id)
+            update(tx, "preparation", context.session_id, current, retrieval="running")
 
-def retrieve_context(base):
-    try:
-        retrieved = retrieve_context_documents(base)
-    except Exception as exc:
-        # Context has always been optional. Keep its failure distinct from analysis.
-        retrieved = {"contextual_documents": [], "retriever_traces": [{"retriever": "context", "error": type(exc).__name__}],
-                     "context_status": resolve_context_status(retriever_statuses={"ReliefWeb":"failed", "Seerist":"failed"}, documents=[]).model_dump()}
-    sources = source_map(retrieved.get("contextual_documents", []))
-    context_status = dict(retrieved.get("context_status") or {})
-    for legacy_field in ("statements_classified", "final_accepted_statements", "extraction_mode", "classification_outcome", "unresolved_statement_count"):
-        context_status.pop(legacy_field, None)
-    context_status.update(status="available" if sources else context_status.get("status", "unavailable"),
-                          classification_mode="integrated_drafting_and_review", total_documents=len(sources))
-    return {**{k: retrieved.get(k, []) for k in ("contextual_documents", "retriever_traces", "seerist_documents", "reliefweb_documents")},
-        "context_status": context_status, "sources": sources,
-        "context_limitation": None if sources else "No usable external context was retrieved; interpretation relies on the MFI assessment.",
-        "document_references": [{**{k:v for k,v in source.items() if k != "content"},
-            "original_document_id": source.get("doc_id"), "doc_id": key, "source_id": key} for key,source in sources.items()]}
+        context.publish(started)
+        # Page checks coordinate HTTP timeouts with the actual ownership deadline.
+        client.before_request = request_budget
+        context.external_call_started(model=False)
+        diagnostic, accepted, recoverable = None, (), ()
+        try:
+            documents = client.fetch(**scope)
+        except SourceFailure as exc:
+            diagnostic = exc.code
+            recoverable = tuple(snapshot(deps, context, provider, a) for a in exc.partial)
+        else:
+            accepted = tuple(snapshot(deps, context, provider, a) for a in documents)
+        outcome = SourceOutcome(
+            outcome_id=uuid5(UUID(context.session_id), "outcome:" + provider),
+            revision=old.revision + 1 if old else 0,
+            provider=provider,
+            status="failed" if diagnostic else "succeeded" if accepted else "no_results",
+            request_scope=f"{scope['country']} / {scope['start_date']}..{scope['end_date']} / {QUERY_POLICY_VERSION}",
+            configuration={
+                **scope,
+                "query_policy": QUERY_POLICY_VERSION,
+                "page_size": client.page_size,
+                "timeout_seconds": client.timeout,
+                "maximum_call_seconds": 4 * client.timeout,
+                "automatic_retries": 0,
+                **client.configuration,
+            },
+            attempt=attempt.attempt,
+            attempt_id=attempt.attempt_id,
+            completed_at=now(),
+            sources=accepted,
+            diagnostic_code=diagnostic,
+        )
+
+        def publish(
+            tx,
+            op,
+            session,
+            provider=provider,
+            outcome=outcome,
+            attempt=attempt,
+            diagnostic=diagnostic,
+            accepted=accepted,
+            recoverable=recoverable,
+        ):
+            current = require(tx, "source_state", context.session_id)
+            tx.put(
+                "source_outcomes",
+                f"{outcome.outcome_id}:{outcome.revision}",
+                {**record(outcome), "session_id": context.session_id},
+                immutable=True,
+            )
+            revised = [o for o in current["outcomes"] if o["provider"] != provider] + [
+                record(outcome)
+            ]
+            revised.sort(key=lambda o: ("reliefweb", "seerist").index(o["provider"]))
+            update(
+                tx,
+                "source_state",
+                context.session_id,
+                current,
+                outcomes=revised,
+                retry_providers=[p for p in current["retry_providers"] if p != provider],
+            )
+            saved_attempt = require(tx, "source_attempts", attempt.attempt_id)
+            update(
+                tx,
+                "source_attempts",
+                attempt.attempt_id,
+                saved_attempt,
+                status=outcome.status,
+                completed_at=outcome.completed_at.isoformat(),
+                diagnostic_code=diagnostic,
+                recoverable_sources=[record(a) for a in recoverable],
+            )
+            for source in [*accepted, *recoverable]:
+                if source.article:
+                    publish_artifact(tx, context.session_id, source.article)
+            update(tx, "operations", context.operation_id, op, external_started=False)
+
+        context.publish(publish)
+    state = SourceState.model_validate(deps.repository.read("source_state", context.session_id))
+    failed = any(o.status == "failed" for o in state.outcomes)
+
+    def complete(tx, op, session):
+        current = require(tx, "preparation", context.session_id)
+        update(
+            tx,
+            "preparation",
+            context.session_id,
+            current,
+            retrieval="awaiting_decision" if failed else "succeeded",
+        )
+        if failed:
+            update(
+                tx,
+                "sessions",
+                context.session_id,
+                session,
+                status="awaiting_context_decision",
+                limitations=[
+                    f"{o.provider}: {o.diagnostic_code}"
+                    for o in state.outcomes
+                    if o.status == "failed"
+                ],
+                available_actions=["retry_failed", "continue_available"],
+            )
+
+    context.publish(complete)

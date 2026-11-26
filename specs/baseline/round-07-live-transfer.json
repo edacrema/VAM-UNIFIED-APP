@@ -1,0 +1,72 @@
+{
+  "round": 7,
+  "date": "2026-10-20",
+  "change": "Live analyst acceptance and documentation closure with accepted findings and explicit scope deviation",
+  "branch": "codex/round-07",
+  "implementation_head": "993fbdf0814ab0eeec46c0ee394b3410245a342d",
+  "source_commit": "0c143c40281155e2be54725848508d9ab2d9de48",
+  "source_branch": "VAM-LLM-Sep2026",
+  "reference_reuse": "No new transfer; read-only reference not modified.",
+  "new_application_implementation": [],
+  "documentation_files": [
+    {
+      "path": "README.md",
+      "sha256": "4c38da10318955776cae9e12af823d6c77f783dca1a2a84a00674c05c62039b1"
+    },
+    {
+      "path": "specs/MFI Drafter 2.0 - implementation plan.html",
+      "sha256": "2170c1c962094244cbcbd8ebfcdc933f8184add3c98f3dd86cee360ca64d5226"
+    },
+    {
+      "path": "specs/implementation-progress.md",
+      "sha256": "ce5ca5fff977f86758a152b8827666f521144cd1efd7f71b0b181587d2930364"
+    },
+    {
+      "path": "specs/p12-adverse-rate-v2.md",
+      "sha256": "8f7268349f060484c17ed3f00f0a236b3debb8adc3c05719b0fd38821d98fbd1"
+    },
+    {
+      "path": "specs/p12-local-acceptance.md",
+      "sha256": "5e18d879144706125a909a662ccb66f478ed7c5865e41f4cb1ed2d1fc4504356"
+    },
+    {
+      "path": "specs/round-07-handover.md",
+      "sha256": "596d33f0413901d74de4a9289d30a09d2a7e989aebdf8efc221b2816a2f91fc0"
+    },
+    {
+      "path": "specs/p12-live-acceptance.md",
+      "sha256": "ec37864ac92288aba5710592b1527198b75e523ae987b9c3d9f160f64a6029f2"
+    },
+    {
+      "path": "specs/baseline/round-07-live-results.json",
+      "sha256": "9ba5b26350b1e5acaa02529181c7a953a705c452717b4e45fbda7bb8ae06b201"
+    }
+  ],
+  "hash_convention": "UTF-8 files with LF line endings, matching committed text.",
+  "compatibility": {
+    "new_sessions": "Persisted v2 calculation contract",
+    "old_pending_preparations": "Missing calculation key selects legacy v1",
+    "saved_analysis": "Verified and reused without recalculation",
+    "historical_reports": "No migration or rewrite",
+    "analysis_schema": "2.1 unchanged",
+    "domain_schema": "1 unchanged",
+    "api_document_schema": "v1 unchanged",
+    "checkpoint_topologies": "unchanged",
+    "methodology_and_score_normalization": "unchanged"
+  },
+  "lock_sha256": {
+    "backend/uv.lock": "7cb9301c5f0d51653e921381df00909cab9bf860ec25ebe9b805f02fd099c666",
+    "frontend/package-lock.json": "450e038d4aefba0a38e3eae6863433de031112bbf3961cf3c36f1e7e57391712",
+    "backend/app/shared/cloud/gcp/requirements.lock": "43dffc938aa84ac68c1c995d4dee06fc454dd64036542b5e306ba0180f95cfe2"
+  },
+  "approved_spec_sha256": "e13dacdf0862080ba3901be448c671ca7257a077ee981d55da53c6bc8cf1da11",
+  "approved_work_items_unchanged": 123,
+  "current_evidence": "specs/baseline/round-07-live-results.json",
+  "historical_manifests_preserved": [
+    "specs/baseline/round-07-transfer.json",
+    "specs/baseline/round-07-adverse-rate-v2-transfer.json"
+  ],
+  "live_scope": "complete_with_accepted_findings_and_scope_deviation",
+  "private_inputs_articles_prompts_credentials_or_generated_artifacts_committed": false,
+  "remote_push_provisioning_or_deployment": false
+}

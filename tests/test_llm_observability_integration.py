@@ -4,28 +4,15 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.shared.runs import report_runs
-from app.shared.llm import LLMCallError
+from app.api import app as unified_app
 from app.services.market_monitor import router as market_router
-from app.services.mfi_drafter import router as mfi_router
-from app.services.mfi_drafter.features import MFI_DRAFTER_ANALYSIS_VERSION_ENV
-from app.streamlit_backend import dispatcher
-
-
-MFI_CSV = {"country": "Testland", "data_collection_start": "2026-01-01", "data_collection_end": "2026-01-31",
-           "markets": ["Central"], "survey_metadata": {"collection_period": "2026-01-01 to 2026-01-31"}}
+from app.shared.llm import LLMCallError
+from app.shared.runs import report_runs
 
 
 @pytest.fixture(autouse=True)
 def background_work_runs_at_once(immediate_launch):
     return immediate_launch
-
-
-@pytest.fixture
-def mfi_csv_upload(monkeypatch):
-    monkeypatch.setenv(MFI_DRAFTER_ANALYSIS_VERSION_ENV, "2")
-    monkeypatch.setattr(mfi_router, "load_mfi_from_csv", lambda **kwargs: dict(MFI_CSV))
-    return {"file": ("mfi.csv", b"csv", "text/csv")}
 
 
 def _trace(service, run_id, status, total_calls=0):
@@ -46,25 +33,7 @@ def _trace(service, run_id, status, total_calls=0):
     }
 
 
-def test_mfi_dispatcher_uses_public_run_id_for_graph_and_live_trace(monkeypatch, mfi_csv_upload):
-    captured = {}
-
-    def fake_generation(*, run_id, llm_trace_sink, **_kwargs):
-        captured["run_id"] = run_id
-        llm_trace_sink(_trace("mfi-drafter", run_id, "running", total_calls=1))
-        return {"run_id": run_id, "warnings": [], "llm_diagnostics": {}}
-
-    monkeypatch.setattr(mfi_router, "run_mfi_report_generation", fake_generation)
-    response = dispatcher.dispatch_request("POST", "/mfi-drafter/generate-from-csv-async", files=mfi_csv_upload)
-    public_run_id = response.json()["run_id"]
-    run = report_runs.get_run(public_run_id)
-
-    assert captured["run_id"] == public_run_id
-    assert run is not None and run.status == "completed"
-    assert run.metadata["llm_diagnostics"]["run_id"] == public_run_id
-
-
-def test_market_dispatcher_uses_public_run_id_for_graph(monkeypatch):
+def test_market_http_uses_public_run_id_for_graph(monkeypatch):
     captured = {}
 
     def fake_generation(*, run_id, llm_trace_sink, country, time_period, **_kwargs):
@@ -80,14 +49,13 @@ def test_market_dispatcher_uses_public_run_id_for_graph(monkeypatch):
         }
 
     monkeypatch.setattr(market_router, "run_report_generation", fake_generation)
-    response = dispatcher.dispatch_request(
-        "POST",
+    response = TestClient(unified_app).post(
         "/market-monitor/generate-async",
-        json_body={
+        json={
             "country": "Testland",
             "time_period": "2026-01",
             "use_mock_data": True,
-        }
+        },
     )
     public_run_id = response.json()["run_id"]
     run = report_runs.get_run(public_run_id)
@@ -120,28 +88,6 @@ def test_fastapi_market_monitor_synchronous_path_maps_llm_failures_to_502(monkey
     )
     assert market_response.status_code == 502
     assert market_response.json()["detail"]["code"] == "llm_call_failed"
-
-
-def test_fastapi_async_mfi_public_and_graph_run_ids_match(monkeypatch, mfi_csv_upload):
-    captured = {}
-
-    def fake_generation(*, run_id, llm_trace_sink, **_kwargs):
-        captured["run_id"] = run_id
-        llm_trace_sink(_trace("mfi-drafter", run_id, "not_started"))
-        return {"run_id": run_id, "warnings": [], "llm_diagnostics": {}}
-
-    monkeypatch.setattr(mfi_router, "run_mfi_report_generation", fake_generation)
-    app = FastAPI()
-    app.include_router(mfi_router.router)
-    response = TestClient(app).post(
-        "/generate-from-csv-async",
-        files={"file": ("mfi.csv", b"csv", "text/csv")},
-    )
-    public_run_id = response.json()["run_id"]
-    assert response.status_code == 200
-    assert captured["run_id"] == public_run_id
-    run = report_runs.get_run(public_run_id)
-    assert run is not None and run.status == "completed"
 
 
 def test_fastapi_async_market_public_and_graph_run_ids_match(monkeypatch):
@@ -177,17 +123,12 @@ def test_fastapi_async_market_public_and_graph_run_ids_match(monkeypatch):
     assert run is not None and run.status == "completed"
 
 
-def test_info_and_health_expose_sanitized_configuration(monkeypatch):
-    monkeypatch.setenv(MFI_DRAFTER_ANALYSIS_VERSION_ENV, "2")
+def test_market_info_and_health_expose_sanitized_configuration(monkeypatch):
     monkeypatch.setenv("LLM_TRACE_PAYLOADS", "true")
     monkeypatch.setenv("LLM_TRACE_GCS_URI", "gs://private-secret-bucket/traces")
-    for path in (
-        "/mfi-drafter/info",
-        "/mfi-drafter/health",
-        "/market-monitor/info",
-        "/market-monitor/health",
-    ):
-        payload = dispatcher.dispatch_request("GET", path).json()
+    client = TestClient(unified_app)
+    for path in ("/market-monitor/info", "/market-monitor/health"):
+        payload = client.get(path).json()
         config = payload["llm_observability"]
         assert config["payload_capture_enabled"] is True
         assert config["payload_storage_configured"] is True

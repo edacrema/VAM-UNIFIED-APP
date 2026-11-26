@@ -12,7 +12,6 @@ from app.services.market_monitor import router as market_monitor_router
 from app.shared.runs import report_runs
 from app.shared.runs.executor import Superseded, expire_overdue, fenced, launch
 from app.shared.runs.store import Conflict, MemoryStore, Missing
-from app.streamlit_backend import dispatcher
 
 
 def record_store(**record):
@@ -140,11 +139,10 @@ _MOCK_REPORT_REQUEST = {
 def test_report_request_gets_503_when_run_storage_is_unavailable(monkeypatch):
     monkeypatch.setattr(market_monitor_router, "create_run", _unavailable)
 
-    local = dispatcher.dispatch_request("POST", "/market-monitor/generate-async", json_body=_MOCK_REPORT_REQUEST)
     api = TestClient(main.app).post("/market-monitor/generate-async", json=_MOCK_REPORT_REQUEST)
 
-    assert local.status_code == api.status_code == 503
-    assert "Run storage is unavailable" in local.json()["detail"]
+    assert api.status_code == 503
+    assert "Run storage is unavailable" in api.json()["detail"]
 
 
 def test_a_run_completes_in_one_write_and_its_result_loads_only_when_read(run_store):

@@ -1,4 +1,5 @@
 """Versioned contracts shared by the reliable MFI workflow (no application I/O)."""
+
 from __future__ import annotations
 
 import hashlib
@@ -20,8 +21,16 @@ def fingerprint(value: Any) -> str:
         if isinstance(item, (tuple, list)):
             return [stable(v) for v in item]
         return item
+
     value = stable(value)
-    payload = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str, allow_nan=False)
+    payload = json.dumps(
+        value,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+        allow_nan=False,
+    )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 

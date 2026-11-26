@@ -1,15 +1,43 @@
+# Private configuration, credentials and local runtime state
+.env
+.env.*
+!.env.example
+app/docker.env
+*.pem
+*.key
+*credentials*.json
+*service-account*.json
+private/
+data/
+.local/
+.tmp/
+*.sqlite*
+*.db
+
+# Local datasets and benchmarks
+app/price_data.csv
+app/services/market_monitor/data/
+MFI Test Databases/
+*.csv
+*.xlsx
+*.xls
+!contracts/fixtures/*.csv
+
+# QA artifacts and disposable outputs
+qa/
+
+# Python & Node tooling
+.venv/
 venv/
 __pycache__/
-*.pyc
-.env
-.tmp/
-
-app/services/market_monitor/data/
-
-app/docker.env
-app/price_data.csv
-
-docs/
-
-# Local-only Full MFI regression benchmarks (never commit assessment data).
-MFI Test Databases/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+.DS_Store

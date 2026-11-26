@@ -1,0 +1,389 @@
+{
+  "/docs": {
+    "content-type": "text/html; charset=utf-8",
+    "status": 200
+  },
+  "/docs/oauth2-redirect": {
+    "content-type": "text/html; charset=utf-8",
+    "status": 200
+  },
+  "/openapi.json": {
+    "content-type": "application/json",
+    "status": 200
+  },
+  "/redoc": {
+    "content-type": "text/html; charset=utf-8",
+    "status": 200
+  },
+  "conflict": {
+    "body": {
+      "error": {
+        "code": "stale_revision",
+        "implementation_phase": null,
+        "issues": [],
+        "latest_session_revision": null,
+        "latest_unit_revision": null,
+        "message": "The command conflicts with current state",
+        "request_id": null,
+        "retryable": false,
+        "schema_version": "1"
+      },
+      "schema_version": "1"
+    },
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "status": 409
+  },
+  "contract": {
+    "body": {
+      "error": {
+        "code": "stale_unit_revision",
+        "implementation_phase": null,
+        "issues": [],
+        "latest_session_revision": null,
+        "latest_unit_revision": 4,
+        "message": "Synthetic conflict",
+        "request_id": null,
+        "retryable": false,
+        "schema_version": "1"
+      },
+      "schema_version": "1"
+    },
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "status": 409
+  },
+  "cors-health": {
+    "body": {
+      "analytical_preparation_available": true,
+      "api_version": "1",
+      "context_analysis_available": true,
+      "durable_persistence_available": true,
+      "frozen_evidence_available": true,
+      "model_provider_configured": false,
+      "report_generation_available": false,
+      "report_output_available": true,
+      "runtime_mode": "local",
+      "scope": "Full sequential review, immutable report preview and snapshot-bound DOCX export",
+      "source_retrieval_available": true,
+      "status": "ok"
+    },
+    "headers": {
+      "access-control-allow-origin": "http://127.0.0.1:5173",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "status": 200
+  },
+  "cors-invalid-proof": {
+    "body": {
+      "error": {
+        "code": "validation_error",
+        "implementation_phase": null,
+        "issues": [
+          {
+            "code": "missing",
+            "field": "body.document",
+            "message": "Invalid value or document structure",
+            "schema_version": "1"
+          },
+          {
+            "code": "missing",
+            "field": "body.sources",
+            "message": "Invalid value or document structure",
+            "schema_version": "1"
+          },
+          {
+            "code": "extra_forbidden",
+            "field": "body.private",
+            "message": "Invalid value or document structure",
+            "schema_version": "1"
+          }
+        ],
+        "latest_session_revision": null,
+        "latest_unit_revision": null,
+        "message": "Request does not match the versioned contract",
+        "request_id": null,
+        "retryable": false,
+        "schema_version": "1"
+      },
+      "schema_version": "1"
+    },
+    "headers": {
+      "access-control-allow-origin": "http://127.0.0.1:5173",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "status": 422
+  },
+  "cors-storage": {
+    "body": {
+      "error": {
+        "code": "storage_unavailable",
+        "implementation_phase": null,
+        "issues": [],
+        "latest_session_revision": null,
+        "latest_unit_revision": null,
+        "message": "Durable storage could not be verified; retry after resolving the storage error",
+        "request_id": null,
+        "retryable": true,
+        "schema_version": "1"
+      },
+      "schema_version": "1"
+    },
+    "headers": {
+      "access-control-allow-origin": "http://127.0.0.1:5173",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "status": 503
+  },
+  "health": {
+    "body": {
+      "analytical_preparation_available": true,
+      "api_version": "1",
+      "context_analysis_available": true,
+      "durable_persistence_available": true,
+      "frozen_evidence_available": true,
+      "model_provider_configured": false,
+      "report_generation_available": false,
+      "report_output_available": true,
+      "runtime_mode": "local",
+      "scope": "Full sequential review, immutable report preview and snapshot-bound DOCX export",
+      "source_retrieval_available": true,
+      "status": "ok"
+    },
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "status": 200
+  },
+  "invalid-id": {
+    "body": {
+      "error": {
+        "code": "validation_error",
+        "implementation_phase": null,
+        "issues": [
+          {
+            "code": "uuid_parsing",
+            "field": "path.session_id",
+            "message": "Invalid value or document structure",
+            "schema_version": "1"
+          }
+        ],
+        "latest_session_revision": null,
+        "latest_unit_revision": null,
+        "message": "Request does not match the versioned contract",
+        "request_id": null,
+        "retryable": false,
+        "schema_version": "1"
+      },
+      "schema_version": "1"
+    },
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "status": 422
+  },
+  "invalid-proof": {
+    "body": {
+      "error": {
+        "code": "validation_error",
+        "implementation_phase": null,
+        "issues": [
+          {
+            "code": "missing",
+            "field": "body.document",
+            "message": "Invalid value or document structure",
+            "schema_version": "1"
+          },
+          {
+            "code": "missing",
+            "field": "body.sources",
+            "message": "Invalid value or document structure",
+            "schema_version": "1"
+          },
+          {
+            "code": "extra_forbidden",
+            "field": "body.private",
+            "message": "Invalid value or document structure",
+            "schema_version": "1"
+          }
+        ],
+        "latest_session_revision": null,
+        "latest_unit_revision": null,
+        "message": "Request does not match the versioned contract",
+        "request_id": null,
+        "retryable": false,
+        "schema_version": "1"
+      },
+      "schema_version": "1"
+    },
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "status": 422
+  },
+  "invalid-query": {
+    "body": {
+      "error": {
+        "code": "validation_error",
+        "implementation_phase": null,
+        "issues": [
+          {
+            "code": "greater_than_equal",
+            "field": "query.limit",
+            "message": "Invalid value or document structure",
+            "schema_version": "1"
+          }
+        ],
+        "latest_session_revision": null,
+        "latest_unit_revision": null,
+        "message": "Request does not match the versioned contract",
+        "request_id": null,
+        "retryable": false,
+        "schema_version": "1"
+      },
+      "schema_version": "1"
+    },
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "status": 422
+  },
+  "missing": {
+    "body": {
+      "error": {
+        "code": "record_not_found",
+        "implementation_phase": null,
+        "issues": [],
+        "latest_session_revision": null,
+        "latest_unit_revision": null,
+        "message": "Record not found",
+        "request_id": null,
+        "retryable": false,
+        "schema_version": "1"
+      },
+      "schema_version": "1"
+    },
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "status": 404
+  },
+  "missing-record": {
+    "body": {
+      "error": {
+        "code": "record_not_found",
+        "implementation_phase": null,
+        "issues": [],
+        "latest_session_revision": null,
+        "latest_unit_revision": null,
+        "message": "Record not found",
+        "request_id": null,
+        "retryable": false,
+        "schema_version": "1"
+      },
+      "schema_version": "1"
+    },
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "status": 404
+  },
+  "preflight-allowed": {
+    "body": "OK",
+    "headers": {
+      "access-control-allow-headers": "Accept, Accept-Language, Content-Language, Content-Type, X-Request-ID",
+      "access-control-allow-methods": "GET, POST, PUT",
+      "access-control-allow-origin": "http://127.0.0.1:5173",
+      "access-control-max-age": "600",
+      "content-type": "text/plain; charset=utf-8",
+      "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network"
+    },
+    "status": 200
+  },
+  "preflight-method": {
+    "body": "Disallowed CORS method",
+    "headers": {
+      "access-control-allow-headers": "Accept, Accept-Language, Content-Language, Content-Type, X-Request-ID",
+      "access-control-allow-methods": "GET, POST, PUT",
+      "access-control-allow-origin": "http://127.0.0.1:5173",
+      "access-control-max-age": "600",
+      "content-type": "text/plain; charset=utf-8",
+      "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network"
+    },
+    "status": 400
+  },
+  "preflight-origin": {
+    "body": "Disallowed CORS origin",
+    "headers": {
+      "access-control-allow-headers": "Accept, Accept-Language, Content-Language, Content-Type, X-Request-ID",
+      "access-control-allow-methods": "GET, POST, PUT",
+      "access-control-max-age": "600",
+      "content-type": "text/plain; charset=utf-8",
+      "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network"
+    },
+    "status": 400
+  },
+  "slash-query": {
+    "body": "",
+    "headers": {
+      "location": "http://testserver/api/v1/mfi/sessions?limit=1",
+      "vary": "Origin"
+    },
+    "status": 307
+  },
+  "storage": {
+    "body": {
+      "error": {
+        "code": "storage_unavailable",
+        "implementation_phase": null,
+        "issues": [],
+        "latest_session_revision": null,
+        "latest_unit_revision": null,
+        "message": "Durable storage could not be verified; retry after resolving the storage error",
+        "request_id": null,
+        "retryable": true,
+        "schema_version": "1"
+      },
+      "schema_version": "1"
+    },
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "status": 503
+  },
+  "unknown-route": {
+    "body": {
+      "detail": "Not Found"
+    },
+    "headers": {
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "status": 404
+  },
+  "wrong-method": {
+    "body": {
+      "detail": "Method Not Allowed"
+    },
+    "headers": {
+      "allow": "GET",
+      "content-type": "application/json",
+      "vary": "Origin"
+    },
+    "status": 405
+  }
+}

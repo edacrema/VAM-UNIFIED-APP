@@ -1,161 +1,306 @@
-"""Small section-level contracts for the lightweight MFI workflow."""
-from __future__ import annotations
+"""Pure command/state validation. These functions do not persist or dispatch work."""
 
+import hashlib
 import json
-import re
-from copy import deepcopy
-from functools import lru_cache
-from pydantic import BaseModel, ConfigDict, Field
+from collections.abc import Sequence
+from typing import Literal
+from uuid import UUID
 
-WORKFLOW = "mfi-light-v1"
-BUNDLE = "mfi-light-contracts-v1"
-MODEL = "gemini-3.1-pro-preview"
-MAX_CHARACTERS = 1_200_000
-MAX_INPUT_TOKENS = 250_000
-MAX_OUTPUT_TOKENS = 65_536
-NODES = (
-    "prepare_analysis", "context_retrieval", "charts", "draft_dimensions",
-    "draft_markets", "review_dimensions", "review_markets", "correct_dimensions",
-    "correct_markets", "executive_summary", "assemble_report",
+from app.services.mfi_drafter.schemas import (
+    ApiError,
+    Command,
+    ConfirmUnit,
+    EvidenceManifest,
+    ReportSession,
+    ReviewUnit,
+    RevisionRef,
+    SessionStatus,
+    SourceDecision,
+    UnitCommand,
+    UnitStatus,
 )
+from app.shared.documents.rich_text.codec import has_prose, validate_citations
+
+API_VERSION = "1"
+DOMAIN_SCHEMA_VERSION = "1"
+DOCUMENT_SCHEMA_VERSION = "1"
 
 
-class Section(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    section_id: str
-    text_markdown: str = Field(min_length=1)
+class ContractError(Exception):
+    def __init__(self, status: int, error: ApiError):
+        self.status, self.error = status, error
+        super().__init__(error.message)
 
 
-class SectionsResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    sections: list[Section]
-    notes: list[str] = Field(default_factory=list)
+def conflict(code: str, message: str, session: ReportSession, unit: ReviewUnit | None = None):
+    raise ContractError(
+        409,
+        ApiError(
+            code=code,
+            message=message,
+            latest_session_revision=session.revision,
+            latest_unit_revision=unit.revision if unit else None,
+        ),
+    )
 
 
-class ReviewResponse(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-    needs_revision: bool
-    review_markdown: str = Field(min_length=1)
+def command_hash(command: Command, *, action: str, target_id: UUID | None) -> str:
+    """Fingerprint the command body and route intent within the session ledger.
 
-
-def dumps(value):
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
-
-
-class ContractConfigurationError(ValueError):
-    """A programming/configuration failure, never a model repair target."""
-
-
-def expanded_schema(model):
-    schema = model.model_json_schema()
-    definitions = schema.get("$defs", {})
-    def expand(value):
-        if isinstance(value, list):
-            return [expand(item) for item in value]
-        if not isinstance(value, dict):
-            return value
-        if "$ref" in value:
-            return expand(definitions[value["$ref"].rsplit("/", 1)[-1]])
-        return {key: expand(item) for key, item in value.items() if key != "$defs"}
-    return expand(schema)
-
-
-def compile_provider_schema(schema):
-    """Translate the supported transport subset; retain stricter checks in Pydantic.
-
-    Annotation/default/extra-key/string-length rules are intentionally enforced
-    by the application. Unknown structural constructs fail instead of weakening
-    the response schema through the SDK's warning-and-drop behavior.
+    Target is the unit or operation UUID when one is present in the route. The
+    same body sent to a different target/action must never replay another result.
     """
-    allowed = {"type", "properties", "items", "required", "enum", "description",
-               "nullable", "minimum", "maximum", "minItems", "maxItems", "format"}
-    application_only = {"title", "default", "additionalProperties", "minLength", "maxLength"}
-    def convert(value):
-        if "anyOf" in value:
-            choices = [item for item in value["anyOf"] if item.get("type") != "null"]
-            if len(choices) != 1 or len(value["anyOf"]) != 2:
-                raise ContractConfigurationError("Response schema requires a concrete type or a nullable concrete type")
-            return {**convert(choices[0]), "nullable": True}
-        unknown = set(value) - allowed - application_only - {"const"}
-        if unknown:
-            raise ContractConfigurationError(f"Unsupported response schema keywords: {sorted(unknown)}")
-        result = {key: deepcopy(item) for key, item in value.items() if key in allowed}
-        if "const" in value:
-            if isinstance(value["const"], str):
-                result["enum"] = [value["const"]]
-            else:
-                result["description"] = f"Must equal {value['const']!r}; checked by application validation."
-        if "properties" in result:
-            result["properties"] = {key: convert(item) for key, item in result["properties"].items()}
-            if len(result["properties"]) > 1:
-                # Without an explicit order Vertex generates properties alphabetically, as these contracts
-                # always have (notes before sections); the SDK would otherwise send the declaration order.
-                result["propertyOrdering"] = sorted(result["properties"])
-        if "items" in result:
-            result["items"] = convert(result["items"])
-        if result.get("type") == "object" and not result.get("properties"):
-            raise ContractConfigurationError("Model-facing objects must have explicit properties")
-        return result
-    result = convert(schema)
-    from app.shared.llm import check_response_schema
+    raw = json.dumps(
+        {
+            "api_version": API_VERSION,
+            "action": action,
+            "target_id": str(target_id) if target_id is not None else None,
+            "body": command.model_dump(mode="json"),
+        },
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def validate_expected(
+    command: Command, session: ReportSession, unit: ReviewUnit | None = None
+) -> None:
+    if command.expected_session_revision != session.revision:
+        conflict(
+            "stale_session_revision",
+            "Reload the authoritative session before retrying this action",
+            session,
+            unit,
+        )
+    if isinstance(command, UnitCommand):
+        if (
+            unit is None
+            or unit.session_id != session.session_id
+            or unit.unit_id not in session.ordered_unit_ids
+        ):
+            conflict("unit_not_in_session", "Unit is outside this session", session, unit)
+        if command.expected_unit_revision != unit.revision:
+            conflict(
+                "stale_unit_revision",
+                "The working unit changed; preserve local text and reload its revision",
+                session,
+                unit,
+            )
+
+
+def validate_action(
+    action: Literal["save", "confirm", "rewrite", "reopen"],
+    session: ReportSession,
+    unit: ReviewUnit,
+) -> None:
+    if session.active_operation_id is not None:
+        conflict(
+            "operation_in_progress",
+            "Wait for the active operation before changing report text",
+            session,
+            unit,
+        )
+    if action == "reopen":
+        if (
+            session.status
+            not in {
+                SessionStatus.REVIEW,
+                SessionStatus.NEEDS_REVIEW,
+                SessionStatus.COMPLETED,
+                SessionStatus.QUEUE_COMPLETE,
+            }
+            or unit.status != UnitStatus.CONFIRMED
+        ):
+            conflict(
+                "invalid_transition",
+                "Reopen requires a confirmed unit at a review boundary or completed report",
+                session,
+                unit,
+            )
+        return
+    if (
+        session.status not in {SessionStatus.REVIEW, SessionStatus.NEEDS_REVIEW}
+        or unit.status not in {UnitStatus.REVIEW, UnitStatus.NEEDS_REVIEW}
+        or session.active_unit_id != unit.unit_id
+    ):
+        conflict(
+            "invalid_transition",
+            "Only the active review unit can be edited, confirmed or rewritten",
+            session,
+            unit,
+        )
+
+
+def validate_confirmation(
+    command: ConfirmUnit,
+    session: ReportSession,
+    unit: ReviewUnit,
+    evidence: EvidenceManifest,
+    *,
+    current_dependencies: tuple[RevisionRef, ...],
+) -> None:
+    """The caller supplies dependencies read from domain authority in its transaction."""
+    validate_expected(command, session, unit)
+    validate_action("confirm", session, unit)
+    if (
+        command.expected_evidence_version_id != evidence.evidence_version_id
+        or unit.evidence_version_id != evidence.evidence_version_id
+        or session.evidence_version_id != evidence.evidence_version_id
+        or evidence.session_id != session.session_id
+    ):
+        conflict(
+            "stale_evidence", "Confirmation must use the session's frozen evidence", session, unit
+        )
+    if command.dependencies != unit.dependencies or unit.dependencies != current_dependencies:
+        conflict(
+            "stale_dependencies",
+            "Review the current narrative dependencies before confirming",
+            session,
+            unit,
+        )
+    if not has_prose(command.document):
+        raise ContractError(
+            422,
+            ApiError(
+                code="empty_content",
+                message="Confirmation requires nonempty prose",
+                request_id=command.request_id,
+            ),
+        )
     try:
-        check_response_schema(result)
-    except Exception as exc:
-        raise ContractConfigurationError("Installed Vertex SDK cannot encode the response contract") from exc
-    return result
+        validate_citations(command.document, evidence.citations)
+    except ValueError as error:
+        raise ContractError(
+            422,
+            ApiError(code="invalid_citation", message=str(error), request_id=command.request_id),
+        ) from error
 
 
-@lru_cache(maxsize=32)
-def _compiled_schema(model):
-    return compile_provider_schema(expanded_schema(model))
+def validate_source_decision(command: SourceDecision, session: ReportSession, outcomes) -> None:
+    validate_expected(command, session)
+    if session.status != SessionStatus.CONTEXT_DECISION or session.active_operation_id:
+        conflict(
+            "invalid_transition",
+            "Source decisions are accepted only at the source failure pause",
+            session,
+        )
+    failures = {(o.outcome_id, o.revision) for o in outcomes if o.status == "failed"}
+    submitted = {(s.outcome_id, s.revision) for s in command.failed_sources}
+    if not failures or failures != submitted or len(submitted) != len(command.failed_sources):
+        conflict(
+            "stale_source_outcomes",
+            "Acknowledge exactly the current failed source versions",
+            session,
+        )
 
 
-def provider_schema(model):
-    # SDKs may rewrite schema dictionaries in place while encoding them.
-    # Never pass the registry's cached object to a provider or caller.
-    return deepcopy(_compiled_schema(model))
+def validate_unit_plan(units: Sequence[ReviewUnit]) -> None:
+    ordered = sorted(units, key=lambda unit: unit.drafting_position)
+    if (
+        not ordered
+        or len({u.unit_id for u in ordered}) != len(ordered)
+        or [u.drafting_position for u in ordered] != list(range(len(ordered)))
+        or len({u.document_position for u in ordered}) != len(ordered)
+    ):
+        raise ValueError(
+            "Queue identities and positions must be unique and drafting positions contiguous"
+        )
+    kinds = [u.kind for u in ordered]
+    if (
+        kinds[-2:] != ["country_context", "executive_summary"]
+        or kinds.count("country_context") != 1
+        or kinds.count("executive_summary") != 1
+    ):
+        raise ValueError("Country context and executive summary must be separate final units")
+    rank = {"dimension": 0, "market": 1, "country_context": 2, "executive_summary": 3}
+    if [rank[k] for k in kinds] != sorted(rank[k] for k in kinds):
+        raise ValueError("Draft dimensions, selected markets, country context, then summary")
 
 
-def response_schema(review=False):
-    return provider_schema(ReviewResponse if review else SectionsResponse)
+def validate_completion(units: Sequence[ReviewUnit]) -> None:
+    validate_unit_plan(units)
+    if any(u.status != UnitStatus.CONFIRMED or u.invalidation_reasons for u in units):
+        raise ValueError("Every required unit must have a current confirmation before assembly")
+    body = {u.unit_id: u.confirmed_revision_id for u in units if u.kind != "executive_summary"}
+    summary = next(u for u in units if u.kind == "executive_summary")
+    if {d.unit_id: d.revision_id for d in summary.dependencies} != body:
+        raise ValueError("Summary must reference the exact current confirmed body")
 
 
-def parse_response(raw):
-    text = raw.strip()
-    if text.startswith("```") and text.endswith("```"):
-        text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.I)[:-3].strip()
-    return json.loads(text)
+SESSION_TRANSITIONS = {
+    (SessionStatus.PREPARING, "source_failed"): SessionStatus.CONTEXT_DECISION,
+    (SessionStatus.CONTEXT_DECISION, "retry_failed"): SessionStatus.PREPARING,
+    (SessionStatus.CONTEXT_DECISION, "continue_available"): SessionStatus.PREPARING,
+    (SessionStatus.PREPARING, "prepared"): SessionStatus.DRAFTING,
+    (SessionStatus.DRAFTING, "candidate_saved"): SessionStatus.REVIEW,
+    (SessionStatus.REVIEW, "save"): SessionStatus.REVIEW,
+    (SessionStatus.NEEDS_REVIEW, "save"): SessionStatus.NEEDS_REVIEW,
+    (SessionStatus.REVIEW, "rewrite"): SessionStatus.DRAFTING,
+    (SessionStatus.NEEDS_REVIEW, "rewrite"): SessionStatus.DRAFTING,
+    (SessionStatus.REVIEW, "confirmed_next"): SessionStatus.DRAFTING,
+    (SessionStatus.NEEDS_REVIEW, "confirmed_next"): SessionStatus.DRAFTING,
+    (SessionStatus.REVIEW, "confirmed_affected"): SessionStatus.NEEDS_REVIEW,
+    (SessionStatus.NEEDS_REVIEW, "confirmed_affected"): SessionStatus.NEEDS_REVIEW,
+    (SessionStatus.REVIEW, "all_confirmed"): SessionStatus.ASSEMBLING,
+    (SessionStatus.NEEDS_REVIEW, "all_confirmed"): SessionStatus.ASSEMBLING,
+    (SessionStatus.ASSEMBLING, "assembled"): SessionStatus.COMPLETED,
+    (SessionStatus.COMPLETED, "reopen"): SessionStatus.NEEDS_REVIEW,
+    (SessionStatus.REVIEW, "reopen"): SessionStatus.NEEDS_REVIEW,
+    (SessionStatus.NEEDS_REVIEW, "reopen"): SessionStatus.NEEDS_REVIEW,
+}
+for status in (SessionStatus.PREPARING, SessionStatus.DRAFTING, SessionStatus.ASSEMBLING):
+    SESSION_TRANSITIONS[status, "failed"] = SessionStatus.FAILED
+
+UNIT_TRANSITIONS = {
+    (UnitStatus.PENDING, "draft"): UnitStatus.DRAFTING,
+    (UnitStatus.DRAFTING, "candidate_saved"): UnitStatus.REVIEW,
+    (UnitStatus.REVIEW, "save"): UnitStatus.REVIEW,
+    (UnitStatus.NEEDS_REVIEW, "save"): UnitStatus.NEEDS_REVIEW,
+    (UnitStatus.REVIEW, "confirm"): UnitStatus.CONFIRMED,
+    (UnitStatus.NEEDS_REVIEW, "confirm"): UnitStatus.CONFIRMED,
+    (UnitStatus.REVIEW, "rewrite"): UnitStatus.DRAFTING,
+    (UnitStatus.NEEDS_REVIEW, "rewrite"): UnitStatus.DRAFTING,
+    (UnitStatus.CONFIRMED, "reopen"): UnitStatus.REVIEW,
+    (UnitStatus.CONFIRMED, "dependency_changed"): UnitStatus.NEEDS_REVIEW,
+    (UnitStatus.REVIEW, "dependency_changed"): UnitStatus.NEEDS_REVIEW,
+    (UnitStatus.DRAFTING, "failed"): UnitStatus.FAILED,
+    (UnitStatus.FAILED, "retry"): UnitStatus.DRAFTING,
+    (UnitStatus.FAILED, "return_to_saved_review"): UnitStatus.REVIEW,
+}
 
 
-def inspect_sections(payload, expected, sources):
-    """Retain valid sections; report missing/ambiguous sections without claim schemas."""
-    rows = payload.get("sections") if isinstance(payload, dict) else None
-    if not isinstance(rows, list):
-        return {}, ["Response must contain a sections array"]
-    valid, issues = {}, []
-    if set(payload) - {"sections", "notes"} or not isinstance(payload.get("notes", []), list) or any(not isinstance(n, str) for n in payload.get("notes", [])):
-        issues.append("Only sections and a notes string array are permitted")
-    if any(not isinstance(row, dict) for row in rows):
-        issues.append("Every section must be an object")
-    ids = [r.get("section_id") for r in rows if isinstance(r, dict)]
-    for section_id in expected:
-        matches = [r for r in rows if isinstance(r, dict) and r.get("section_id") == section_id]
-        if len(matches) != 1:
-            issues.append(f"{section_id}: expected exactly one section")
-            continue
-        try:
-            section = Section.model_validate(matches[0])
-        except ValueError:
-            issues.append(f"{section_id}: section_id and nonempty text_markdown strings required")
-            continue
-        text = section.text_markdown.strip()
-        unknown = set(re.findall(r"\[(S\d+)\]", text)) - set(sources)
-        urls = re.findall(r"\]\((https?://[^\s)]+)\)", text)
-        allowed_urls = {s.get("url") for s in sources.values()}
-        if not text or unknown or any(url not in allowed_urls for url in urls):
-            issues.append(f"{section_id}: empty text or unavailable source citation")
-        else:
-            valid[section_id] = text
-    if any(not isinstance(i, str) or i not in expected for i in ids):
-        issues.append("Unknown section identifiers in response")
-    return valid, issues
+def transition_session(
+    status: SessionStatus,
+    event: str,
+    *,
+    evidence_ready=False,
+    completion_valid=False,
+    retry_target: SessionStatus | None = None,
+) -> SessionStatus:
+    if (
+        event == "retry"
+        and status == SessionStatus.FAILED
+        and retry_target
+        in {SessionStatus.PREPARING, SessionStatus.DRAFTING, SessionStatus.ASSEMBLING}
+    ):
+        return retry_target
+    if event == "return_to_saved_review" and status == SessionStatus.FAILED:
+        return SessionStatus.REVIEW
+    if event == "prepared" and not evidence_ready:
+        raise ValueError("Frozen ready evidence is required before drafting")
+    if event == "all_confirmed" and not completion_valid:
+        raise ValueError("Current complete confirmation vector is required")
+    try:
+        return SESSION_TRANSITIONS[status, event]
+    except KeyError as error:
+        raise ValueError(f"Invalid session transition: {status} / {event}") from error
+
+
+def transition_unit(status: UnitStatus, event: str) -> UnitStatus:
+    try:
+        return UNIT_TRANSITIONS[status, event]
+    except KeyError as error:
+        raise ValueError(f"Invalid unit transition: {status} / {event}") from error

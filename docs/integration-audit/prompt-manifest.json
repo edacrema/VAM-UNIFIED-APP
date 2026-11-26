@@ -1,0 +1,305 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-10-26",
+  "method": "UTF-8 hashes of Python-evaluated static strings (LF), matching drafting.py composition. No runtime payload, schema, model settings or source article is included. Hash equality is not semantic certification. Historical context blocks are inventoried separately and are not active drafting-v3 instructions.",
+  "hitl": {
+    "commit": "1e196f365e198c05e1d50350b1d62bf38fc06641",
+    "source": "backend/app/services/mfi_drafter/prompts.py",
+    "blocks": {
+      "CONTEXT_TEMPLATE_VERSION": {
+        "characters": 14,
+        "sha256_utf8": "ef0aeaa93ac430df70fd3db2b80d44fa5b5c0d701f3428eb214979a56a790251"
+      },
+      "CONTEXT_OUTPUT_CONTRACT_VERSION": {
+        "characters": 30,
+        "sha256_utf8": "5fa1d6d9222154270460e947567e31e50e55b930b665325eff77c6e479de833d"
+      },
+      "CONTEXT_OUTPUT_CONTRACT": {
+        "characters": 115,
+        "sha256_utf8": "459f45ee3065391b59ce91aa7fa179d80f3cd064eca1a1f1e5386be33f05f142"
+      },
+      "CONTEXT_MARKET_LINK_CONTRACT": {
+        "characters": 320,
+        "sha256_utf8": "90f8d3e290bf75c1fbabef32089d85d58d457cc6d5cf55fa14693082e04a31c2"
+      },
+      "CONTEXT_PASSAGE_CONTRACT": {
+        "characters": 219,
+        "sha256_utf8": "1570d0c363a43585c483b4530deab8b6ea002754c4ec53df5c8dd5fe20ed5f48"
+      },
+      "CONTEXT_INSTRUCTIONS": {
+        "characters": 1675,
+        "sha256_utf8": "0e529a91dbee63956a15ed7b90be62563d794c432e588b162a0b638b8eb3aeee"
+      },
+      "CONTEXT_REPAIR": {
+        "characters": 377,
+        "sha256_utf8": "8af33c4a885a5832196a2918f862b7c4720b17427c88bb9ffe978e3919e11bed"
+      },
+      "DRAFT_VERSION": {
+        "characters": 18,
+        "sha256_utf8": "a7b2fc23cc2728edc4777e11a34f473a3acd45b3378e9edd21b1b40e629d61c1"
+      },
+      "DRAFT_POLICY": {
+        "characters": 1795,
+        "sha256_utf8": "d17c1ee664ba0fafdb2670538eeb031f9c53c5d890848220621a863a2f91e82b"
+      },
+      "DRAFT_REPAIR": {
+        "characters": 234,
+        "sha256_utf8": "13ff5b8f0ee732021424c85649c7154415113bd73e94a7bcc69657c6363cf452"
+      },
+      "INTEGRATED_CONTEXT_POLICY": {
+        "characters": 1180,
+        "sha256_utf8": "720981a21bb3da22dc83044c26b5a21b5c2d6c1aad897328b07b7fb29d41a0fe"
+      },
+      "UNIT_GUIDANCE": {
+        "dimension": {
+          "characters": 877,
+          "sha256_utf8": "a9904d84fe0e242eab9b504da8cd45b39229f8f95cb6bbc58052f8de5cdbdf70"
+        },
+        "market": {
+          "characters": 556,
+          "sha256_utf8": "ea3862e733e124c8af3e3e747df8b98a20fcf30f7aeb740b8d3dbd537cdf862f"
+        },
+        "country_context": {
+          "characters": 504,
+          "sha256_utf8": "9d54a042c67a0e3437c31c98425418436a7db5972f490fa29a3d73bb18426965"
+        },
+        "executive_summary": {
+          "characters": 732,
+          "sha256_utf8": "ef105a92e22d4e830a5cd2025d00e9041d083a67ba3d2766b35ce9563f05e690"
+        }
+      },
+      "REWRITE_POLICY": {
+        "characters": 504,
+        "sha256_utf8": "8bd20ff91b7bbb094dc99b0991cfe8220ff08a5dcfabfb53bf694e672f0166f3"
+      }
+    },
+    "static_instruction_variants": {
+      "preclassified/slice/draft": {
+        "characters": 1795,
+        "sha256_utf8": "d17c1ee664ba0fafdb2670538eeb031f9c53c5d890848220621a863a2f91e82b"
+      },
+      "preclassified/slice/draft/structural-repair": {
+        "characters": 2029,
+        "sha256_utf8": "d818be110b4ea1e13752328ccef8526b4b0a17684df97eec8d12479fe7a52182"
+      },
+      "preclassified/slice/rewrite": {
+        "characters": 2299,
+        "sha256_utf8": "939a0fac2ea83613321c2d1288cc9b4d3f72fdab0bc760fb9ea556f1763247e6"
+      },
+      "preclassified/slice/rewrite/structural-repair": {
+        "characters": 2533,
+        "sha256_utf8": "debeae3287357c58888723991cf11cf4e2eda47676a9c91cd90de0299d9e5dd1"
+      },
+      "preclassified/dimension/draft": {
+        "characters": 2672,
+        "sha256_utf8": "0f693594fe6e86d510406eb173c2f44183874f889a97eef204b4b83dfa7bf158"
+      },
+      "preclassified/dimension/draft/structural-repair": {
+        "characters": 2906,
+        "sha256_utf8": "69fc3232867ada3c193a15e093407fd15c4f88dc7922c5f29a79b6cb23337fbe"
+      },
+      "preclassified/dimension/rewrite": {
+        "characters": 3176,
+        "sha256_utf8": "50c6071536e25ac6f6233c3c6f4f2502246fc42c97a71370a3e5071b1a632c47"
+      },
+      "preclassified/dimension/rewrite/structural-repair": {
+        "characters": 3410,
+        "sha256_utf8": "9f31beaa05f41532fcf989a75a4a2fdb49a2da5fb06f3e7f8b6ef919356e8505"
+      },
+      "preclassified/market/draft": {
+        "characters": 2351,
+        "sha256_utf8": "90d19da03eaedb4ab03e4145256ebee8da65f09fde3e485fdfe94a94317f05d7"
+      },
+      "preclassified/market/draft/structural-repair": {
+        "characters": 2585,
+        "sha256_utf8": "e02e9c401f9d810369af13f02aaf0ae62ae028c346304d04f12ef1f4f59a81c7"
+      },
+      "preclassified/market/rewrite": {
+        "characters": 2855,
+        "sha256_utf8": "db7ca15d6982710609d39d5900f188a0cf8a891e463cf6b735801a4cfcce31be"
+      },
+      "preclassified/market/rewrite/structural-repair": {
+        "characters": 3089,
+        "sha256_utf8": "74df80df52f7c17cc577dfcfb4860d574e36c501aa5611ca89f852343ccc113a"
+      },
+      "preclassified/country_context/draft": {
+        "characters": 2299,
+        "sha256_utf8": "f15ff3f4404958a583e3d41ee1bdb12d935eacee7ec22847cbfb1b47eb377742"
+      },
+      "preclassified/country_context/draft/structural-repair": {
+        "characters": 2533,
+        "sha256_utf8": "44c90ad689fc9a4158d23dd74f0f80aaaccfa6677f7fbacac43f17322d9d4d8b"
+      },
+      "preclassified/country_context/rewrite": {
+        "characters": 2803,
+        "sha256_utf8": "60257062166ccb0a88b854d5f18361a5d1f0369d51cfbbe3f4f4744b6d3353c6"
+      },
+      "preclassified/country_context/rewrite/structural-repair": {
+        "characters": 3037,
+        "sha256_utf8": "f7fa6ec8a7de1c3064604bb40c2e0fd2387e5f99f4cadea1328f57d0d0c4dfe5"
+      },
+      "preclassified/executive_summary/draft": {
+        "characters": 2527,
+        "sha256_utf8": "23671ab4bb4cdbcbabd72aa650f4831925be694ce0ef7952d17083ee61c24f27"
+      },
+      "preclassified/executive_summary/draft/structural-repair": {
+        "characters": 2761,
+        "sha256_utf8": "8ecd6629eb80d3f7594a0dce9615fa8b7e85b59ef3ec7adc48bd8f4b601a3b75"
+      },
+      "preclassified/executive_summary/rewrite": {
+        "characters": 3031,
+        "sha256_utf8": "c4fe2684d164997896202c943c63dda2bfbf3c061228c66af64e5af246b76ce8"
+      },
+      "preclassified/executive_summary/rewrite/structural-repair": {
+        "characters": 3265,
+        "sha256_utf8": "a192ed09b663cdb81a0c3f8b08b7f0ccf64f6f59c3c8082ea81918046aef3d43"
+      },
+      "integrated/slice/draft": {
+        "characters": 2975,
+        "sha256_utf8": "3791bae0f5a8c20d72522ec883d0d9efc41d00b6195ede214fe8016359832ef8"
+      },
+      "integrated/slice/draft/structural-repair": {
+        "characters": 3209,
+        "sha256_utf8": "3e4a0b49998a1e2fa40c9b776123d98f03b31e2bc58e156ea44bb3f4b1ebe898"
+      },
+      "integrated/slice/rewrite": {
+        "characters": 3479,
+        "sha256_utf8": "4cb8246e5022ca9ff95a7df2556a8b608b818d486d7e2ce7067276e83b2aa2fa"
+      },
+      "integrated/slice/rewrite/structural-repair": {
+        "characters": 3713,
+        "sha256_utf8": "c74934de73bfd50a2aaa09f08691f000d688adf6806b41b78623640d8feaf8e6"
+      },
+      "integrated/dimension/draft": {
+        "characters": 3852,
+        "sha256_utf8": "a821858151f6ff6b372506dd18f64d94639a6b29eb8009a033f27adb7c872871"
+      },
+      "integrated/dimension/draft/structural-repair": {
+        "characters": 4086,
+        "sha256_utf8": "2321363bfa0b3ac94206a1c76f2ebed891e54aee924e57f60e3ede24f611766c"
+      },
+      "integrated/dimension/rewrite": {
+        "characters": 4356,
+        "sha256_utf8": "e4c1c8df1791cc2094206f4500a258a455ed8431ecc67fd68811078f82b30943"
+      },
+      "integrated/dimension/rewrite/structural-repair": {
+        "characters": 4590,
+        "sha256_utf8": "b003bef69317c0feab964a4111ebb216fc28de4f75582eb3f9af63eb98fd71ad"
+      },
+      "integrated/market/draft": {
+        "characters": 3531,
+        "sha256_utf8": "044935afcb43e0e304ca2ea5d59d3c26a7d4df4eab557e9f7da4bd56b291c820"
+      },
+      "integrated/market/draft/structural-repair": {
+        "characters": 3765,
+        "sha256_utf8": "080de0b68368f3bde3241cb8bb97b655b30a645ddf1bd404cb9956e48ec7e993"
+      },
+      "integrated/market/rewrite": {
+        "characters": 4035,
+        "sha256_utf8": "5f9b7172ac1bdad1b578bd516bb1fb7eb0d5081985691700cfbe37450df05ece"
+      },
+      "integrated/market/rewrite/structural-repair": {
+        "characters": 4269,
+        "sha256_utf8": "5ec1cecac41ebaf0901705f72d761ac4b5a70643a17021c6dfe1d4a8e958bc39"
+      },
+      "integrated/country_context/draft": {
+        "characters": 3479,
+        "sha256_utf8": "71b0f40fed0fc9754957df400f7e8fde3d9ab948943800a5161cd9ffcfb5510a"
+      },
+      "integrated/country_context/draft/structural-repair": {
+        "characters": 3713,
+        "sha256_utf8": "d50f1026ebf33965b6789bc1475291bff00d0ad66827589b5a25220f76fbf54c"
+      },
+      "integrated/country_context/rewrite": {
+        "characters": 3983,
+        "sha256_utf8": "9eefc0965ea034dae5555fd1dfc31c71c4fe2de448797033f0aa5304af18f26f"
+      },
+      "integrated/country_context/rewrite/structural-repair": {
+        "characters": 4217,
+        "sha256_utf8": "1c998de5dfe791ba20de514cf0065c100fa6cdb8e99f8313a7583211e9d548cf"
+      },
+      "integrated/executive_summary/draft": {
+        "characters": 3707,
+        "sha256_utf8": "021bdc7b6f33eeb300ec85364c1c419692ba952931a72f84121685e721a78d28"
+      },
+      "integrated/executive_summary/draft/structural-repair": {
+        "characters": 3941,
+        "sha256_utf8": "e43d729f5262192e33cd83f40e25987fb3b8847b0050166c1c5885ccd7eb42ea"
+      },
+      "integrated/executive_summary/rewrite": {
+        "characters": 4211,
+        "sha256_utf8": "7c0cf63e164897140fb042de6b964168d3d01c57d59d5d64201ccd721430a979"
+      },
+      "integrated/executive_summary/rewrite/structural-repair": {
+        "characters": 4445,
+        "sha256_utf8": "e36b3ba27ae89232e93161207abd51e52083f7bd549c49b48eab5fd6d11604e8"
+      }
+    },
+    "source_git_blob_sha256": "6398d29c13b6c9d85f11bcc1587f2a3b5eceaf84cf409cf2da6191475d4ab1e7"
+  },
+  "vam": {
+    "commit": "0c143c40281155e2be54725848508d9ab2d9de48",
+    "source": "app/services/mfi_drafter/prompts.py",
+    "blocks": {
+      "POLICY": {
+        "characters": 873,
+        "sha256_utf8": "7870fcfb9a10a3ef6f654c1a383a96278811bb8e691741ed8ac26faec225b7c8"
+      },
+      "ANALYSIS_POLICY": {
+        "characters": 5049,
+        "sha256_utf8": "544755e18d76ffc130ed7924887f44cdb819be94a6db0e86c2271117195dfc30"
+      },
+      "STYLE_POLICY": {
+        "characters": 1384,
+        "sha256_utf8": "42e7491a9f88bb35d8baaacca189e9ae56ff4972b13ff8856288dfe3f47446cd"
+      },
+      "RECOMMENDATION_POLICY": {
+        "characters": 3021,
+        "sha256_utf8": "90027812d09803aab66202f1bfeb7b4053f9ef8957ecb129595fb273b7094548"
+      },
+      "LIMITATION_POLICY": {
+        "characters": 1053,
+        "sha256_utf8": "14135cfff054212a8e5824a3dd4cf795e970cbe8b49cf029e93872989c94f3ad"
+      },
+      "DIMENSION_GUIDANCE": {
+        "characters": 792,
+        "sha256_utf8": "c7e62c130446d2a61b2a3e9b45d1017233e936dd033a030958687bc6fce9ca8b"
+      },
+      "MARKET_GUIDANCE": {
+        "characters": 648,
+        "sha256_utf8": "f418e59cea1ce37ebb155dd20a34a0a420b57c6b77c625b0898376b125efc5e2"
+      }
+    },
+    "static_instruction_variants": {
+      "draft_dimensions": {
+        "characters": 12353,
+        "sha256_utf8": "dff93088680bbb5ecab13f0e355482b8904996366048ed107dbb40a2099ac2c9"
+      },
+      "draft_markets": {
+        "characters": 12209,
+        "sha256_utf8": "b10f22308bc33a9b92dcc9b988fc57cd522b3baedecffb4d7873b816b1f5cd6f"
+      },
+      "review_dimensions": {
+        "characters": 14210,
+        "sha256_utf8": "9f9256b4f8fbe3e0204be52621ebc0b10006d182959c4dcd5ba725d6ef578333"
+      },
+      "review_markets": {
+        "characters": 14066,
+        "sha256_utf8": "41ba6b6a776a15977028d2b656c45ed4a881d5f25499eb6b8a45e8fb5444d94e"
+      },
+      "correct_dimensions": {
+        "characters": 13050,
+        "sha256_utf8": "edb305699978e71b1cbc9d277249894275625aea69e22eff3d83024e2c303d83"
+      },
+      "correct_markets": {
+        "characters": 12906,
+        "sha256_utf8": "b5fb415d4047cdc1454f3d5752c30757fed4c896536d5ce97e7469dcfcb73740"
+      },
+      "executive_summary": {
+        "characters": 13427,
+        "sha256_utf8": "fdfd5530ba67d5fbac3bce2c9b33ca526e3420addeae56e2bb4512177c3cb835"
+      }
+    },
+    "source_git_blob_sha256": "0564612ee6def9a83cec097d5356a997362e868109c5f15a2778e7015e04f639"
+  }
+}

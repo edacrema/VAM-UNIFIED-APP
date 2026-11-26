@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "status": "not_run",
+  "reason": "user_deferred",
+  "reviewer_ref": null,
+  "reviewed_at": null,
+  "report_sha256": null,
+  "docx_sha256": null,
+  "rubric_ref": null,
+  "verdict": null,
+  "attestation_ref": null,
+  "anomalies": [],
+  "limitations": [
+    "Human must supply the review. Technical hashes do not approve content."
+  ]
+}

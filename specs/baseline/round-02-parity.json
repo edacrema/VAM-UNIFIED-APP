@@ -1,0 +1,70 @@
+{
+  "source_commit": "0c143c40281155e2be54725848508d9ab2d9de48",
+  "p00_dataframe_exact": {
+    "analytical-profile.json": "25fed3b13e9e1619930b09f32e2f23bacfd6a4442b0dcc8bd001cbc3b43dbf27",
+    "selected-units.json": "53b12852a467b97b5928e84c63c26255d37b6b381d3b2c681f9bd72fc853eb1f",
+    "chart-inputs.json": "b48d23fd5f61362649cbbdfc0a84d6bccc1b5c7dc64dc83713a26f0865f6dbd9"
+  },
+  "csv_path_exact": {
+    "annex.json": {
+      "sha256": "978394f24e489aeae827927ae0feb8c57ccd4ade1c5b7594239bdc921c87a6aa",
+      "size": 163142,
+      "canonical_json_sha256": "088c4e860b197e73e360a43e5cbf6864ecf53be322c20d843cee19ba88c3e360"
+    },
+    "coverage.json": {
+      "sha256": "6e037bb29e7b0b5fe9d3cb4ec5facf27b2cb49ca2ee436a29d28dbc60c9b4aa8",
+      "size": 173233,
+      "canonical_json_sha256": "838bc55ccef1904f18a444b0b12fa4153ee09a11032bc0e563f2b746aba527a8"
+    },
+    "jobs.json": {
+      "sha256": "5f822e8a7c8171ef4a8e7e3837c2dfeabec9a144438a2a455c6111d3f317826d",
+      "size": 51363,
+      "canonical_json_sha256": "47b4feaa67ab2d8e5f017fb486180471397ee9d0f08593d1840830277b0e4cec"
+    },
+    "mfi_canonical_tables.json": {
+      "sha256": "a5aabcdc6cf1481e21b97975328eaa9cacb73691593b3c38117f5043d6a47f19",
+      "size": 333068,
+      "canonical_json_sha256": "266bdaa8c675b2b9db9052ab7b69fb31687821bf061f22ab6a53ac89318993b0"
+    },
+    "mfi_dimension_raw.csv": {
+      "sha256": "a7cf73bd53d46d9c71937e7d212b45d72307dea18b49c2a6167fa6292a01ee6e",
+      "size": 6716
+    },
+    "mfi_driver_raw.csv": {
+      "sha256": "e679ac71b2b650a6f669d4bc0b77efb806e927b64ff9d7649df43370d7064d19",
+      "size": 131410
+    },
+    "mfi_priority_market_raw.csv": {
+      "sha256": "75a504a031e4fbc65a57ee741400dd6c3985c1ffa0665027f852ffec325724f1",
+      "size": 2546
+    },
+    "mfi_regional_raw.csv": {
+      "sha256": "d8e0cf65125baf02c976c8bc4ca72174818abb0021e8aca6b613e1c015adb465",
+      "size": 16442
+    },
+    "mfi_relevant_item_raw.csv": {
+      "sha256": "2f954370d87eb483d038275d2c73d5c14c82b6b5d0ab98452a67e09cd5eca690",
+      "size": 28
+    },
+    "mfi_subsection_raw.csv": {
+      "sha256": "2bbeef966635038fc88426cf0294520dccb4322385f851fec4b66027cc88674e",
+      "size": 9117
+    },
+    "profile.json": {
+      "sha256": "e50755e637e4675bd5ab762116623a603cbcddd5d9dc3907d888f093f25b1a7c",
+      "size": 3850528,
+      "canonical_json_sha256": "7f28ef671ad762bbba4d239f006b677b1b7b213a303e8c22e43c9a281fc640cc"
+    },
+    "units.json": {
+      "sha256": "252cca75221a959a8dd8144a0cdf0ed5c387a6931a0fa791a5b4d1e5805421d1",
+      "size": 1161,
+      "canonical_json_sha256": "53b12852a467b97b5928e84c63c26255d37b6b381d3b2c681f9bd72fc853eb1f"
+    }
+  },
+  "numeric_tolerance": "None: exact comparisons within each input path",
+  "input_path_note": "P00 built a DataFrame directly. The pinned loader itself changes some binary floating-point representations on CSV reload. Compare DataFrame-to-DataFrame and CSV-to-CSV; do not conceal this with tolerances.",
+  "private_benchmarks": {
+    "Benin": "unavailable",
+    "Haiti": "unavailable"
+  }
+}

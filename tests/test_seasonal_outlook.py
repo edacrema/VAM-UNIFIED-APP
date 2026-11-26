@@ -17,7 +17,6 @@ from app.services.seasonal_outlook.inputs import regions, inspect_image, season_
 from app.services.seasonal_outlook.calls import llm_request, profile, vertex_schema
 from app.services.seasonal_outlook import runner
 from app.shared.llm import FilePart, LLMCallError, LLMClient, LLMResponse
-import streamlit_shared
 
 
 class Launcher:
@@ -439,7 +438,8 @@ def test_unknown_ids_and_empty_json_rejected(service):
             nodes.accept('extraction', state, {**response, 'text': text}, 'test')
 
 
-def test_fastapi_and_local_dispatch_share_service(service, monkeypatch):
+def test_fastapi_and_unified_host_share_service(service, monkeypatch):
+    import main
     from app.services.seasonal_outlook import api
     monkeypatch.setattr(api, 'get_service', lambda: service)
     from fastapi import FastAPI
@@ -454,8 +454,7 @@ def test_fastapi_and_local_dispatch_share_service(service, monkeypatch):
     rid = created.json()['id']
     response = client.post(f'/seasonal-outlook/runs/{rid}/maps', data=dict(request_id=uuid.uuid4().hex, expected_revision=1, product='observed'), files={'file': ('map.png', image_bytes(), 'image/png')})
     assert response.status_code == 200, response.text
-    from app.streamlit_backend.dispatcher import dispatch_request
-    local = dispatch_request('GET', f'/seasonal-outlook/runs/{rid}')
+    local = TestClient(main.app).get(f'/seasonal-outlook/runs/{rid}')
     assert local.status_code == 200 and local.json() == response.json()
     assert client.get('/seasonal-outlook/runs').json()[0]['id'] == rid
 
@@ -498,77 +497,6 @@ def test_stale_feedback_loses_to_other_analyst(service):
     with pytest.raises(Conflict):
         action(service, original, 'confirm', version_id=original['current_evidence'], confirmed=True)
     assert service.get(run['id'])['current_evidence'] == run['current_evidence']
-
-
-def open_page(service, monkeypatch, run_id):
-    """Render page 5 against the service in process; returns the app and the requests it made."""
-    import sys
-    from types import ModuleType
-    from pathlib import Path
-    import streamlit as st
-    from streamlit.testing.v1 import AppTest
-    from app.services.seasonal_outlook import api
-    monkeypatch.setattr(api, 'get_service', lambda: service)
-    monkeypatch.setattr(api, 'service_info', service.info)
-    requests = []
-    shared = ModuleType('streamlit_shared')
-    for name in ('apply_wfp_theme', 'render_wfp_sidebar_logo', 'render_onboarding_sidebar_button',
-                 'render_instructions_sidebar_button', 'render_bug_report_sidebar_link', 'render_bug_report_header_link'):
-        setattr(shared, name, lambda *a, **k: None)
-    def request(method, path, **kwargs):
-        requests.append((method, path))
-        reply = api.handle(method, path.split('/')[2:], kwargs.get('json_body'), kwargs.get('params'))
-        if reply.status >= 400:
-            raise RuntimeError(reply.data)
-        return reply.data if reply.data is not None else reply.content
-    shared.request_json = request
-    shared.request_bytes = request
-    shared.safe_show_error = lambda exc: st.error(str(exc))
-    shared.render_llm_diagnostics = streamlit_shared.render_llm_diagnostics
-    monkeypatch.setitem(sys.modules, 'streamlit_shared', shared)
-    page = Path(__file__).parents[1] / 'pages/5_Seasonal_Outlook_Drafter.py'
-    app = AppTest.from_file(str(page))
-    app.query_params['seasonal_run'] = run_id
-    app.run(timeout=20)
-    return app, requests
-
-
-def test_ui_refresh_and_tabs_never_start_inference(service, monkeypatch):
-    run = perform(service, action(service, prepared(service), 'extract'))
-    app, requests = open_page(service, monkeypatch, run['id'])
-    assert not app.exception
-    assert [t.label for t in app.tabs] == ['Input package', 'Evidence and analyst review', 'Report and downloads']
-    assert next(x for x in app.selectbox if x.label == 'Region').value is None
-    confirm = next(b for b in app.button if b.label == 'Confirm evidence and draft report')
-    assert confirm.disabled
-    next(b for b in app.button if b.label == 'Refresh analysis').click().run(timeout=20)
-    assert not app.exception
-    assert all(method == 'GET' for method, _ in requests)
-    next(b for b in app.button if b.label == 'Start another input package').click().run(timeout=20)
-    assert not app.exception
-    assert not app.query_params.get('seasonal_run')
-    assert not next(b for b in app.button if b.label == 'Prepare input package').disabled
-    assert all(method == 'GET' for method, _ in requests)
-
-
-def test_ui_offers_retry_only_for_the_latest_failed_operation(service, monkeypatch):
-    run = action(service, prepared(service), 'extract')
-    with pytest.raises(LLMCallError):
-        perform(service, run, FakeProvider(fail='review'))
-    app, requests = open_page(service, monkeypatch, run['id'])
-    assert not app.exception
-    assert any('Synthetic transport failure' in error.value for error in app.error)
-    retry = next(b for b in app.button if b.label == 'Retry failed operation')
-    assert not retry.disabled
-    retry.click().run(timeout=20)
-    assert not app.exception
-    assert ('POST', f'/seasonal-outlook/runs/{run["id"]}/retry') in requests
-    current = service.get(run['id'])
-    assert current['status'] == 'queued' and service.launch.launched[-1] == (run['id'], current['active'])
-    # st.rerun() leaves the aborted run's widgets in AppTest's tree, so check a fresh session.
-    app, _ = open_page(service, monkeypatch, run['id'])
-    assert not app.exception
-    assert not any(b.label == 'Retry failed operation' for b in app.button)
 
 
 def test_real_sdk_wire_conversion_without_network(service, monkeypatch):
@@ -644,47 +572,3 @@ def test_large_word_appendix_is_bounded_but_original_is_preserved(service):
             assert rendered.width <= 1860 and rendered.height <= 1800
     with zipfile.ZipFile(io.BytesIO(service.store.read(run['artifacts']['artifacts.zip']))) as package:
         assert package.read('maps/01.webp') == original
-
-
-def test_operation_calls_feed_the_shared_diagnostics_panel():
-    from datetime import datetime, timezone
-    from app.services.seasonal_outlook.ui import llm_diagnostics
-    operation = {'id': 'op1', 'calls': [
-        dict(stage='extraction', status='validated', call_id='llm-0001', attempt=1, model='gemini-3.1-pro-preview',
-             started_at='2026-09-26T10:00:00+00:00', duration_seconds=12.5),
-        dict(stage='review', status='failed', call_id='llm-0002', attempt=1, failure_code='llm_invalid_json'),
-        dict(stage='review', status='failed', call_id='llm-0003', attempt=2, failure_code='llm_transport_error'),
-        dict(stage='extraction', status='validated', attempts=1),  # written before calls had ids
-        dict(stage='refinement', status='calling', call_id='llm-0004', started_at=1790000000.0),
-    ]}
-    diagnostics = llm_diagnostics(operation)
-    calls = diagnostics['calls']
-    assert [c['status'] for c in calls] == ['succeeded', 'failed', 'failed', 'succeeded', 'started']
-    assert [c['operation'] for c in calls][:2] == ['seasonal_outlook.extraction.v1', 'seasonal_outlook.review.v1']
-    assert calls[0]['duration_ms'] == 12500 and calls[3]['call_id'] == 'call 4'
-    assert calls[4]['started_at'] == datetime.fromtimestamp(1790000000.0, timezone.utc).isoformat()
-    assert {k: diagnostics[k] for k in ('current_call_id', 'succeeded_calls', 'recovered_calls', 'failed_calls',
-                                        'contract_failed_calls')} == dict(
-        current_call_id='llm-0004', succeeded_calls=2, recovered_calls=0, failed_calls=2, contract_failed_calls=1)
-
-
-def test_a_failed_attempt_made_good_by_the_retry_counts_as_recovered():
-    from app.services.seasonal_outlook.ui import llm_diagnostics
-    diagnostics = llm_diagnostics({'calls': [
-        dict(stage='review', status='failed', call_id='a', failure_code='llm_transport_error'),
-        dict(stage='review', status='validated', call_id='b')]})
-    assert [(c['status'], c['disposition']) for c in diagnostics['calls']] == [
-        ('recovered', 'recovered_by_retry'), ('succeeded', None)]
-    assert (diagnostics['succeeded_calls'], diagnostics['recovered_calls'], diagnostics['failed_calls']) == (2, 1, 0)
-
-
-def test_ui_shows_the_operation_calls_in_the_shared_diagnostics_panel(service, monkeypatch):
-    run = action(service, prepared(service), 'extract')
-    with pytest.raises(LLMCallError):
-        perform(service, run, FakeProvider(fail='review'))
-    app, _ = open_page(service, monkeypatch, run['id'])
-    assert not app.exception
-    assert any('LLM call failed: llm_transport_error; node=review; operation=seasonal_outlook.review.v1'
-               in error.value for error in app.error)
-    metrics = {metric.label: metric.value for metric in app.metric}
-    assert metrics['Failed LLM calls'] == '2' and metrics['Completed LLM calls'] == '1'

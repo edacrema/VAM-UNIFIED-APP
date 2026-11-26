@@ -1,0 +1,76 @@
+{
+  "round": 7,
+  "date": "2026-10-15",
+  "change": "versioned adverse-rate correction",
+  "implementation_commit": "24ddd761f662d29533351ea9029146d3712831f7",
+  "source_commit": "0c143c40281155e2be54725848508d9ab2d9de48",
+  "reference_reuse": "No new transfer or changes to reference checkout",
+  "implementation_files": [
+    {
+      "path": "backend/app/services/mfi_drafter/analysis.py",
+      "sha256": "a153561522e89fc719199b1a7f74233d8da06db415542fef923eecb17473bd14"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/coverage.py",
+      "sha256": "8d6fcf3967da4caa005b5136c546e9e77601a4020b481ecc35dddc7536dee531"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/nodes/prepare_analysis.py",
+      "sha256": "79010d786ce4ea0338907b829070ab0634a38b317ebe6c41cd12ea11c78d8456"
+    },
+    {
+      "path": "backend/app/services/mfi_drafter/preparation_service.py",
+      "sha256": "756f5208117bf2c3dccfc44584738387001fef55bf5964db44a2130c154a2b4a"
+    },
+    {
+      "path": "backend/tests/fixtures/analysis_versions.py",
+      "sha256": "a4458e5a30bbd49cb4140d0233b1ccf54ac86a3f4402d71df80c5b95edd1349f"
+    },
+    {
+      "path": "backend/tests/fixtures/synthetic_mfi.py",
+      "sha256": "101448a169de4380e6fadf062ade9f382e499a42177a53647c239a389d83b813"
+    },
+    {
+      "path": "backend/tests/test_adverse_rate_versions.py",
+      "sha256": "7ec4681a088dfccf0f6eb9ff26e7781b76856f5fdbe9ebf327dbdaa9f2cbee5e"
+    },
+    {
+      "path": "backend/tests/test_preparation.py",
+      "sha256": "7a52cec1660d40f00f8de3ffbabbc5b0c7cf802f779861cfcb5691fb0aca068a"
+    },
+    {
+      "path": "scripts/baseline/capture_p04.py",
+      "sha256": "94ff347ea799e2fbe1b5a735e1f38729cae290c9d7fcabbed0cf61a6b4aa5234"
+    },
+    {
+      "path": "scripts/check_mvp.py",
+      "sha256": "54620b726fc0f922815205652c7689ac9d3b698a3443a653b93ecf0c7d609672"
+    },
+    {
+      "path": "scripts/verify_analysis_versions.py",
+      "sha256": "a6eb717bd7cefeb47ab62aac56e8bdebd0fa105be12dc1bbebfc7d0a0437fcf8"
+    },
+    {
+      "path": "scripts/verify_round02_parity.py",
+      "sha256": "72633ae453190b4f81a693adff67f53b8194911ca9fb9a1bf689393dc57bdda6"
+    }
+  ],
+  "compatibility": {
+    "new_sessions": "Persisted v2 calculation contract",
+    "old_pending_preparations": "Missing calculation key selects legacy v1",
+    "saved_analysis": "Verified and reused without recalculation",
+    "historical_reports": "No migration or rewrite",
+    "analysis_schema": "2.1 unchanged",
+    "domain_schema": "1 unchanged",
+    "api_document_schema": "v1 unchanged",
+    "checkpoint_topologies": "unchanged",
+    "methodology_and_score_normalization": "unchanged"
+  },
+  "lock_sha256": {
+    "backend/uv.lock": "7cb9301c5f0d51653e921381df00909cab9bf860ec25ebe9b805f02fd099c666",
+    "frontend/package-lock.json": "450e038d4aefba0a38e3eae6863433de031112bbf3961cf3c36f1e7e57391712",
+    "backend/app/shared/cloud/gcp/requirements.lock": "43dffc938aa84ac68c1c995d4dee06fc454dd64036542b5e306ba0180f95cfe2"
+  },
+  "evidence": "specs/baseline/round-07-adverse-rate-v2-results.json",
+  "raw_csv_or_private_configuration_committed": false
+}

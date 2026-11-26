@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "vam_commit": "0c143c40281155e2be54725848508d9ab2d9de48",
+  "hitl_base": "e354d5d3992e891c82eaf86bbb5b0d7ada23e985",
+  "replace_tree": "app/services/mfi_drafter/",
+  "add_trees": [
+    "app/shared/infrastructure/",
+    "app/shared/persistence/",
+    "app/shared/context/articles/",
+    "app/shared/documents/rich_text/"
+  ],
+  "add_files": [
+    "app/shared/types.py",
+    "app/shared/llm/structured.py",
+    "app/shared/llm/structured_types.py",
+    "app/shared/llm/diagnostics.py",
+    "app/bootstrap.py",
+    "app/environment.py",
+    "app/worker.py",
+    "app/execution_http.py",
+    "app/execution_server.py",
+    "app/mfi_access.py",
+    "app/mfi_host.py",
+    "app/mfi_entrypoint.py",
+    "app/mfi_migrate.py",
+    "app/mfi_supervisor.py",
+    "app/preflight.py",
+    "app/services/__init__.py"
+  ],
+  "reuse": [
+    "app/shared/countries.py",
+    "app/shared/documents/blocks.py"
+  ],
+  "preserve_exports": [
+    "app/__init__.py",
+    "app/shared/__init__.py",
+    "app/shared/context/__init__.py",
+    "app/shared/documents/__init__.py",
+    "app/shared/llm/__init__.py",
+    "app/shared/runs/__init__.py"
+  ],
+  "patches": {
+    "app/api.py": "Remove legacy MFI import/router; attach optional HITL lifespan and closed access boundary. Other VAM routes, state and CORS options preserved."
+  }
+}

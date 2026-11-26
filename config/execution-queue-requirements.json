@@ -1,0 +1,14 @@
+{
+  "purpose": "Future queue configuration to verify, not applied by the application",
+  "rateLimits": {"maxDispatchesPerSecond": 2, "maxConcurrentDispatches": 2},
+  "retryConfig": {
+    "maxAttempts": 5,
+    "maxRetryDuration": "360s",
+    "minBackoff": "1s",
+    "maxBackoff": "60s",
+    "maxDoublings": 6
+  },
+  "routingAndAuthenticationOverrides": "must be absent or exactly match the explicit task configuration",
+  "reconciler": {"recommendedIntervalSeconds": 30, "batch": 25, "maxBatch": 100},
+  "applied": false
+}

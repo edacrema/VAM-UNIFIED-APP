@@ -1,0 +1,782 @@
+{
+  "round": 7,
+  "date": "2026-10-14",
+  "timezone": "Europe/Rome",
+  "branch": "codex/round-07",
+  "starting_commit": "c6df8bc220142e42de2240cd95bf29d42e8ce0ba",
+  "status": "controlled_workflow_verified_analytical_issue_and_live_acceptance_pending",
+  "m3": "pending",
+  "implementation_commits": [
+    "dc2358ced6b09b4a9a151f523a35b53bdbb8181a",
+    "1f45e03a786133710a3665fc64609e6185c3de88",
+    "7e978fbd4dc6226d9cefbe2d8c927cd0865505a9",
+    "503bbc8ae7b1edc7761bb93ae6306ed537665201"
+  ],
+  "acceptance_matrix": [
+    {
+      "criterion": "A01",
+      "requirement_expected": "Evidence, usable context, charts and verified storage precede drafting",
+      "p12_recovery_mapping": ".01 .04 .07 / A,G",
+      "named_evidence_and_category": "`test_readiness_ignores_flags_and_blocks_incomplete_authority`, `test_integrity_failure_never_claims_ready`, `test_continue_requires_usable_retained_article_analysis`; controlled",
+      "limitations": "Live usefulness/support remains A21",
+      "local_status": "passed",
+      "cloud_status": "not_applicable",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/browser-01/results.json"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A02",
+      "requirement_expected": "One active call and sequential unit generation; pause until Confirm",
+      "p12_recovery_mapping": ".01 .03 .07 / C,E,F,G",
+      "named_evidence_and_category": "`test_two_units_exact_dependencies_and_failed_successor`, `test_complete_queue_rewrites_and_exact_inputs`, full browser journey; controlled",
+      "limitations": "Provider call counts describe recorded attempts, not external exactly-once",
+      "local_status": "passed",
+      "cloud_status": "not_applicable",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/browser-01/results.json",
+        "qa/round7/recovery-receipts.json"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A03",
+      "requirement_expected": "Correct unit-specific evidence, versions and confirmed dependency vector",
+      "p12_recovery_mapping": ".01 .07 .08 / C,F",
+      "named_evidence_and_category": "`test_complete_queue_rewrites_and_exact_inputs`, `test_adversarial_text_is_data_and_complete_envelope_is_counted`; controlled",
+      "limitations": "Captured input identity does not establish numerical prose or semantic entailment",
+      "local_status": "passed",
+      "cloud_status": "not_applicable",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A04",
+      "requirement_expected": "Save updates working text only",
+      "p12_recovery_mapping": ".01 .03 .07 / G",
+      "named_evidence_and_category": "`test_save_never_confirms_and_confirm_accepts_exact_unsaved_editor_text`, browser autosave cases; controlled",
+      "limitations": "Human approval requires explicit Confirm",
+      "local_status": "passed",
+      "cloud_status": "not_applicable",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/browser-01/results.json"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A05",
+      "requirement_expected": "Exact latest visible rich text survives Confirm, preview and DOCX",
+      "p12_recovery_mapping": ".01 .03 .07 / A,E",
+      "named_evidence_and_category": "`test_snapshot_preview_docx_and_readonly_old_session`, `save-order.spec.ts`, full browser download; controlled",
+      "limitations": "Live final DOCX inspection separately pending",
+      "local_status": "passed",
+      "cloud_status": "not_applicable",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/browser-01/results.json",
+        "qa/round7/browser-01/download-verification.json",
+        "qa/round7/docx-visual-acceptance.json"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A06",
+      "requirement_expected": "Rewrite consumes latest text and separate comment, returns to review",
+      "p12_recovery_mapping": ".01 .03 .07 .08 / C,D",
+      "named_evidence_and_category": "`test_complete_queue_rewrites_and_exact_inputs`, full browser held-save rewrite; controlled",
+      "limitations": "Analyst rewrite compliance is a live semantic gate",
+      "local_status": "passed",
+      "cloud_status": "not_applicable",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/browser-01/results.json"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A07",
+      "requirement_expected": "Rewrite failure retains submitted text, comment and prior history",
+      "p12_recovery_mapping": ".01 .04 / D,F",
+      "named_evidence_and_category": "`test_failed_rewrite_preserves_submission_and_retry_lineage`, `test_bounded_failures_and_call_lineage`; controlled",
+      "limitations": "Unobserved usage remains unknown",
+      "local_status": "passed",
+      "cloud_status": "not_applicable",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/recovery-receipts.json"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A08",
+      "requirement_expected": "Failed source pauses; Retry/Continue survive restart and preserve success",
+      "p12_recovery_mapping": ".01 .02 .04 .07 / A,B,G",
+      "named_evidence_and_category": "`test_actual_source_restart_boundaries`, source decision tests, full browser source restart/retry; controlled",
+      "limitations": "Live failure decision is used only if a source actually fails",
+      "local_status": "passed",
+      "cloud_status": "not_applicable",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/browser-01/results.json",
+        "qa/round7/recovery-receipts.json"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A09",
+      "requirement_expected": "No results, metadata-only and failures remain distinct",
+      "p12_recovery_mapping": ".01 .04 .07 / G",
+      "named_evidence_and_category": "source/context suites and browser Continue; controlled",
+      "limitations": "Metadata-only entries never support fabricated article analysis",
+      "local_status": "passed",
+      "cloud_status": "not_applicable",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/browser-01/results.json"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A10",
+      "requirement_expected": "Frozen evidence stays accessible while local text/comments survive browsing",
+      "p12_recovery_mapping": ".01 .07 .08 / G",
+      "named_evidence_and_category": "`test_ready_manifest_pending_units_relevance_and_immutable_reads`, workspace/full browser evidence and historical output; controlled",
+      "limitations": "Actual analyst evidence usefulness pending",
+      "local_status": "passed",
+      "cloud_status": "not_applicable",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/browser-01/results.json",
+        "qa/round7/browser-01/visual-acceptance.json"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A11",
+      "requirement_expected": "Local durable pause and resume preserves edits, evidence and review",
+      "p12_recovery_mapping": ".01 .02 .05 .07 / A–H",
+      "named_evidence_and_category": "native preparation/draft/full/output recovery, full browser restart; controlled local",
+      "limitations": "Cloud restart deferred-to-cloud P13–P15",
+      "local_status": "passed",
+      "cloud_status": "deferred-to-cloud",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/browser-01/results.json",
+        "qa/round7/recovery-receipts.json",
+        "qa/round7/browser-01/restore-verification.json"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A12",
+      "requirement_expected": "Same command replays; changed intent/stale revisions conflict; one successor",
+      "p12_recovery_mapping": ".01 .03 .07 / B,E,F",
+      "named_evidence_and_category": "`test_duplicate_concurrent_confirmation_and_stale_writes`, `test_competing_saves_do_not_overwrite`, two-tab browser replay/conflict; controlled",
+      "limitations": "No collaboration feature introduced",
+      "local_status": "passed",
+      "cloud_status": "not_applicable",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/browser-01/results.json"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A13",
+      "requirement_expected": "Confirmation and dispatch crash reconcile accepted event/outbox",
+      "p12_recovery_mapping": ".01 .02 / B,E",
+      "named_evidence_and_category": "`test_process_restart_restores_candidate_edit_confirmation_and_checkpoint`, full-review/API native tests; controlled local",
+      "limitations": "Cloud dispatch deferred-to-cloud P13",
+      "local_status": "passed",
+      "cloud_status": "deferred-to-cloud",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/recovery-receipts.json",
+        "qa/round7/refinements-01/results.xml"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A14",
+      "requirement_expected": "Reopen preserves history and correctly invalidates actual dependencies",
+      "p12_recovery_mapping": ".01 .02 .03 .07 / E,F,G,H",
+      "named_evidence_and_category": "full-review/dependency suites, `test_native_reopen_while_output_is_staged`, full browser; controlled",
+      "limitations": "Frozen evidence remains immutable",
+      "local_status": "passed",
+      "cloud_status": "not_applicable",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/browser-01/results.json",
+        "qa/round7/recovery-receipts.json",
+        "qa/round7/refinements-01/results.xml"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A15",
+      "requirement_expected": "Country review is separate; fresh last summary uses exact current body",
+      "p12_recovery_mapping": ".01 .02 .07 .08 / C,E",
+      "named_evidence_and_category": "`test_late_market_country_and_summary_failure_cycles`, report event/vector checks and full browser; controlled",
+      "limitations": "Summary narrative consistency requires analyst review",
+      "local_status": "passed",
+      "cloud_status": "not_applicable",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/browser-01/results.json"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A16",
+      "requirement_expected": "Faithful ordered DOCX with formatting, figures, references and readable pages",
+      "p12_recovery_mapping": ".01 .04 .07 .08 / A,H",
+      "named_evidence_and_category": "report semantic/XML tests, browser downloads, actual Word → PDF → PNG inspection; controlled rendering",
+      "limitations": "Live final render pending; one Word version is not a compatibility matrix",
+      "local_status": "passed",
+      "cloud_status": "not_applicable",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/browser-01/results.json",
+        "qa/round7/browser-01/download-verification.json",
+        "qa/round7/docx-visual-acceptance.json"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A17",
+      "requirement_expected": "Exact scores, ranks, selection, identities, denominators and figure inputs",
+      "p12_recovery_mapping": ".01 .07 .08",
+      "named_evidence_and_category": "retained suite, `verify_round02_parity.py`, report figure/annex comparisons; controlled",
+      "limitations": "23 absent Benin/Haiti private-fixture cases remain skipped; real prose accuracy pending P12-ANALYTICAL-01 remains open; correction scope decision requested because pinned outputs must be preserved.",
+      "local_status": "failed",
+      "cloud_status": "not_applicable",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/parity-01/results.json",
+        "qa/round7/browser-01/download-verification.json",
+        "qa/round7/analytical-finding.json"
+      ],
+      "result_scope": "Exact parity and frozen numeric/figure identity passed; analytical validity failed for inherited subsection adverse-rate derivation."
+    },
+    {
+      "criterion": "A18",
+      "requirement_expected": "Neutral imports and explicit mode selection without SDK/local fallback",
+      "p12_recovery_mapping": ".01 .05 .06 / H",
+      "named_evidence_and_category": "foundation/environment/architecture, core without Google SDKs, separate provider tests; controlled local",
+      "limitations": "False mode deliberately fails at P13; real cloud adapter contracts deferred-to-cloud",
+      "local_status": "passed",
+      "cloud_status": "deferred-to-cloud",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/provider-01/results.json",
+        "qa/round7/fast-04/results.json"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A19",
+      "requirement_expected": "Independent frontend/backend startup/build through checked HTTP contracts",
+      "p12_recovery_mapping": ".01 .05 .07",
+      "named_evidence_and_category": "startup receipts, `foundation.spec.ts`, OpenAPI/fixture/TS drift and independent build; controlled",
+      "limitations": "Deployed integration deferred P14",
+      "local_status": "passed",
+      "cloud_status": "deferred-to-cloud",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/browser-01/results.json",
+        "qa/round7/fast-04/results.json"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A20",
+      "requirement_expected": "Keyboard focus/labels/errors and responsive evidence/editor/preview",
+      "p12_recovery_mapping": ".01 .07",
+      "named_evidence_and_category": "editor/workspace/full browser keyboard, screenshot and narrow-screen checks; controlled visual",
+      "limitations": "Scoped checks, no accessibility certification; deployed check deferred P14",
+      "local_status": "passed",
+      "cloud_status": "deferred-to-cloud",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/core-01/results.xml",
+        "qa/round7/browser-01/results.json",
+        "qa/round7/browser-01/visual-acceptance.json"
+      ],
+      "result_scope": "Named controlled structural/workflow checks only; limitations and cloud status remain separate."
+    },
+    {
+      "criterion": "A21",
+      "requirement_expected": "Analyst accepts full real-source/model local report quality",
+      "p12_recovery_mapping": ".01 .08 .09",
+      "named_evidence_and_category": "Full live local trial, actual analyst decision and final downloaded DOCX; live-provider + human-analyst",
+      "limitations": "**Blocked/pending CSV, restored private configuration and analyst decisions.** P15 deployed acceptance deferred",
+      "local_status": "blocked",
+      "cloud_status": "deferred-to-cloud",
+      "version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+      "evidence": [
+        "qa/round7/live-trial-readiness.json"
+      ],
+      "result_scope": "No real CSV/configuration-ready confirmation/actual analyst decisions; zero live calls. No prior synthetic trial promoted to acceptance."
+    }
+  ],
+  "focused": {
+    "status": "passed",
+    "passed": 41,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "wall_seconds": 269.813,
+    "evidence": "qa/round7/faults-02/results.json",
+    "overlaps_full_core": true
+  },
+  "retained_nonpassing_runs": [
+    {
+      "evidence": "qa/round7/faults-01/results.json",
+      "passed": 33,
+      "failed": 8,
+      "errors": 0,
+      "reason": "New test expectations compared full formatted text to heading only, omitted initial model call from counts, compared pre-export preview to post-export, and injected a constraint rather than transaction commit storage failure. Corrected; no production assertions weakened."
+    },
+    {
+      "evidence": "qa/round7/fast-02/results.json",
+      "status": "failed_runner_io",
+      "reason": "Windows denied an atomic QA results-file replacement; immediate final-status write succeeded. Completed checks passed; later checks were unrun. The runner now marks a not-yet-launched check not_run and bounds receipt-only sharing retries to five attempts."
+    },
+    {
+      "evidence": "qa/round7/fast-03/results.json",
+      "status": "failed_runner_io",
+      "reason": "Windows denied an atomic QA results-file replacement; immediate final-status write succeeded. Completed checks passed; later checks were unrun. The runner now marks a not-yet-launched check not_run and bounds receipt-only sharing retries to five attempts."
+    },
+    {
+      "evidence": "qa/round7/render-rich-bundled.log",
+      "status": "renderer_unavailable",
+      "reason": "Bundled renderer could not find LibreOffice; no visual pass claimed."
+    },
+    {
+      "evidence": "qa/round7/render-rich-word-interrupted.json",
+      "status": "interrupted",
+      "reason": "Existing PowerShell Word automation stalled. Only verified task-owned helper and Word processes stopped."
+    },
+    {
+      "evidence": "qa/round7/render-rich-final-interrupted.json",
+      "status": "interrupted",
+      "reason": "Serial PowerShell Word retry also stalled; verified owned processes stopped, user Word preserved."
+    },
+    {
+      "evidence": "qa/round7/render-rich-python.log",
+      "status": "failed_probe",
+      "reason": "Application.Hwnd unavailable. Corrected probe uses Document.ActiveWindow.Hwnd; new committed helper successfully rendered both artifacts."
+    },
+    {
+      "evidence": "qa/round7/browser-01/download-verification-initial.json",
+      "status": "failed_checker_encoding",
+      "reason": "Windows default decoding misread UTF-8 preview em dash. Explicit UTF-8 fixed verification; actual DOCX was already correct."
+    }
+  ],
+  "core": {
+    "status": "passed",
+    "collected": 598,
+    "evidence": "qa/round7/core-01/results.json",
+    "junit": {
+      "status": "recorded",
+      "executed": 598,
+      "passed": 575,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 23
+    },
+    "wall_seconds": 2115.859,
+    "pytest_seconds": 2111.2,
+    "version": "1f45e03a786133710a3665fc64609e6185c3de88",
+    "scope_note": "All application code is unchanged since this run began. Subsequent test assertions/receipts and measurement/parity tooling have separate focused verification; focused results overlap these 598 cases."
+  },
+  "fast": {
+    "status": "passed",
+    "evidence": "qa/round7/fast-04/results.json",
+    "runner_log": "qa/round7/fast-04-runner.log",
+    "frontend_unit_passed": 3,
+    "bundle_advisory_kb": 661.13,
+    "earlier_pass": "qa/round7/fast-01/results.json"
+  },
+  "live": {
+    "status": "blocked_prerequisites",
+    "user_input": "User will upload the real CSV when ready",
+    "source_configuration": "Initial source credential fields blank; model selection and isolated runtime path absent",
+    "provider_calls": 0,
+    "analyst_decision": "not_run",
+    "final_live_docx": "not_run",
+    "live_measurements": "not_run",
+    "credentials_changed": false,
+    "user_configuration_reply": "User will restore the private configuration before the trial; readiness has not been confirmed"
+  },
+  "preserved": {
+    "spec_sha256": "e13dacdf0862080ba3901be448c671ca7257a077ee981d55da53c6bc8cf1da11",
+    "approved_plan_work_items": 123,
+    "reference_commit": "0c143c40281155e2be54725848508d9ab2d9de48",
+    "domain_schema": 1,
+    "checkpoint_namespaces": [
+      "mfi-preparation-v1",
+      "mfi-preparation-v2",
+      "mfi-review-slice-v1",
+      "mfi-full-review-v1"
+    ],
+    "locks": "unchanged",
+    "model_prompt_budgets_leases": "unchanged",
+    "remote_push_deploy": "none"
+  },
+  "outside_scope": [
+    "P13–P15",
+    "cloud provisioning",
+    "deployment",
+    "deployed analyst acceptance"
+  ],
+  "provider": {
+    "status": "passed",
+    "evidence": "qa/round7/provider-01/results.json",
+    "checks": [
+      {
+        "name": "provider",
+        "status": "passed",
+        "wall_seconds": 5.563,
+        "junit": {
+          "status": "recorded",
+          "executed": 9,
+          "passed": 9,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0
+        }
+      }
+    ]
+  },
+  "parity": {
+    "status": "passed",
+    "evidence": "qa/round7/parity-01/results.json",
+    "checks": [
+      {
+        "name": "capture-current-csv",
+        "status": "passed",
+        "wall_seconds": 4.172
+      },
+      {
+        "name": "parity",
+        "status": "passed",
+        "wall_seconds": 4.031
+      }
+    ],
+    "dataframe_outputs": 3,
+    "csv_outputs": 12,
+    "current_csv_recaptured": true,
+    "comparison": "exact",
+    "historical_evidence_unchanged": true
+  },
+  "fresh_setup": {
+    "status": "passed_controlled",
+    "root": "qa/round7/fresh-install",
+    "core_setup": "uv sync --locked in new copied backend environment",
+    "frontend_setup": "npm ci in new copied frontend",
+    "private_env_copied": false,
+    "isolated_data": true,
+    "ready": {
+      "status": "ready",
+      "pids": [
+        6184,
+        27804,
+        12720
+      ],
+      "providers": "controlled"
+    },
+    "stopped": {
+      "pids": [
+        6184,
+        27804,
+        12720
+      ],
+      "exit_codes": [
+        1,
+        1,
+        1
+      ]
+    },
+    "lock_sha256": {
+      "backend/uv.lock": "7cb9301c5f0d51653e921381df00909cab9bf860ec25ebe9b805f02fd099c666",
+      "frontend/package-lock.json": "450e038d4aefba0a38e3eae6863433de031112bbf3961cf3c36f1e7e57391712",
+      "backend/app/shared/cloud/gcp/requirements.lock": "43dffc938aa84ac68c1c995d4dee06fc454dd64036542b5e306ba0180f95cfe2"
+    },
+    "limitation": "Clean controlled startup from matching Round 7 worktree copy; production real-provider startup awaits private configuration."
+  },
+  "refinements": {
+    "status": "passed",
+    "junit": {
+      "status": "recorded",
+      "executed": 5,
+      "passed": 5,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "pytest_seconds": 380.21,
+    "evidence": "qa/round7/refinements-01/results.xml",
+    "overlaps_full_core": true,
+    "scope": "Stronger working-revision fencing, human-origin revision metrics, native API PID verification and persistent termination receipts"
+  },
+  "receipt_writer_checks": {
+    "status": "passed",
+    "evidence": "qa/round7/atomic-receipt-probe/verification.json",
+    "transient_attempts": 2,
+    "permanent_attempts": 5,
+    "permanent_failure_propagated": true
+  },
+  "native_receipts": {
+    "status": "passed",
+    "evidence": "qa/round7/recovery-receipts.json",
+    "death_receipts": 53,
+    "note": "Not a distinct test count; covered by core and overlapping refinements"
+  },
+  "implementation_head": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+  "p12_status": {
+    "P12.01": "traceability_complete_with_explicit_failed_and_blocked_rows",
+    "P12.02": "passed_controlled_native",
+    "P12.03": "passed_controlled",
+    "P12.04": "passed_controlled",
+    "P12.05": "passed_local_cloud_unavailable_explicit",
+    "P12.06": "passed_local",
+    "P12.07": "passed_controlled_workflow",
+    "P12.08": "blocked_real_input_configuration_and_analyst",
+    "P12.09": "controlled_measurement_tool_verified_live_measurements_pending"
+  },
+  "browser": {
+    "status": "passed",
+    "category": "controlled",
+    "passed": 12,
+    "failed": 0,
+    "skipped": 0,
+    "flaky": 0,
+    "retries": 0,
+    "duration_ms": 600481.49,
+    "runner_seconds": 601.062,
+    "version": "7e978fbd4dc6226d9cefbe2d8c927cd0865505a9",
+    "evidence": "qa/round7/browser-01/results.json",
+    "owned_services_stopped": "qa/round7/browser-01/services/stopped.json",
+    "native_restart_receipts": [
+      "qa/round7/browser-01/services/restart-1.json",
+      "qa/round7/browser-01/services/restart-2.json",
+      "qa/round7/browser-01/services/restart-3.json"
+    ]
+  },
+  "browser_visual": {
+    "status": "passed_scoped_checks",
+    "screenshots_inspected": 10,
+    "evidence": "qa/round7/browser-01/visual-acceptance.json",
+    "accessibility_certification": false
+  },
+  "browser_restore": {
+    "status": "passed",
+    "evidence": "qa/round7/browser-01/restore-verification.json",
+    "artifacts": 381,
+    "article_bodies": 2,
+    "snapshots": 2,
+    "exports": 3,
+    "all_history_reads": true,
+    "reads_preserved_records_and_commands": true,
+    "provider_calls": 0,
+    "scope": "Actual browser root contained three checkpoint databases; separate coherent restore test covers all four namespaces."
+  },
+  "download_verification": {
+    "status": "passed",
+    "category": "controlled",
+    "visual_acceptance": "separate",
+    "downloads": [
+      {
+        "version": 1,
+        "snapshot_id": "7f7e1f6a-9353-4b43-9eeb-a0d84c8fc6e7",
+        "export_id": "82072d2c-20d5-4e04-a363-a51f8c3dd217",
+        "sha256": "193eab223eb2d1c50255c76496a092d96b6f96c68658913d5a1073c3cf949634",
+        "exact_ordered_paragraphs_and_cells": 1854,
+        "exact_embedded_image_hashes": 21,
+        "reference_targets": 2,
+        "external_links_match_frozen_targets": true,
+        "country_change_only_in_v2": true,
+        "extraction_includes_hyperlinks_breaks_tabs": true
+      },
+      {
+        "version": 2,
+        "snapshot_id": "59ed7697-785c-4b39-a41b-7a1a1bea4aab",
+        "export_id": "4c4688bc-1cca-43f5-9661-72eaf8e5f882",
+        "sha256": "863228307bc06e87213726c039950f389fb7d25e3d87274e84d5b9b96dbc491e",
+        "exact_ordered_paragraphs_and_cells": 1854,
+        "exact_embedded_image_hashes": 21,
+        "reference_targets": 2,
+        "external_links_match_frozen_targets": true,
+        "country_change_only_in_v2": true,
+        "extraction_includes_hyperlinks_breaks_tabs": true
+      }
+    ],
+    "evidence": "qa/round7/browser-01/download-verification.json"
+  },
+  "docx_visual": {
+    "status": "layout_passed_analytical_finding_open",
+    "evidence": "qa/round7/docx-visual-acceptance.json",
+    "full_report_pages_inspected": 27,
+    "rich_reference_pages_inspected": 3,
+    "renderer": "Microsoft Word 16.0.20430.20146 through fresh pywin32 DispatchEx and Poppler 140 DPI",
+    "renderer_helper_version": "503bbc8ae7b1edc7761bb93ae6306ed537665201",
+    "render_receipts": [
+      "qa/round7/render-full-python/render.json",
+      "qa/round7/render-rich-python-final/render.json"
+    ],
+    "user_word_preserved": true,
+    "live_final_document": "not_run",
+    "compatibility_matrix": false
+  },
+  "analytical_findings": [
+    {
+      "id": "P12-ANALYTICAL-01",
+      "status": "open_scope_decision_requested",
+      "discovered_by": "Actual final browser DOCX page inspection",
+      "example_page": "qa/round7/render-full-python/page-16.png",
+      "metric": "assortment.breadth",
+      "raw_mean": 4.36,
+      "raw_unit": "score",
+      "formula": "1.0 - mean_raw_value for higher_is_better",
+      "displayed_adverse_percent": -336.0,
+      "source": "backend/app/services/mfi_drafter/analysis.py:1940",
+      "projection": "backend/app/services/mfi_drafter/coverage.py:146",
+      "derivation_identical_to_round6_and_pinned_reference": true,
+      "derivation_sha256": "f0a717f899f3e894b061e35cfcec2bd409f272642bb505d1d3d80282b378fe11",
+      "impact": "A score/count is not a probability; negative derived percentages are not valid adverse rates. Exact pinned parity does not establish analytical validity.",
+      "preserved": "No quantitative outputs, confirmed text, frozen evidence or historical report was changed.",
+      "decision_needed": "Explicit scope decision before changing inherited analytical derivation and affected pinned parity expectations; corrected outputs require a versioned fresh preparation.",
+      "user_followup": "User asked whether original drafter also has the error; matching original calculation and annex confirmed. No correction authorization yet."
+    }
+  ],
+  "controlled_measurements": {
+    "evidence": "qa/round7/browser-01/controlled-measurements.json",
+    "category": "synthetic_controlled_not_live_capacity",
+    "assessment": {
+      "units_by_kind": {
+        "dimension": 9,
+        "market": 2,
+        "country_context": 1,
+        "executive_summary": 1
+      },
+      "input_bytes": 53739,
+      "unit_count": 13
+    },
+    "sources": [
+      {
+        "provider": "reliefweb",
+        "status": "succeeded",
+        "attempt": 1,
+        "retained": 1,
+        "quality_counts": {
+          "full_text": 1
+        }
+      },
+      {
+        "provider": "seerist",
+        "status": "succeeded",
+        "attempt": 2,
+        "retained": 1,
+        "quality_counts": {
+          "full_text": 1
+        }
+      }
+    ],
+    "context_batches": 1,
+    "recorded_calls": 17,
+    "fixture_known_usage": {
+      "input_tokens": 7765,
+      "output_tokens": 2000,
+      "latency_ms": 16
+    },
+    "unknown_usage_calls": {
+      "input_tokens": 1,
+      "output_tokens": 1,
+      "latency_ms": 1
+    },
+    "edits": {
+      "deliberate_analyst_edit_count": null,
+      "working_revision_count": 22,
+      "rewrite_commands": 1,
+      "reopen_commands": 2,
+      "confirmations": 16
+    },
+    "storage": {
+      "domain_bytes": 3792896,
+      "checkpoint_bytes": 999424,
+      "artifact_bytes": 9477339,
+      "artifact_files": 381,
+      "other_bytes": 1129106
+    },
+    "human_review_seconds": null,
+    "deliberate_analyst_edits": null,
+    "storage_scope": "Whole multi-session browser data root; final occupancy, not measured growth.",
+    "limitations": [
+      "Known usage is a lower bound when any call receipt lacks usage; uncertain requests may be billable.",
+      "Operation wall time excludes human review and includes local work/provider waiting. SDK latency is separate.",
+      "Human-origin revisions include autosaves and confirmations; deliberate edit count and review time require the analyst trial log.",
+      "Storage is entire data-root occupancy at observation; compare before/after snapshots for growth.",
+      "No price estimate, SLA or semantic quality assessment is inferred."
+    ]
+  },
+  "live_trial": {
+    "status": "waiting_for_real_input_and_private_configuration",
+    "category": "live_trial_preparation_only",
+    "input_csv": "not_uploaded",
+    "selected_markets": "to_establish_from_real_assessment_with_user",
+    "source_period": "to_establish_with_user",
+    "private_configuration": "user_will_restore_before_trial; no readiness confirmation yet",
+    "analyst": "actual reviewer and decisions still required",
+    "live_calls_this_round": 0,
+    "entry_point": "backend/.venv/Scripts/python scripts/local_mvp.py start --run-root qa/round7/live-01",
+    "runbook": "specs/p12-local-acceptance.md",
+    "planned_outputs": [
+      "initial full reviewed snapshot and export",
+      "requested rewrite with separate comment",
+      "substantive reopen and affected re-review",
+      "fresh separately confirmed executive summary",
+      "updated snapshot/export retaining original history",
+      "actual final DOCX render/semantic review",
+      "read-only observed metrics plus separate human review log"
+    ],
+    "m3": "pending"
+  },
+  "m3_blockers": [
+    "P12-ANALYTICAL-01: inherited negative subsection adverse rates; correction scope unresolved",
+    "Representative real processed CSV not yet uploaded; markets/source period to establish",
+    "Private configuration restoration promised, readiness not confirmed",
+    "Complete actual Gemini/Seerist/ReliefWeb report/rewrite/reopen journey not run",
+    "Actual analyst decisions, final live DOCX review and live measurements unavailable"
+  ],
+  "requirements_integrity": {
+    "spec_sha256": "e13dacdf0862080ba3901be448c671ca7257a077ee981d55da53c6bc8cf1da11",
+    "approved_plan_work_items_unchanged": 123,
+    "locks_unchanged": true
+  }
+}
