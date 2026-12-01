@@ -168,7 +168,7 @@ Return JSON with events:
       "statement": "Brief description (Who, What, Where)",
       "location": "City or Region",
       "date": "YYYY-MM-DD",
-      "source_ids": ["doc_id"]
+      "source_ids": ["S1"]
     }}
   ]
 }}"""

@@ -16,7 +16,7 @@ from app.services.mfi_drafter.preparation_service import json_artifact, publish_
 from app.services.mfi_drafter.report_models import ReportDocument
 from app.services.mfi_drafter.review_flow import accepted, verified_revision
 from app.services.mfi_drafter.revisions import new_operation
-from app.shared.documents.rich_text.codec import validate_citations
+from app.shared.documents.rich_text.codec import source_ids, validate_citations
 from app.shared.persistence.ports import ArtifactScope, StorageConflict, StorageError
 from app.shared.persistence.records import record, require, update
 
@@ -191,6 +191,16 @@ def assemble(deps, session_id, command):
                 "Open the saved report or retry its failed operation",
                 session,
             )
+        cited_ids = {
+            sid
+            for item in units
+            for sid in source_ids(
+                s.TextRevision.model_validate(
+                    require(tx, "revisions", item.confirmation.revision_id)
+                ).document
+            )
+        }
+        cited_citations = tuple(c for c in evidence.citations if c.source_id in cited_ids)
         inputs = s.ReportInputs(
             snapshot_id=uuid4(),
             session_id=session.session_id,
@@ -205,7 +215,7 @@ def assemble(deps, session_id, command):
             analytical_version=session.analytical_version,
             units=units,
             preparation=prep,
-            citations=evidence.citations,
+            citations=cited_citations,
             limitations=evidence.limitations,
             identity_sha256=identity,
             created_at=now(),
@@ -521,14 +531,14 @@ def status(deps, session_id, cursor="", limit=20):
         ):
             blocking = "assembly_retry_required"
         return s.ReportStatus(
-            retry_operations=retries,
+            retry_operations=tuple(s.to_public_operation(v) for v in retries),
             eligible=blocking is None,
             blocking_reason=blocking,
             current_snapshot_id=current_id,
             outputs=outputs,
             next_cursor=page[-1]["snapshot_id"] if len(page) == limit else None,
-            active_operation=s.Operation.model_validate(
-                require(tx, "operations", session.active_operation_id)
+            active_operation=s.to_public_operation(
+                s.Operation.model_validate(require(tx, "operations", session.active_operation_id))
             )
             if session.active_operation_id
             else None,

@@ -102,6 +102,15 @@ class ContextStatus(Record):
     result_summary: ContextResult | None = None
 
 
+class PublicContextStatus(Record):
+    session_id: UUID
+    revision: RevisionNumber = 0
+    status: Literal[
+        "pending", "running", "succeeded", "limited", "failed", "unavailable", "integrated_drafting"
+    ] = "pending"
+    failure_code: str | None = None
+
+
 class ContextCall(Record):
     failure_diagnostic: ModelFailureDiagnostic | None = None
     session_id: UUID

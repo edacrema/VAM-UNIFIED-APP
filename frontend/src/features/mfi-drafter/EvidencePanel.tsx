@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from "react";
+import { artifactUrl, type Schema } from "../../api/workspace";
 import {
-  artifactUrl,
-  read,
-  sessionPath,
-  type Schema,
-} from "../../api/workspace";
+  formatSourceCardMeta,
+  type PublicSourceLike,
+} from "../../shared-ui/sourceFormat";
 
 type Props = {
   session: string;
-  evidence: Schema["EvidenceManifest"] | null;
-  sources: Schema["SourceState"] | null;
+  evidence: Schema["PublicEvidenceManifest"] | null;
+  sources: Schema["PublicSourceState"] | null;
   preparation: Schema["AnalyticalPreparation"] | null;
   unitId?: string | null;
   selectedSource: string | null;
   onSource: (id: string) => void;
 };
+
 function values(value: unknown, path = ""): Array<[string, string]> {
   if (value === null || typeof value !== "object")
     return [[path, String(value)]];
@@ -24,6 +24,7 @@ function values(value: unknown, path = ""): Array<[string, string]> {
     )
     .flatMap(([key, v]) => values(v, path ? `${path} · ${key}` : key));
 }
+
 export default function EvidencePanel({
   session,
   evidence,
@@ -35,42 +36,45 @@ export default function EvidencePanel({
 }: Props) {
   const [tab, setTab] = useState("charts");
   const [all, setAll] = useState(false);
-  const [article, setArticle] = useState<Schema["ArticleDetail"] | null>(null);
   const [data, setData] = useState<unknown>(null);
   const [error, setError] = useState("");
-  const focus = useRef<HTMLHeadingElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
   const mapping = evidence?.relevance?.find((m) => m.unit_id === unitId);
-  const articles = (
-    evidence?.source_outcomes ??
-    sources?.outcomes ??
-    []
-  ).flatMap((o) => o.sources ?? []);
+  const sourceItems: Array<PublicSourceLike & { source_id: string }> =
+    evidence?.citations ??
+    (evidence?.source_outcomes ?? sources?.outcomes ?? []).flatMap(
+      (o) => o.sources ?? [],
+    );
+  const visibleSources = sourceItems.filter(
+    (a) =>
+      all ||
+      !unitId ||
+      mapping?.source_ids?.includes(a.source_id) ||
+      a.source_id === selectedSource,
+  );
   const figures = (evidence?.figures ?? []).filter(
     (f) => all || !unitId || mapping?.figure_ids?.includes(f.figure_id),
   );
-  const findings = (evidence?.findings ?? []).filter(
-    (f) => all || !unitId || mapping?.finding_ids?.includes(f.finding_id),
-  );
+
   useEffect(() => {
     if (!selectedSource) return;
-    let alive = true;
-    void read<"ArticleDetail">(
-      sessionPath(session) + "/articles/" + selectedSource,
-    )
-      .then((v) => {
-        if (alive) {
-          setArticle(v);
-          setTab("sources");
-          focus.current?.focus();
-        }
-      })
-      .catch((e) => {
-        if (alive) setError(String(e));
-      });
-    return () => {
-      alive = false;
-    };
-  }, [session, selectedSource]);
+    setTab("sources");
+  }, [selectedSource]);
+
+  useEffect(() => {
+    if (tab !== "sources" || !selectedSource) return;
+    const cards =
+      listRef.current?.querySelectorAll<HTMLElement>("[data-source-id]");
+    const card = Array.from(cards ?? []).find(
+      (el) => el.dataset.sourceId === selectedSource,
+    );
+    if (!card) return;
+    card.scrollIntoView?.({ block: "nearest" });
+    const link = card.querySelector<HTMLAnchorElement>("[data-source-link]");
+    (link ?? card).focus();
+  }, [tab, selectedSource, visibleSources.length]);
+
   async function chartData(id: string) {
     try {
       const response = await fetch(artifactUrl(session, id), {
@@ -83,11 +87,10 @@ export default function EvidencePanel({
       setError(String(e));
     }
   }
+
   return (
     <aside className="panel evidence-panel" aria-label="Frozen evidence">
-      <h2 ref={focus} tabIndex={-1}>
-        Evidence
-      </h2>
+      <h2 tabIndex={-1}>Evidence</h2>
       <p>
         {evidence
           ? `Frozen version ${evidence.evidence_version_id.slice(0, 8)}`
@@ -102,13 +105,9 @@ export default function EvidencePanel({
         All evidence
       </label>
       <div className="toolbar" role="group" aria-label="Evidence views">
-        {["charts", "sources", "findings"].map((t) => (
+        {["charts", "sources"].map((t) => (
           <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
-            {t === "charts"
-              ? "Charts and values"
-              : t === "sources"
-                ? "Articles"
-                : "Context findings"}
+            {t === "charts" ? "Charts and values" : "Sources"}
           </button>
         ))}
       </div>
@@ -192,89 +191,44 @@ export default function EvidencePanel({
         </>
       )}
       {tab === "sources" && (
-        <>
-          {!articles.length && (
+        <div className="stack" ref={listRef}>
+          {!sourceItems.length && (
             <p>
-              No accepted source articles. See the recorded source outcomes and
+              No accepted sources. See the recorded source outcomes and
               limitations.
             </p>
           )}
-          {articles
-            .filter(
-              (a) =>
-                all ||
-                !unitId ||
-                mapping?.source_ids?.includes(a.source_id) ||
-                a.source_id === selectedSource,
-            )
-            .map((a) => (
-              <button key={a.source_id} onClick={() => onSource(a.source_id)}>
-                {a.title} · {a.provider} ·{" "}
-                {a.quality === "metadata_only"
-                  ? "Metadata only"
-                  : "Usable text"}
-              </button>
-            ))}
-          {article && (
-            <section aria-label="Source article">
-              <h3>{article.source.title}</h3>
-              <p>
-                {article.source.provider} · Published{" "}
-                {article.source.published_date ?? "unknown"} · Retrieved{" "}
-                {article.source.retrieved_at}
-              </p>
-              <p>
-                {article.source.quality} ·{" "}
-                {(article.source.quality_limitations ?? []).join("; ")}
-              </p>
-              {article.source.url && (
-                <a href={article.source.url} target="_blank" rel="noreferrer">
-                  Original source
-                </a>
-              )}
-              <p className="article-text">
-                {article.content ??
-                  "Metadata only: no body was available for analysis."}
-              </p>
-            </section>
-          )}
-        </>
-      )}
-      {tab === "findings" && (
-        <>
-          <p>
-            AI context interpretation. Compare each finding with its supporting
-            source passages and recorded limitations before accepting the
-            narrative.
-          </p>
-          {!findings.length && (
-            <p>
-              No relevant context findings. Empty or limited evidence does not
-              establish contextual causes.
-            </p>
-          )}
-          {findings.map((f) => (
-            <section key={f.finding_id}>
-              <h3>{f.statement}</h3>
-              <p>
-                {f.evidence_role} · {f.geographic_scope}
-              </p>
-              <p>{f.relevance_reason}</p>
-              {f.supporting_passages?.map((p, i) => (
-                <blockquote key={i}>
-                  {p.quote}
-                  <button onClick={() => onSource(p.source_id)}>
-                    Open supporting source
-                  </button>
-                  <small>{p.locator}</small>
-                </blockquote>
-              ))}
-              <p>
-                {f.limitations?.join("; ")} {f.contradictions?.join("; ")}
-              </p>
-            </section>
-          ))}
-        </>
+          {visibleSources.map((a) => {
+            const selected = a.source_id === selectedSource;
+            const subtitle = formatSourceCardMeta(a);
+            return (
+              <section
+                key={a.source_id}
+                className="source-card"
+                data-source-id={a.source_id}
+                data-selected={selected ? "true" : undefined}
+                aria-current={selected ? "true" : undefined}
+                tabIndex={-1}
+                onClick={() => onSource(a.source_id)}
+              >
+                <h3>{a.label ? `[${a.label}] ${a.title}` : a.title}</h3>
+                {subtitle && <p>{subtitle}</p>}
+                {a.url && (
+                  <p>
+                    <a
+                      data-source-link
+                      href={a.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Open source
+                    </a>
+                  </p>
+                )}
+              </section>
+            );
+          })}
+        </div>
       )}
     </aside>
   );

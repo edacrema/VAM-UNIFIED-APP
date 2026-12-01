@@ -201,20 +201,18 @@ def test_source_outcomes_interrupt_reads_and_continue(analytical_seed, rw, sr):
         "failed" if v == "failed" else "no_results" if v == "empty" else "succeeded"
         for v in (rw, sr)
     ]
-    configuration = state["outcomes"][1]["configuration"]
+    assert "configuration" not in state["outcomes"][1]
+    assert client.get(base + "/articles").status_code == 404
+    internal_state = read_sources(deps, UUID(sid))
+    configuration = internal_state.outcomes[1].configuration
     assert configuration["api_contract"] == "seerist-content-search-v2"
     assert configuration["content_type"] == "Analysis"
     assert configuration["authentication"] == "bearer"
     assert "synthetic-key" not in json.dumps(configuration)
-    retained = client.get(base + "/articles").json()["articles"]
-    for source in retained:
-        detail = client.get(base + "/articles/" + source["source_id"])
-        assert detail.status_code == 200
-        assert bool(detail.json()["content"]) == (source["quality"] == "full_text")
-        assert (
-            client.get(f"/api/v1/mfi/sessions/{uuid4()}/articles/{source['source_id']}").status_code
-            == 404
-        )
+    for outcome in internal_state.outcomes:
+        for source in outcome.sources:
+            assert (source.article is not None) == (source.quality == "full_text")
+            assert client.get(base + f"/articles/{source.source_id}").status_code == 404
     if "failed" in (rw, sr):
         session = client.get(base).json()
         assert (
@@ -260,8 +258,10 @@ def test_selective_retry_and_stale_duplicate_decisions(analytical_seed):
     assert client.post(base + "/context-decision", json=command2).status_code == 202
     deps.executor.run_once()
     assert len(calls(root, "reliefweb")) == 1
+    from app.services.mfi_drafter.source_schemas import to_public_source_state
+
     state = read_sources(deps, UUID(sid))
-    assert state.outcomes[0].model_dump(mode="json") == good
+    assert to_public_source_state(state).outcomes[0].model_dump(mode="json") == good
     assert state.outcomes[1].attempt == 3
     assert len({a.source_id for o in state.outcomes for a in o.sources}) == 2
 
@@ -343,7 +343,7 @@ def test_actual_source_restart_boundaries(analytical_seed, boundary):
     assert process3.wait(45) == 0
     assert client.post(base + "/context-decision", json=command).json()["replayed"]
     assert len(calls(root, "reliefweb")) == (2 if boundary == "article_written" else 1)
-    assert client.get(base + "/articles").json()["articles"]
+    assert any(o["sources"] for o in client.get(base + "/sources").json()["outcomes"])
 
 
 @pytest.mark.parametrize("provider", ["reliefweb", "seerist"])

@@ -1,6 +1,7 @@
-"""Live outputs of a report run: previews shown while it runs (tables of rows, documents) and their downloads.
+"""Live outputs of a report run: previews shown while it runs (tables of numerical rows and sanitized source metadata).
 
-The downloads are the run's artifacts (report_runs.add_run_artifact); the previews go into the run's live_outputs.
+Quantitative table downloads are registered as run artifacts (report_runs.add_run_artifact).
+Externally retrieved context documents NEVER register text/JSON download artifacts or emit text excerpts.
 """
 from __future__ import annotations
 
@@ -9,13 +10,21 @@ import io
 import json
 import re
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Sequence
+from typing import Any, Dict, List, Mapping, Sequence
 
 from .report_runs import add_run_artifact
 
-_MAX_EXCERPT_CHARS = 320
 _MAX_PREVIEW_ROWS = 50
 _MAX_PREVIEW_COLUMNS = 12
+_PUBLIC_DOCUMENT_KEYS = (
+    "source_id",
+    "label",
+    "provider",
+    "title",
+    "source",
+    "published_date",
+    "url",
+)
 
 
 def utc_timestamp() -> str:
@@ -92,6 +101,18 @@ def build_document_live_output(
     }
 
 
+def build_public_document_items(
+    documents: Sequence[Mapping[str, Any]],
+) -> List[Dict[str, Any]]:
+    """Strip any non-public fields so live document previews expose only allowed metadata."""
+    items: List[Dict[str, Any]] = []
+    for document in documents:
+        if not isinstance(document, Mapping):
+            continue
+        items.append({key: document.get(key) for key in _PUBLIC_DOCUMENT_KEYS})
+    return items
+
+
 def create_table_artifacts(
     *,
     run_id: str,
@@ -121,71 +142,6 @@ def create_table_artifacts(
             content=csv_bytes,
         ),
     ]
-
-
-def create_document_previews_with_artifacts(
-    *,
-    run_id: str,
-    service_slug: str,
-    source_slug: str,
-    documents: Sequence[Dict[str, Any]],
-) -> List[Dict[str, Any]]:
-    previews: List[Dict[str, Any]] = []
-    for idx, document in enumerate(documents, start=1):
-        if not isinstance(document, dict):
-            continue
-        doc_id = str(document.get("doc_id") or f"{source_slug}_{idx}")
-        safe_stem = safe_file_stem(f"{source_slug}-{doc_id}")
-        json_artifact = _register_artifact(
-            run_id=run_id,
-            service_slug=service_slug,
-            label=f"{doc_id} JSON",
-            mime_type="application/json",
-            file_name=f"{safe_stem}.json",
-            content=json.dumps(_json_safe(document), ensure_ascii=False, indent=2).encode("utf-8"),
-        )
-        text_artifact = _register_artifact(
-            run_id=run_id,
-            service_slug=service_slug,
-            label=f"{doc_id} TXT",
-            mime_type="text/plain",
-            file_name=f"{safe_stem}.txt",
-            content=document_to_text(document).encode("utf-8"),
-        )
-        previews.append(
-            {
-                "doc_id": doc_id,
-                "title": str(document.get("title") or doc_id),
-                "date": str(document.get("date") or ""),
-                "url": str(document.get("url") or ""),
-                "source": str(document.get("source") or ""),
-                "excerpt": excerpt_text(document.get("content") or document.get("title") or ""),
-                "download_json_path": json_artifact["download_path"],
-                "download_json_file_name": json_artifact["file_name"],
-                "download_text_path": text_artifact["download_path"],
-                "download_text_file_name": text_artifact["file_name"],
-            }
-        )
-    return previews
-
-
-def document_to_text(document: Dict[str, Any]) -> str:
-    lines = [
-        f"Title: {document.get('title') or ''}",
-        f"Source: {document.get('source') or ''}",
-        f"Date: {document.get('date') or ''}",
-        f"URL: {document.get('url') or ''}",
-        "",
-        str(document.get("content") or ""),
-    ]
-    return "\n".join(lines).strip() + "\n"
-
-
-def excerpt_text(text: Any, *, max_chars: int = _MAX_EXCERPT_CHARS) -> str:
-    value = str(text or "").strip()
-    if len(value) <= max_chars:
-        return value
-    return value[: max_chars - 1].rstrip() + "…"
 
 
 def rows_to_csv_bytes(rows: Sequence[Dict[str, Any]]) -> bytes:

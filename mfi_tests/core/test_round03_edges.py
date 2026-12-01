@@ -174,8 +174,13 @@ def test_identical_body_on_different_urls_is_identified_as_duplicate_material(an
         ]
     assert deps.executor.run_once()
     assert client.get(base).json()["status"] == "ready_for_drafting"
-    articles = client.get(base + "/articles").json()["articles"]
-    assert len(articles) == 2
-    assert articles[0]["article"]["sha256"] == articles[1]["article"]["sha256"]
-    detail = client.get(base + "/articles/" + articles[0]["source_id"]).json()
-    assert detail["duplicate_source_ids"] == [articles[1]["source_id"]]
+    assert client.get(base + "/articles").status_code == 404
+    from uuid import UUID
+
+    from app.services.mfi_drafter.source_service import articles as state_articles
+    from app.services.mfi_drafter.source_service import read_sources
+
+    retained = state_articles(read_sources(deps, UUID(sid)))
+    assert len(retained) == 2
+    assert retained[0].article.sha256 == retained[1].article.sha256
+    assert retained[0].material_key == retained[1].material_key

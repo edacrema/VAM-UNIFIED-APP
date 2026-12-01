@@ -8,10 +8,10 @@ from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, Up
 from app.services.mfi_drafter import schemas as s
 from app.services.mfi_drafter import service
 from app.services.mfi_drafter.analytical_schemas import MFIAssessmentProfile
-from app.services.mfi_drafter.context_schemas import ContextStatus
+from app.services.mfi_drafter.context_schemas import PublicContextStatus
 from app.services.mfi_drafter.preparation import AnalyticalPreparation, FigureList
 from app.services.mfi_drafter.runtime import MfiRuntime
-from app.services.mfi_drafter.source_schemas import ArticleDetail, ArticleList, SourceState
+from app.services.mfi_drafter.source_schemas import PublicSourceState
 from app.services.mfi_drafter.workspace import RelevanceView, UnitPlan
 
 ERRORS = {status: {"model": s.ErrorResponse} for status in (404, 409, 413, 422, 501, 503)}
@@ -123,7 +123,7 @@ def list_figures(
 
 @router.get(
     "/sessions/{session_id}/evidence",
-    response_model=s.EvidenceManifest,
+    response_model=s.PublicEvidenceManifest,
     operation_id="getEvidence",
     openapi_extra=ROUND3,
 )
@@ -133,7 +133,7 @@ def get_evidence(session_id: UUID, deps: Deps):
 
 @router.get(
     "/sessions/{session_id}/context",
-    response_model=ContextStatus,
+    response_model=PublicContextStatus,
     operation_id="getContext",
     openapi_extra=ROUND3,
 )
@@ -254,7 +254,7 @@ def continue_preparation(session_id: UUID, command: s.Command, deps: Deps):
 
 @router.get(
     "/sessions/{session_id}/sources",
-    response_model=SourceState,
+    response_model=PublicSourceState,
     operation_id="getSources",
     openapi_extra=ROUND3,
 )
@@ -263,33 +263,8 @@ def get_sources(session_id: UUID, deps: Deps):
 
 
 @router.get(
-    "/sessions/{session_id}/articles",
-    response_model=ArticleList,
-    operation_id="listArticles",
-    openapi_extra=ROUND3,
-)
-def list_articles(
-    session_id: UUID,
-    deps: Deps,
-    cursor: Annotated[int, Query(ge=0)] = 0,
-    limit: Annotated[int, Query(ge=1, le=100)] = 20,
-):
-    return service.list_articles(session_id, deps, cursor, limit)
-
-
-@router.get(
-    "/sessions/{session_id}/articles/{source_id}",
-    response_model=ArticleDetail,
-    operation_id="getArticle",
-    openapi_extra=ROUND3,
-)
-def get_article(session_id: UUID, source_id: UUID, deps: Deps):
-    return service.get_article(session_id, source_id, deps)
-
-
-@router.get(
     "/sessions/{session_id}/operations/{operation_id}",
-    response_model=s.Operation,
+    response_model=s.PublicOperation,
     operation_id="getOperation",
     openapi_extra=IMPLEMENTED,
 )

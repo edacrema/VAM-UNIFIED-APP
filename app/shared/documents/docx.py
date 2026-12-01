@@ -15,10 +15,14 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 from docx import Document
 from docx.enum.style import WD_STYLE_TYPE
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.opc.constants import RELATIONSHIP_TYPE
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 from docx.shared import Inches, Pt, RGBColor
+from docx.text.run import Run
 
+from app.shared.context.articles.models import format_reference_line
+from app.shared.context.news import normalize_public_reference
 from .blocks import ReportBlock
 
 HEADING_ROLES = {"title", "major_section", "subsection", "minor_heading"}
@@ -323,34 +327,46 @@ def render_docx(
                 heading.paragraph_format.keep_with_next = True
             else:
                 doc.add_heading(labels.references, level=2)
-            for ref in refs:
+            for idx, ref in enumerate(refs, start=1):
                 if not isinstance(ref, dict):
                     continue
 
-                doc_id = str(ref.get("doc_id", "")).strip()
-                source = str(ref.get("source", "")).strip()
-                date = str(ref.get("date", "")).strip()
-                title = str(ref.get("title", "")).strip()
-                url = str(ref.get("url", "")).strip()
-
-                parts: List[str] = []
-                if doc_id:
-                    parts.append(f"[{doc_id}]")
-                if source:
-                    parts.append(source)
-                if date:
-                    parts.append(f"({date})")
-                if title:
-                    parts.append(title)
-
+                pub = normalize_public_reference(ref, index=idx)
+                line = format_reference_line(
+                    pub["label"],
+                    pub["title"],
+                    pub["source"],
+                    pub["provider"],
+                    pub["published_date"],
+                )
                 paragraph = doc.add_paragraph(
-                    " ".join(parts).strip(),
-                    style="List Number",
+                    line,
+                    style=styles["body"] if styles else None,
                 )
                 if styles:
-                    paragraph.paragraph_format.space_after = Pt(2)
+                    paragraph.paragraph_format.keep_together = True
+                    paragraph.paragraph_format.space_after = Pt(4)
+                url = pub.get("url")
                 if url:
-                    doc.add_paragraph(url, style=styles["body"] if styles else None)
+                    paragraph.add_run("\n")
+                    link = OxmlElement("w:hyperlink")
+                    link.set(
+                        qn("r:id"),
+                        paragraph.part.relate_to(
+                            url,
+                            RELATIONSHIP_TYPE.HYPERLINK,
+                            is_external=True,
+                        ),
+                    )
+                    run = OxmlElement("w:r")
+                    properties = OxmlElement("w:rPr")
+                    color = OxmlElement("w:color")
+                    color.set(qn("w:val"), "006B70")
+                    properties.append(color)
+                    run.append(properties)
+                    Run(run, paragraph).text = url
+                    link.append(run)
+                    paragraph._p.append(link)
             continue
 
         if block.type == "table":

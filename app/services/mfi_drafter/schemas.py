@@ -157,6 +157,7 @@ class SourceRecord(Record):
     provider: Literal["seerist", "reliefweb"]
     provider_document_id: Nonempty
     title: Nonempty
+    source: Nonempty = "ReliefWeb"
     url: SafeUrl | None
     published_date: date | None
     retrieved_at: AwareDatetime
@@ -171,6 +172,16 @@ class SourceRecord(Record):
         if self.quality == "full_text" and self.article is None:
             raise ValueError("Full-text source requires stored article content")
         return self
+
+
+class PublicSource(Record):
+    source_id: UUID
+    label: str = Field(pattern=r"^S[1-9][0-9]*$")
+    provider: Literal["seerist", "reliefweb"]
+    title: Nonempty
+    source: Nonempty
+    published_date: date | None = None
+    url: SafeUrl | None = None
 
 
 class SourceOutcome(Record):
@@ -270,6 +281,24 @@ class RelevanceMapping(Record):
     artifact_ids: tuple[UUID, ...] = ()
 
 
+class PublicRelevanceMapping(Record):
+    unit_id: UUID
+    source_ids: tuple[UUID, ...] = ()
+    figure_ids: tuple[str, ...] = ()
+    artifact_ids: tuple[UUID, ...] = ()
+
+
+class PublicSourceOutcome(Record):
+    outcome_id: UUID
+    revision: RevisionNumber
+    provider: Literal["seerist", "reliefweb"]
+    status: Literal["succeeded", "no_results", "failed"]
+    attempt: int = Field(ge=1)
+    completed_at: AwareDatetime
+    sources: tuple[PublicSource, ...] = ()
+    diagnostic_code: str | None = None
+
+
 class EvidenceManifest(Record):
     evidence_version_id: UUID
     session_id: UUID
@@ -357,6 +386,25 @@ class EvidenceManifest(Record):
             if any(not set(m.artifact_ids) <= artifact_ids for m in self.relevance):
                 raise ValueError("Relevance mapping references an unknown artifact")
         return self
+
+
+class PublicEvidenceManifest(Record):
+    evidence_version_id: UUID
+    session_id: UUID
+    created_at: AwareDatetime
+    input_sha256: Sha256
+    analytical_profile: ArtifactRef
+    analytical_version: Nonempty
+    source_outcomes: tuple[PublicSourceOutcome, ...]
+    figures: tuple[FigureEvidence, ...] = ()
+    numerical_tables: tuple[ArtifactRef, ...] = ()
+    relevance: tuple[PublicRelevanceMapping, ...] = ()
+    preparation: PreparationChecks
+    acknowledged_failures: tuple[AcknowledgedFailure, ...] = ()
+    citations: tuple[SourceCitation, ...] = ()
+    limitations: tuple[str, ...] = ()
+    context_policy: Literal["preanalysis-v1", "integrated-drafting-v1"] = "integrated-drafting-v1"
+    unit_plan: tuple[ReviewUnit, ...] = ()
 
 
 class TextRevision(Record):
@@ -449,6 +497,43 @@ class Operation(Record):
         if self.status == "succeeded" and not self.ended_at:
             raise ValueError("Succeeded operation requires completion timestamp")
         return self
+
+
+class PublicOperation(Record):
+    failure_diagnostic: ModelFailureDiagnostic | None = None
+    report_snapshot_id: UUID | None = None
+    report_job_id: UUID | None = None
+    review_action_id: UUID | None = None
+    revision: RevisionNumber = 0
+    operation_id: UUID
+    session_id: UUID
+    request_id: UUID
+    kind: Literal[
+        "prepare",
+        "preparation_continue",
+        "context_retry",
+        "draft",
+        "rewrite",
+        "confirm",
+        "reopen",
+        "assemble",
+        "export",
+    ]
+    expected_session_revision: RevisionNumber
+    unit_id: UUID | None = None
+    expected_unit_revision: RevisionNumber | None = None
+    evidence_version_id: UUID | None = None
+    dependencies: tuple[RevisionRef, ...] = ()
+    status: Literal[
+        "pending", "running", "awaiting_human", "succeeded", "failed", "uncertain", "obsolete"
+    ]
+    attempt: int = Field(ge=1)
+    retry_of: UUID | None = None
+    started_at: AwareDatetime | None = None
+    ended_at: AwareDatetime | None = None
+    deadline: AwareDatetime | None = None
+    failure_class: str | None = None
+    external_started: bool = False
 
 
 class ModelSettingsSnapshot(Record):
@@ -563,8 +648,8 @@ class ReportStatus(Record):
     current_snapshot_id: UUID | None = None
     outputs: tuple[ReportOutput, ...]
     next_cursor: str | None = None
-    active_operation: Operation | None = None
-    retry_operations: tuple[Operation, ...] = ()
+    active_operation: PublicOperation | None = None
+    retry_operations: tuple[PublicOperation, ...] = ()
 
 
 class ReportPreview(Record):
@@ -713,7 +798,7 @@ class SessionList(Record):
 
 
 class SessionOperations(Record):
-    operations: tuple[Operation, ...]
+    operations: tuple[PublicOperation, ...]
     next_cursor: str | None = None
 
 
@@ -755,3 +840,97 @@ class ContractCatalog(Record):
     operation: Operation
     prompt_call: PromptCallRecord
     snapshot: ReportSnapshot
+
+
+def to_public_source_outcomes(
+    outcomes: tuple[SourceOutcome, ...],
+    citations: tuple[SourceCitation, ...] = (),
+) -> tuple[PublicSourceOutcome, ...]:
+    labels_by_id = {c.source_id: c.label for c in citations}
+    counter = 0
+    result: list[PublicSourceOutcome] = []
+    for outcome in outcomes:
+        public_sources: list[PublicSource] = []
+        for item in outcome.sources:
+            counter += 1
+            label = labels_by_id.get(item.source_id) or f"S{counter}"
+            public_sources.append(
+                PublicSource(
+                    source_id=item.source_id,
+                    label=label,
+                    provider=item.provider,
+                    title=item.title,
+                    source=item.source,
+                    published_date=item.published_date,
+                    url=item.url,
+                )
+            )
+        result.append(
+            PublicSourceOutcome(
+                outcome_id=outcome.outcome_id,
+                revision=outcome.revision,
+                provider=outcome.provider,
+                status=outcome.status,
+                attempt=outcome.attempt,
+                completed_at=outcome.completed_at,
+                sources=tuple(public_sources),
+                diagnostic_code=outcome.diagnostic_code,
+            )
+        )
+    return tuple(result)
+
+
+def to_public_evidence_manifest(manifest: EvidenceManifest) -> PublicEvidenceManifest:
+    return PublicEvidenceManifest(
+        evidence_version_id=manifest.evidence_version_id,
+        session_id=manifest.session_id,
+        created_at=manifest.created_at,
+        input_sha256=manifest.input_sha256,
+        analytical_profile=manifest.analytical_profile,
+        analytical_version=manifest.analytical_version,
+        source_outcomes=to_public_source_outcomes(manifest.source_outcomes, manifest.citations),
+        figures=manifest.figures,
+        numerical_tables=manifest.numerical_tables,
+        relevance=tuple(
+            PublicRelevanceMapping(
+                unit_id=m.unit_id,
+                source_ids=m.source_ids,
+                figure_ids=m.figure_ids,
+                artifact_ids=m.artifact_ids,
+            )
+            for m in manifest.relevance
+        ),
+        preparation=manifest.preparation,
+        acknowledged_failures=manifest.acknowledged_failures,
+        citations=manifest.citations,
+        limitations=manifest.limitations,
+        context_policy=manifest.context_policy,
+        unit_plan=manifest.unit_plan,
+    )
+
+
+def to_public_operation(operation: Operation) -> PublicOperation:
+    return PublicOperation(
+        failure_diagnostic=operation.failure_diagnostic,
+        report_snapshot_id=operation.report_snapshot_id,
+        report_job_id=operation.report_job_id,
+        review_action_id=operation.review_action_id,
+        revision=operation.revision,
+        operation_id=operation.operation_id,
+        session_id=operation.session_id,
+        request_id=operation.request_id,
+        kind=operation.kind,
+        expected_session_revision=operation.expected_session_revision,
+        unit_id=operation.unit_id,
+        expected_unit_revision=operation.expected_unit_revision,
+        evidence_version_id=operation.evidence_version_id,
+        dependencies=operation.dependencies,
+        status=operation.status,
+        attempt=operation.attempt,
+        retry_of=operation.retry_of,
+        started_at=operation.started_at,
+        ended_at=operation.ended_at,
+        deadline=operation.deadline,
+        failure_class=operation.failure_class,
+        external_started=operation.external_started,
+    )

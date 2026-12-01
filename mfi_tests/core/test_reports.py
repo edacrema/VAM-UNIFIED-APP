@@ -464,6 +464,10 @@ def test_rich_renderer_preserves_link_runs_citation_targets_and_list_definitions
         assert xml.xpath("//w:hyperlink/w:r/w:rPr/w:i", namespaces=ns)
         rels = archive.read("word/_rels/document.xml.rels").decode()
         assert sources[0].url in rels and "source-note?q=one%20two" in rels
+        full_text = "\n".join(actual)
+        assert "Source ID:" not in full_text
+        assert "— WFP (2026)" in full_text
+        assert "— Seerist / Control Risks (2026-01-18)" in full_text
     (root / "rich-references.docx").write_bytes(data)
     (ROOT / "qa/round6/latest-rich.json").write_text(
         json.dumps({"root": str(root)}), encoding="utf-8"

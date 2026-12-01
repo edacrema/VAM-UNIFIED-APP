@@ -5,6 +5,7 @@ import { ListItem } from "@tiptap/extension-list";
 import sample from "../../../../contracts/fixtures/editor-v1.json";
 import type { components } from "../../api/generated";
 import { proofDocx, proofRoundTrip } from "../../api/client";
+import { formatSourceCardMeta } from "../../shared-ui/sourceFormat";
 import { fromEditor, toEditor, type Source } from "./codec";
 
 const initial = sample as components["schemas"]["ProofRequest"];
@@ -372,8 +373,11 @@ export default function EditorProof() {
           </div>
           <div className="source-card" ref={sourcePanel} tabIndex={-1}>
             <h3>
-              {source.label} · {source.title}
+              [{source.label}] {source.title}
             </h3>
+            {formatSourceCardMeta(source) && (
+              <p>{formatSourceCardMeta(source)}</p>
+            )}
             <p>
               Synthetic reference for this proof. No article retrieval or
               interpretation has run.
@@ -383,7 +387,6 @@ export default function EditorProof() {
                 Open original source
               </a>
             )}
-            <p className="source-id">{source.source_id}</p>
           </div>
           <button
             disabled={busy}

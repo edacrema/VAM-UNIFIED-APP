@@ -322,7 +322,10 @@ export const report_blocks = {
         "schema_version": "1",
         "source_id": "10000000-0000-4000-8000-000000000001",
         "label": "S1",
+        "provider": "reliefweb",
         "title": "Synthetic source one with café and São José",
+        "source": "WFP",
+        "published_date": "2026-01-12",
         "url": "https://example.org/source-one"
       }
     },
@@ -333,7 +336,10 @@ export const report_blocks = {
         "schema_version": "1",
         "source_id": "10000000-0000-4000-8000-000000000002",
         "label": "S2",
+        "provider": "seerist",
         "title": "Synthetic source two with a longer title for reference wrapping",
+        "source": "Seerist / Control Risks",
+        "published_date": "2026-01-18",
         "url": "https://example.org/source-two"
       }
     }
@@ -553,14 +559,20 @@ export const proof_request = {
       "schema_version": "1",
       "source_id": "10000000-0000-4000-8000-000000000001",
       "label": "S1",
+      "provider": "reliefweb",
       "title": "Synthetic source one with café and São José",
+      "source": "WFP",
+      "published_date": "2026-01-12",
       "url": "https://example.org/source-one"
     },
     {
       "schema_version": "1",
       "source_id": "10000000-0000-4000-8000-000000000002",
       "label": "S2",
+      "provider": "seerist",
       "title": "Synthetic source two with a longer title for reference wrapping",
+      "source": "Seerist / Control Risks",
+      "published_date": "2026-01-18",
       "url": "https://example.org/source-two"
     }
   ]
@@ -2177,10 +2189,6 @@ export const failed_operation = {
   "started_at": null,
   "ended_at": "2026-10-08T12:00:00Z",
   "deadline": null,
-  "ownership_token": null,
-  "model_call_ids": [],
   "failure_class": "model_timeout",
-  "input_artifacts": [],
-  "output_artifacts": [],
   "external_started": false
-} satisfies components["schemas"]["Operation"];
+} satisfies components["schemas"]["PublicOperation"];

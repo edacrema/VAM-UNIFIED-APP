@@ -1,7 +1,7 @@
 import type { Schema } from "../../api/workspace";
 
 export function modelFailureMessage(
-  operation: Schema["Operation"] | null,
+  operation: Schema["PublicOperation"] | null,
 ): string {
   const diagnostic = operation?.failure_diagnostic;
   const category = diagnostic?.category;

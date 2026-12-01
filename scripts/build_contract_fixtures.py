@@ -136,7 +136,7 @@ fixtures = {
             latest_unit_revision=3,
         )
     ),
-    "failed_operation": s.Operation(
+    "failed_operation": s.PublicOperation(
         operation_id=identity(8),
         session_id=identity(1),
         request_id=identity(5),

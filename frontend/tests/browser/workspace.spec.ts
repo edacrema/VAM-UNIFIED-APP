@@ -147,11 +147,22 @@ test("preparation, actual evidence, durable edits, restore, exact pending confir
   const id = await setup(page);
   const editor = await review(page);
   await page.getByLabel("All evidence").check();
-  await page.getByRole("button", { name: "Articles", exact: true }).click();
-  await page.getByRole("button", { name: /Market update · reliefweb/ }).click();
   await expect(
-    page.getByRole("region", { name: "Source article" }),
-  ).toContainText("Market supplies were interrupted");
+    page.getByRole("button", { name: "Context findings" }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Sources", exact: true }).click();
+  await expect(
+    page.locator(".evidence-panel .source-card").first(),
+  ).toContainText("[S1]");
+  await expect(
+    page
+      .locator(".evidence-panel .source-card")
+      .first()
+      .getByRole("link", { name: "Open source" }),
+  ).toBeVisible();
+  await expect(page.locator(".evidence-panel")).not.toContainText(
+    "Market supplies were interrupted",
+  );
   await editor.click();
   await page.keyboard.press("Control+End");
   await page.keyboard.insertText(" Analyst saved café wording.");
@@ -446,6 +457,6 @@ test("source Retry and keyboard editing retain lists and citation atoms", async 
   await expect(citations.last()).toBeVisible();
   await citations.last().click();
   await expect(
-    page.getByRole("region", { name: "Source article" }),
-  ).toBeVisible();
+    page.locator('.evidence-panel [data-selected="true"] [data-source-link]'),
+  ).toBeFocused();
 });

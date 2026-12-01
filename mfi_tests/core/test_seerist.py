@@ -75,7 +75,13 @@ def test_post_authentication_geography_dates_keywords_and_new_response():
     article = result[0]
     assert article.title == "Market report" and article.content == "Usable body"
     assert article.published_date == date(2026, 1, 12)
-    assert article.url is None and article.event_start is None and article.event_end is None
+    assert (
+        article.url == "https://app.seerist.com/content/report-1"
+        and article.url_generated is True
+        and article.source == "Seerist"
+        and article.event_start is None
+        and article.event_end is None
+    )
     assert len(seen) == 3
     for request, terms in zip(seen, ((*ECONOMY, *TOPICS), FOCUS, ()), strict=True):
         assert request.method == "POST"
@@ -204,3 +210,31 @@ def test_missing_key_never_calls_provider():
             client.fetch(**SCOPE)
     finally:
         client.close()
+
+
+def test_partner_provider_label_encoded_content_url_and_content_hash_deduplication():
+    rows = [
+        document(
+            "alpha/1 space",
+            provider="Control Risks",
+            body="<p>Identical syndicated analysis body</p>",
+        ),
+        document(
+            "beta-2",
+            provider="Seerist",
+            body="<p>Identical syndicated analysis body</p>",
+        ),
+    ]
+    client = SeeristRetriever(
+        "synthetic",
+        transport=httpx.MockTransport(lambda request: response(request, rows)),
+        policy=SOURCE_POLICY,
+    )
+    try:
+        result = client.fetch(**SCOPE)
+    finally:
+        client.close()
+    assert len(result) == 1
+    assert result[0].url == "https://app.seerist.com/content/alpha%2F1%20space"
+    assert result[0].url_generated is True
+    assert result[0].source == "Seerist / Control Risks"

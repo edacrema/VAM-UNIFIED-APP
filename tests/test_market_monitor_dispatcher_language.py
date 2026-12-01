@@ -51,6 +51,8 @@ def test_async_run_records_the_language_and_translates_live_titles(monkeypatch, 
 
 
 def test_docx_export_uses_the_report_language():
+    from zipfile import ZipFile
+
     report_runs.create_run("run_es", service="market-monitor")
     report_runs.set_run_completed(
         "run_es",
@@ -58,16 +60,25 @@ def test_docx_export_uses_the_report_language():
             "country": "Colombia",
             "time_period": "2025-01",
             "language": "es",
-            "report_draft_sections": {"HIGHLIGHTS": "Texto."},
+            "report_draft_sections": {"HIGHLIGHTS": "Texto citado [S1]."},
             "visualizations": {},
             "document_references": [
                 {
-                    "doc_id": "D1",
-                    "source": "ReliefWeb",
-                    "date": "2025-01-10",
+                    "label": "S1",
+                    "provider": "reliefweb",
+                    "source": "WFP",
+                    "published_date": "2025-01-10",
                     "title": "Informe",
                     "url": "https://example.org/informe",
-                }
+                },
+                {
+                    "label": "S2",
+                    "provider": "seerist",
+                    "source": "Seerist",
+                    "published_date": "2025-01-15",
+                    "title": "No citado",
+                    "url": "https://app.seerist.com/content/uncited-2",
+                },
             ],
         },
     )
@@ -75,6 +86,13 @@ def test_docx_export_uses_the_report_language():
     response = TestClient(main.app).post("/market-monitor/export-docx/run_es", json={})
 
     assert response.status_code == 200
-    headings = [p.text for p in Document(io.BytesIO(response.content)).paragraphs]
-    assert t("es", "section.REFERENCES") in headings
+    paragraphs = [p.text for p in Document(io.BytesIO(response.content)).paragraphs]
+    assert t("es", "section.REFERENCES") in paragraphs
     assert t("es", "section.REFERENCES") != t("en", "section.REFERENCES")
+    full_text = "\n".join(paragraphs)
+    assert "[S1] Informe — WFP (2025)" in full_text
+    assert "No citado" not in full_text
+    with ZipFile(io.BytesIO(response.content)) as archive:
+        rels = archive.read("word/_rels/document.xml.rels").decode("utf-8")
+    assert "https://example.org/informe" in rels
+    assert "uncited-2" not in rels

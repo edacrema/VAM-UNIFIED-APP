@@ -11,7 +11,12 @@ from app.services.mfi_drafter.report_models import (
     ReportText,
     ReportTitle,
 )
-from app.shared.documents.rich_text.codec import content_hash, report_blocks, validate_citations
+from app.shared.documents.rich_text.codec import (
+    content_hash,
+    report_blocks,
+    source_ids,
+    validate_citations,
+)
 from app.shared.documents.rich_text.schema import CanonicalDocument
 from app.shared.persistence.ports import StorageConflict
 
@@ -24,7 +29,7 @@ METHODOLOGY = (
 def assemble_report(deps, inputs):
     profile = read_json(deps.artifacts, inputs.preparation.profile)
     annex = read_json(deps.artifacts, inputs.preparation.annex)
-    blocks, used, list_offset = [], set(), 0
+    blocks, used, cited_ids, list_offset = [], set(), set(), 0
 
     def unit(value):
         nonlocal list_offset
@@ -34,6 +39,7 @@ def assemble_report(deps, inputs):
         if content_hash(document) != value.confirmation.content_sha256:
             raise StorageConflict("report_canonical_hash_changed")
         validate_citations(document, inputs.citations)
+        cited_ids.update(source_ids(document))
         first = document.blocks[0]
         # Preserve an analyst's exact leading heading (including its marks).
         # Outline metadata still owns the unit title; do not print it twice.
@@ -172,7 +178,8 @@ def assemble_report(deps, inputs):
     limitations = [*inputs.limitations, *(v["message"] for v in profile.get("limitations", []))]
     for text in dict.fromkeys(limitations):
         blocks.append(ReportNote(text=text, role="limitation"))
-    if inputs.citations:
+    cited_citations = tuple(v for v in inputs.citations if v.source_id in cited_ids)
+    if cited_citations:
         blocks.append(ReportTitle(text="References"))
-        blocks.extend(ReportReference(source=v) for v in inputs.citations)
+        blocks.extend(ReportReference(source=v) for v in cited_citations)
     return ReportDocument(snapshot_id=inputs.snapshot_id, title=inputs.title, blocks=tuple(blocks))

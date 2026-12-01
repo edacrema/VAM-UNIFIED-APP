@@ -11,6 +11,10 @@ from ..runtime import llm_client
 from ..text import _normalize_output_text
 from ..basket_context import build_basket_context
 from ..qa import _normalized_qa_flags
+from ..report_blocks import (
+    cited_market_monitor_references,
+    format_market_monitor_references_section,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -116,19 +120,11 @@ def node_narrative_drafter(state: MarketReportState) -> dict:
         sections[section_key] = section_text
     
     document_references = state.get("document_references", []) or []
-    if document_references:
-        lines = ["REFERENCES"]
-        for ref in document_references:
-            doc_id = ref.get("doc_id", "")
-            source = ref.get("source", "")
-            date = ref.get("date", "")
-            title = ref.get("title", "")
-            url = ref.get("url", "")
-            lines.append(f"[{doc_id}] {source} ({date}) {title}")
-            if url:
-                lines.append(url)
-            lines.append("")
-        sections["REFERENCES"] = "\n".join(lines).strip()
+    cited_refs = cited_market_monitor_references(sections, module_sections, document_references)
+    if cited_refs:
+        sections["REFERENCES"] = format_market_monitor_references_section(cited_refs)
+    else:
+        sections.pop("REFERENCES", None)
     
     updates = {
         "report_draft_sections": sections,

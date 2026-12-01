@@ -1,8 +1,8 @@
 {
   "existing_contracts": {
-    "contracts/fixtures/commands-v1.json": "a8d67e0035bd23f9081a256a7e4a430e44264be861599415e7f9e720f8631b33",
-    "contracts/fixtures/editor-v1.json": "9bd379a373604e935f426196ab1679023da2837ae860ba112ce5d746ffe61b3d",
-    "contracts/openapi-v1.json": "07010073d52e3363b70e506ec05c8d52f4c42fcf408d8d66cf4a9eefcd6424bf"
+    "contracts/fixtures/commands-v1.json": "d60c1897742dbef11f937f4fda3629147ab8b62b764708d92e70714c20fdb0eb",
+    "contracts/fixtures/editor-v1.json": "cfaac4b802dd8ce053d73c6d32d80a197687cb3a69ab9f1e97148765b648a0ee",
+    "contracts/openapi-v1.json": "855400dba0b02ca64d16352042673c3f14999f06bd58bef4df5ced8f836834b4"
   },
   "graphs": {
     "mfi-full-review-v1": {

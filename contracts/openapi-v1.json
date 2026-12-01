@@ -374,80 +374,6 @@
         "title": "ApiError",
         "type": "object"
       },
-      "ArticleDetail": {
-        "additionalProperties": false,
-        "properties": {
-          "content": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Content"
-          },
-          "duplicate_source_ids": {
-            "default": [],
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Duplicate Source Ids",
-            "type": "array"
-          },
-          "schema_version": {
-            "const": "1",
-            "default": "1",
-            "title": "Schema Version",
-            "type": "string"
-          },
-          "source": {
-            "$ref": "#/components/schemas/SourceRecord"
-          }
-        },
-        "required": [
-          "source",
-          "content"
-        ],
-        "title": "ArticleDetail",
-        "type": "object"
-      },
-      "ArticleList": {
-        "additionalProperties": false,
-        "properties": {
-          "articles": {
-            "items": {
-              "$ref": "#/components/schemas/SourceRecord"
-            },
-            "title": "Articles",
-            "type": "array"
-          },
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Cursor"
-          },
-          "schema_version": {
-            "const": "1",
-            "default": "1",
-            "title": "Schema Version",
-            "type": "string"
-          }
-        },
-        "required": [
-          "articles"
-        ],
-        "title": "ArticleList",
-        "type": "object"
-      },
       "ArtifactRef": {
         "additionalProperties": false,
         "properties": {
@@ -1186,36 +1112,36 @@
           },
           "max_batches": {
             "default": 128,
-            "maximum": 128.0,
-            "minimum": 1.0,
+            "maximum": 128,
+            "minimum": 1,
             "title": "Max Batches",
             "type": "integer"
           },
           "max_findings": {
             "default": 512,
-            "maximum": 1000.0,
-            "minimum": 1.0,
+            "maximum": 1000,
+            "minimum": 1,
             "title": "Max Findings",
             "type": "integer"
           },
           "max_input_characters": {
             "default": 80000,
-            "maximum": 1200000.0,
-            "minimum": 10000.0,
+            "maximum": 1200000,
+            "minimum": 10000,
             "title": "Max Input Characters",
             "type": "integer"
           },
           "max_input_tokens": {
             "default": 20000,
-            "maximum": 250000.0,
-            "minimum": 10000.0,
+            "maximum": 250000,
+            "minimum": 10000,
             "title": "Max Input Tokens",
             "type": "integer"
           },
           "max_output_tokens": {
             "default": 4096,
-            "maximum": 65536.0,
-            "minimum": 512.0,
+            "maximum": 65536,
+            "minimum": 512,
             "title": "Max Output Tokens",
             "type": "integer"
           },
@@ -1227,8 +1153,8 @@
           },
           "segment_characters": {
             "default": 8000,
-            "maximum": 32000.0,
-            "minimum": 256.0,
+            "maximum": 32000,
+            "minimum": 256,
             "title": "Segment Characters",
             "type": "integer"
           },
@@ -1240,8 +1166,8 @@
           },
           "timeout_seconds": {
             "default": 60,
-            "maximum": 120.0,
-            "minimum": 1.0,
+            "maximum": 120,
+            "minimum": 1,
             "title": "Timeout Seconds",
             "type": "integer"
           },
@@ -1285,7 +1211,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "default": null
           },
           "evidence_role": {
             "enum": [
@@ -1440,109 +1367,6 @@
         "title": "ContextPlan",
         "type": "object"
       },
-      "ContextResult": {
-        "additionalProperties": false,
-        "properties": {
-          "completed_batch_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Completed Batch Ids",
-            "type": "array"
-          },
-          "configuration": {
-            "$ref": "#/components/schemas/ContextConfiguration"
-          },
-          "covered_source_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Covered Source Ids",
-            "type": "array"
-          },
-          "exclusions": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Exclusions",
-            "type": "array"
-          },
-          "findings": {
-            "items": {
-              "$ref": "#/components/schemas/ContextFinding"
-            },
-            "title": "Findings",
-            "type": "array"
-          },
-          "limitations": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Limitations",
-            "type": "array"
-          },
-          "metadata_only_source_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Metadata Only Source Ids",
-            "type": "array"
-          },
-          "mode": {
-            "enum": [
-              "analyzed",
-              "no_articles",
-              "metadata_only",
-              "assessment_only"
-            ],
-            "title": "Mode",
-            "type": "string"
-          },
-          "plan": {
-            "$ref": "#/components/schemas/ArtifactRef"
-          },
-          "result_id": {
-            "format": "uuid",
-            "title": "Result Id",
-            "type": "string"
-          },
-          "schema_version": {
-            "const": "1",
-            "default": "1",
-            "title": "Schema Version",
-            "type": "string"
-          },
-          "session_id": {
-            "format": "uuid",
-            "title": "Session Id",
-            "type": "string"
-          },
-          "snapshot_sha256": {
-            "pattern": "^[0-9a-f]{64}$",
-            "title": "Snapshot Sha256",
-            "type": "string"
-          }
-        },
-        "required": [
-          "session_id",
-          "result_id",
-          "snapshot_sha256",
-          "configuration",
-          "plan",
-          "findings",
-          "completed_batch_ids",
-          "covered_source_ids",
-          "metadata_only_source_ids",
-          "mode"
-        ],
-        "title": "ContextResult",
-        "type": "object"
-      },
       "ContextSegment": {
         "additionalProperties": false,
         "properties": {
@@ -1580,97 +1404,6 @@
           "text_sha256"
         ],
         "title": "ContextSegment",
-        "type": "object"
-      },
-      "ContextStatus": {
-        "additionalProperties": false,
-        "properties": {
-          "completed_batch_ids": {
-            "default": [],
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Completed Batch Ids",
-            "type": "array"
-          },
-          "failure_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Failure Code"
-          },
-          "plan": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ArtifactRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "result": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ArtifactRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "result_summary": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ContextResult"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "revision": {
-            "default": 0,
-            "minimum": 0.0,
-            "title": "Revision",
-            "type": "integer"
-          },
-          "schema_version": {
-            "const": "1",
-            "default": "1",
-            "title": "Schema Version",
-            "type": "string"
-          },
-          "session_id": {
-            "format": "uuid",
-            "title": "Session Id",
-            "type": "string"
-          },
-          "status": {
-            "default": "pending",
-            "enum": [
-              "pending",
-              "running",
-              "succeeded",
-              "limited",
-              "failed",
-              "unavailable",
-              "integrated_drafting"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "session_id"
-        ],
-        "title": "ContextStatus",
         "type": "object"
       },
       "ContractCatalog": {
@@ -1821,7 +1554,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "default": null
           },
           "context_policy": {
             "default": "integrated-drafting-v1",
@@ -3854,7 +3588,7 @@
         "additionalProperties": false,
         "properties": {
           "attempt": {
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Attempt",
             "type": "integer"
           },
@@ -3868,6 +3602,7 @@
                 "type": "null"
               }
             ],
+            "default": null,
             "title": "Deadline"
           },
           "dependencies": {
@@ -3888,6 +3623,7 @@
                 "type": "null"
               }
             ],
+            "default": null,
             "title": "Ended At"
           },
           "evidence_version_id": {
@@ -3900,23 +3636,25 @@
                 "type": "null"
               }
             ],
+            "default": null,
             "title": "Evidence Version Id"
           },
           "expected_session_revision": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Expected Session Revision",
             "type": "integer"
           },
           "expected_unit_revision": {
             "anyOf": [
               {
-                "minimum": 0.0,
+                "minimum": 0,
                 "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
+            "default": null,
             "title": "Expected Unit Revision"
           },
           "external_started": {
@@ -3933,6 +3671,7 @@
                 "type": "null"
               }
             ],
+            "default": null,
             "title": "Failure Class"
           },
           "failure_diagnostic": {
@@ -3943,7 +3682,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "default": null
           },
           "input_artifacts": {
             "default": [],
@@ -4000,6 +3740,7 @@
                 "type": "null"
               }
             ],
+            "default": null,
             "title": "Ownership Token"
           },
           "report_job_id": {
@@ -4012,6 +3753,7 @@
                 "type": "null"
               }
             ],
+            "default": null,
             "title": "Report Job Id"
           },
           "report_snapshot_id": {
@@ -4024,6 +3766,7 @@
                 "type": "null"
               }
             ],
+            "default": null,
             "title": "Report Snapshot Id"
           },
           "request_id": {
@@ -4041,6 +3784,7 @@
                 "type": "null"
               }
             ],
+            "default": null,
             "title": "Retry Of"
           },
           "review_action_id": {
@@ -4053,11 +3797,12 @@
                 "type": "null"
               }
             ],
+            "default": null,
             "title": "Review Action Id"
           },
           "revision": {
             "default": 0,
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Revision",
             "type": "integer"
           },
@@ -4082,6 +3827,7 @@
                 "type": "null"
               }
             ],
+            "default": null,
             "title": "Started At"
           },
           "status": {
@@ -4107,6 +3853,7 @@
                 "type": "null"
               }
             ],
+            "default": null,
             "title": "Unit Id"
           }
         },
@@ -4595,6 +4342,696 @@
         "title": "ProofResult",
         "type": "object"
       },
+      "PublicContextStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "revision": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "schema_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "default": "pending",
+            "enum": [
+              "pending",
+              "running",
+              "succeeded",
+              "limited",
+              "failed",
+              "unavailable",
+              "integrated_drafting"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "PublicContextStatus",
+        "type": "object"
+      },
+      "PublicEvidenceManifest": {
+        "additionalProperties": false,
+        "properties": {
+          "acknowledged_failures": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AcknowledgedFailure"
+            },
+            "title": "Acknowledged Failures",
+            "type": "array"
+          },
+          "analytical_profile": {
+            "$ref": "#/components/schemas/ArtifactRef"
+          },
+          "analytical_version": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Analytical Version",
+            "type": "string"
+          },
+          "citations": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SourceCitation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "context_policy": {
+            "default": "integrated-drafting-v1",
+            "enum": [
+              "preanalysis-v1",
+              "integrated-drafting-v1"
+            ],
+            "title": "Context Policy",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "evidence_version_id": {
+            "format": "uuid",
+            "title": "Evidence Version Id",
+            "type": "string"
+          },
+          "figures": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FigureEvidence"
+            },
+            "title": "Figures",
+            "type": "array"
+          },
+          "input_sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Input Sha256",
+            "type": "string"
+          },
+          "limitations": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "numerical_tables": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "title": "Numerical Tables",
+            "type": "array"
+          },
+          "preparation": {
+            "$ref": "#/components/schemas/PreparationChecks"
+          },
+          "relevance": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PublicRelevanceMapping"
+            },
+            "title": "Relevance",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "source_outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/PublicSourceOutcome"
+            },
+            "title": "Source Outcomes",
+            "type": "array"
+          },
+          "unit_plan": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReviewUnit"
+            },
+            "title": "Unit Plan",
+            "type": "array"
+          }
+        },
+        "required": [
+          "evidence_version_id",
+          "session_id",
+          "created_at",
+          "input_sha256",
+          "analytical_profile",
+          "analytical_version",
+          "source_outcomes",
+          "preparation"
+        ],
+        "title": "PublicEvidenceManifest",
+        "type": "object"
+      },
+      "PublicOperation": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt": {
+            "minimum": 1.0,
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "dependencies": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RevisionRef"
+            },
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "evidence_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Version Id"
+          },
+          "expected_session_revision": {
+            "minimum": 0.0,
+            "title": "Expected Session Revision",
+            "type": "integer"
+          },
+          "expected_unit_revision": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Unit Revision"
+          },
+          "external_started": {
+            "default": false,
+            "title": "External Started",
+            "type": "boolean"
+          },
+          "failure_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Class"
+          },
+          "failure_diagnostic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelFailureDiagnostic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "enum": [
+              "prepare",
+              "preparation_continue",
+              "context_retry",
+              "draft",
+              "rewrite",
+              "confirm",
+              "reopen",
+              "assemble",
+              "export"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "operation_id": {
+            "format": "uuid",
+            "title": "Operation Id",
+            "type": "string"
+          },
+          "report_job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Job Id"
+          },
+          "report_snapshot_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Snapshot Id"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "retry_of": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Of"
+          },
+          "review_action_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Action Id"
+          },
+          "revision": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "schema_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "awaiting_human",
+              "succeeded",
+              "failed",
+              "uncertain",
+              "obsolete"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Id"
+          }
+        },
+        "required": [
+          "operation_id",
+          "session_id",
+          "request_id",
+          "kind",
+          "expected_session_revision",
+          "status",
+          "attempt"
+        ],
+        "title": "PublicOperation",
+        "type": "object"
+      },
+      "PublicRelevanceMapping": {
+        "additionalProperties": false,
+        "properties": {
+          "artifact_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Artifact Ids",
+            "type": "array"
+          },
+          "figure_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Figure Ids",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "source_ids": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Source Ids",
+            "type": "array"
+          },
+          "unit_id": {
+            "format": "uuid",
+            "title": "Unit Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit_id"
+        ],
+        "title": "PublicRelevanceMapping",
+        "type": "object"
+      },
+      "PublicSource": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "pattern": "^S[1-9][0-9]*$",
+            "title": "Label",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "seerist",
+              "reliefweb"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "published_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Date"
+          },
+          "schema_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "source": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "source_id": {
+            "format": "uuid",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "source_id",
+          "label",
+          "provider",
+          "title",
+          "source"
+        ],
+        "title": "PublicSource",
+        "type": "object"
+      },
+      "PublicSourceOutcome": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt": {
+            "minimum": 1.0,
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "completed_at": {
+            "format": "date-time",
+            "title": "Completed At",
+            "type": "string"
+          },
+          "diagnostic_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnostic Code"
+          },
+          "outcome_id": {
+            "format": "uuid",
+            "title": "Outcome Id",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "seerist",
+              "reliefweb"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "schema_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "sources": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PublicSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "succeeded",
+              "no_results",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome_id",
+          "revision",
+          "provider",
+          "status",
+          "attempt",
+          "completed_at"
+        ],
+        "title": "PublicSourceOutcome",
+        "type": "object"
+      },
+      "PublicSourceState": {
+        "additionalProperties": false,
+        "properties": {
+          "acknowledged_failures": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AcknowledgedFailure"
+            },
+            "title": "Acknowledged Failures",
+            "type": "array"
+          },
+          "assessment_only": {
+            "default": false,
+            "title": "Assessment Only",
+            "type": "boolean"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "outcomes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PublicSourceOutcome"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          },
+          "resume_operation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Operation Id"
+          },
+          "retry_providers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Retry Providers",
+            "type": "array"
+          },
+          "revision": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "schema_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "PublicSourceState",
+        "type": "object"
+      },
       "RelevanceMapping": {
         "additionalProperties": false,
         "properties": {
@@ -4661,7 +5098,7 @@
           },
           "mappings": {
             "items": {
-              "$ref": "#/components/schemas/RelevanceMapping"
+              "$ref": "#/components/schemas/PublicRelevanceMapping"
             },
             "title": "Mappings",
             "type": "array"
@@ -5532,7 +5969,7 @@
           "active_operation": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Operation"
+                "$ref": "#/components/schemas/PublicOperation"
               },
               {
                 "type": "null"
@@ -5587,7 +6024,7 @@
           "retry_operations": {
             "default": [],
             "items": {
-              "$ref": "#/components/schemas/Operation"
+              "$ref": "#/components/schemas/PublicOperation"
             },
             "title": "Retry Operations",
             "type": "array"
@@ -6336,7 +6773,7 @@
           },
           "operations": {
             "items": {
-              "$ref": "#/components/schemas/Operation"
+              "$ref": "#/components/schemas/PublicOperation"
             },
             "title": "Operations",
             "type": "array"
@@ -6380,10 +6817,38 @@
             "title": "Label",
             "type": "string"
           },
+          "provider": {
+            "default": "reliefweb",
+            "enum": [
+              "reliefweb",
+              "seerist"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "published_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Date"
+          },
           "schema_version": {
             "const": "1",
             "default": "1",
             "title": "Schema Version",
+            "type": "string"
+          },
+          "source": {
+            "default": "ReliefWeb",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Source",
             "type": "string"
           },
           "source_id": {
@@ -6466,7 +6931,7 @@
         "additionalProperties": false,
         "properties": {
           "attempt": {
-            "minimum": 1.0,
+            "minimum": 1,
             "title": "Attempt",
             "type": "integer"
           },
@@ -6480,6 +6945,7 @@
                 "type": "null"
               }
             ],
+            "default": null,
             "title": "Attempt Id"
           },
           "completed_at": {
@@ -6501,6 +6967,7 @@
                 "type": "null"
               }
             ],
+            "default": null,
             "title": "Diagnostic Code"
           },
           "outcome_id": {
@@ -6523,7 +6990,7 @@
             "type": "string"
           },
           "revision": {
-            "minimum": 0.0,
+            "minimum": 0,
             "title": "Revision",
             "type": "integer"
           },
@@ -6584,7 +7051,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "default": null
           },
           "material_key": {
             "anyOf": [
@@ -6596,6 +7064,7 @@
                 "type": "null"
               }
             ],
+            "default": null,
             "title": "Material Key"
           },
           "provider": {
@@ -6651,6 +7120,13 @@
             "title": "Schema Version",
             "type": "string"
           },
+          "source": {
+            "default": "ReliefWeb",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
           "source_id": {
             "format": "uuid",
             "title": "Source Id",
@@ -6686,92 +7162,6 @@
           "article"
         ],
         "title": "SourceRecord",
-        "type": "object"
-      },
-      "SourceState": {
-        "additionalProperties": false,
-        "properties": {
-          "acknowledged_failures": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/AcknowledgedFailure"
-            },
-            "title": "Acknowledged Failures",
-            "type": "array"
-          },
-          "assessment_only": {
-            "default": false,
-            "title": "Assessment Only",
-            "type": "boolean"
-          },
-          "attempt_counters": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Attempt Counters",
-            "type": "object"
-          },
-          "decision": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Decision"
-          },
-          "outcomes": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/SourceOutcome"
-            },
-            "title": "Outcomes",
-            "type": "array"
-          },
-          "resume_operation_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resume Operation Id"
-          },
-          "retry_providers": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Retry Providers",
-            "type": "array"
-          },
-          "revision": {
-            "default": 0,
-            "minimum": 0.0,
-            "title": "Revision",
-            "type": "integer"
-          },
-          "schema_version": {
-            "const": "1",
-            "default": "1",
-            "title": "Schema Version",
-            "type": "string"
-          },
-          "session_id": {
-            "format": "uuid",
-            "title": "Session Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "session_id"
-        ],
-        "title": "SourceState",
         "type": "object"
       },
       "StartDraft": {
@@ -6822,6 +7212,7 @@
                 "type": "null"
               }
             ],
+            "default": null,
             "title": "Locator"
           },
           "quote": {
@@ -7627,229 +8018,6 @@
         "x-round": "2"
       }
     },
-    "/api/v1/mfi/sessions/{session_id}/articles": {
-      "get": {
-        "operationId": "listArticles",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "session_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Session Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Cursor",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArticleList"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not Implemented"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          }
-        },
-        "summary": "List Articles",
-        "tags": [
-          "MFI"
-        ],
-        "x-implementation-status": "implemented",
-        "x-round": "3"
-      }
-    },
-    "/api/v1/mfi/sessions/{session_id}/articles/{source_id}": {
-      "get": {
-        "operationId": "getArticle",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "session_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Session Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "source_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Source Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ArticleDetail"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Not Implemented"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Service Unavailable"
-          }
-        },
-        "summary": "Get Article",
-        "tags": [
-          "MFI"
-        ],
-        "x-implementation-status": "implemented",
-        "x-round": "3"
-      }
-    },
     "/api/v1/mfi/sessions/{session_id}/artifacts/{artifact_id}": {
       "get": {
         "operationId": "getArtifact",
@@ -7979,7 +8147,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ContextStatus"
+                  "$ref": "#/components/schemas/PublicContextStatus"
                 }
               }
             },
@@ -8389,7 +8557,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EvidenceManifest"
+                  "$ref": "#/components/schemas/PublicEvidenceManifest"
                 }
               }
             },
@@ -9084,7 +9252,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Operation"
+                  "$ref": "#/components/schemas/PublicOperation"
                 }
               }
             },
@@ -9822,7 +9990,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SourceState"
+                  "$ref": "#/components/schemas/PublicSourceState"
                 }
               }
             },

@@ -16,7 +16,10 @@ from app.shared.context.articles.models import (
     deduplicate,
     known_date,
     plain,
+    reliefweb_source_label,
     safe_url,
+    seerist_content_url,
+    seerist_source_label,
 )
 from app.shared.countries import resolve_country
 
@@ -171,7 +174,7 @@ class ReliefWebRetriever(HttpSource):
 
         def extract(row):
             fields = row["fields"]
-            dates = fields.get("date", {})
+            dates = fields.get("date") if isinstance(fields.get("date"), dict) else {}
             title = plain(fields["title"])
             if not row.get("id") or not title:
                 raise ValueError("Missing document identity/title")
@@ -181,8 +184,12 @@ class ReliefWebRetriever(HttpSource):
                 plain(fields.get("body")),
                 safe_url(fields.get("url")),
                 known_date(
-                    dates.get("original") or dates.get("created") or fields.get("date.created")
+                    dates.get("original")
+                    or dates.get("created")
+                    or fields.get("date.original")
+                    or fields.get("date.created")
                 ),
+                source=reliefweb_source_label(fields.get("source")),
             )
 
         return self.pages(page, extract, limit=limit)
@@ -366,15 +373,18 @@ class SeeristRetriever(HttpSource):
                     content = plain(row.get("body"))
                     content_kind = "body" if content else "summary"
                     content = content or plain(row.get("summary"))
+                    explicit_url = safe_url(row.get("url"))
                     return Article(
                         str(identity),
                         title,
                         content,
-                        # Source references are not the analysis document's URL.
-                        # Do not invent links or reuse a cited news item's identity.
-                        safe_url(row.get("url")),
+                        # Cited news references in row["sources"] are never the Seerist
+                        # document URL; construct the official v2 web-app permalink when absent.
+                        explicit_url or seerist_content_url(identity),
                         known_date(row.get("publishedAt")),
                         content_kind=content_kind,
+                        source=seerist_source_label(row.get("provider")),
+                        url_generated=explicit_url is None,
                     )
 
                 articles.extend(self.pages(page, extract, limit=limit))

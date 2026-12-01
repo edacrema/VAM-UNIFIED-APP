@@ -134,7 +134,6 @@ export interface RunStatusResponse {
   metadata?: {
     llm_diagnostics?: LlmDiagnosticsData;
     live_outputs?: Record<string, LiveOutputSection>;
-    retriever_traces?: unknown[];
     [key: string]: unknown;
   };
   error?: string | null;

@@ -16,6 +16,15 @@ dist/
 *.egg-info/
 .venv/
 venv/
+.local/
+frontend/node_modules/
+frontend/dist/
+qa/
+tests/
+mfi_tests/
+evals/
+specs/
+docs/
 .git/
 .gitignore
 .DS_Store

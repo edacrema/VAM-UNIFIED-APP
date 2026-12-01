@@ -5,7 +5,7 @@ import html
 import re
 from dataclasses import dataclass
 from datetime import date
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import quote, urlsplit, urlunsplit
 
 
 def lucene(terms):
@@ -55,6 +55,76 @@ def safe_url(value):
     return value.strip()
 
 
+def reliefweb_source_label(sources) -> str:
+    names: list[str] = []
+    items = sources if isinstance(sources, (list, tuple)) else [sources] if sources else []
+    for item in items:
+        if isinstance(item, dict):
+            candidate = plain(item.get("name")) or plain(item.get("shortname"))
+        elif isinstance(item, str):
+            candidate = plain(item)
+        else:
+            candidate = ""
+        if candidate and candidate not in names:
+            names.append(candidate)
+    return (", ".join(names)[:1000]) if names else "ReliefWeb"
+
+
+def seerist_source_label(provider) -> str:
+    if isinstance(provider, (str, dict)) or provider is None:
+        name = plain(provider)
+    else:
+        name = plain(str(provider))
+    if not name or name.casefold() == "seerist":
+        return "Seerist"
+    if name.casefold().startswith(("seerist /", "seerist/")):
+        rest = name.split("/", 1)[1].strip()
+        return f"Seerist / {rest}"[:1000] if rest else "Seerist"
+    return f"Seerist / {name}"[:1000]
+
+
+def seerist_content_url(document_id) -> str:
+    raw = str(document_id or "").strip()
+    if not raw:
+        raise ValueError("Missing Seerist document identity")
+    encoded = quote(raw, safe="-")
+    return f"https://app.seerist.com/content/{encoded}"
+
+
+def format_public_source_date(provider: str | None, published_date: date | str | None) -> str:
+    if not published_date:
+        return ""
+    iso = (
+        published_date.isoformat()
+        if hasattr(published_date, "isoformat")
+        else str(published_date).strip()[:10]
+    )
+    if not iso:
+        return ""
+    if str(provider or "").strip().lower() == "reliefweb":
+        return iso[:4]
+    return iso[:10]
+
+
+def format_reference_line(
+    label: str,
+    title: str,
+    source: str,
+    provider: str | None,
+    published_date: date | str | None,
+) -> str:
+    display_date = format_public_source_date(provider, published_date)
+    publisher = (source or "").strip()
+    prefix = f"[{label}] {title}" if label else title
+    if publisher and display_date:
+        return f"{prefix} — {publisher} ({display_date})"
+    if publisher:
+        return f"{prefix} — {publisher}"
+    if display_date:
+        return f"{prefix} ({display_date})"
+    return prefix
+
+
 @dataclass(frozen=True)
 class Article:
     document_id: str
@@ -65,14 +135,22 @@ class Article:
     event_start: date | None = None
     event_end: date | None = None
     content_kind: str = "body"
+    source: str = ""
+    url_generated: bool = False
+
+    @property
+    def canonical_url(self) -> str | None:
+        if not self.url or self.url_generated:
+            return None
+        url = urlsplit(self.url)
+        return urlunsplit((url.scheme.lower(), url.netloc.lower(), url.path, url.query, ""))
 
     @property
     def material_key(self):
-        if self.url:
-            url = urlsplit(self.url)
-            key = urlunsplit((url.scheme.lower(), url.netloc.lower(), url.path, url.query, ""))
-        elif self.content:
+        if self.content:
             key = "text:" + self.content
+        elif self.canonical_url:
+            key = self.canonical_url
         else:
             key = "metadata:" + self.document_id
         return hashlib.sha256(key.encode("utf-8")).hexdigest()
@@ -87,12 +165,19 @@ class SourceFailure(RuntimeError):
 def deduplicate(articles):
     # First result wins within a provider, in query/page order. Across providers
     # retain both identities and expose a common material key as provenance.
-    result, ids, materials = [], set(), set()
+    result, ids, materials, urls = [], set(), set(), set()
     for article in articles:
-        if article.document_id in ids or article.material_key in materials:
+        canonical = article.canonical_url
+        if (
+            article.document_id in ids
+            or article.material_key in materials
+            or (canonical is not None and canonical in urls)
+        ):
             continue
         ids.add(article.document_id)
         materials.add(article.material_key)
+        if canonical is not None:
+            urls.add(canonical)
         result.append(article)
     return result
 

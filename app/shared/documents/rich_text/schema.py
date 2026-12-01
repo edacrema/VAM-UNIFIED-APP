@@ -1,5 +1,6 @@
 """Canonical rich text v1: data only, never arbitrary HTML."""
 
+from datetime import date
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -109,5 +110,8 @@ class CanonicalDocument(Record):
 class SourceCitation(Record):
     source_id: UUID
     label: str = Field(pattern=r"^S[1-9][0-9]*$")
+    provider: Literal["reliefweb", "seerist"] = "reliefweb"
     title: str = Field(min_length=1, max_length=1000)
+    source: str = Field(default="ReliefWeb", min_length=1, max_length=1000)
+    published_date: date | None = None
     url: SafeUrl | None = None

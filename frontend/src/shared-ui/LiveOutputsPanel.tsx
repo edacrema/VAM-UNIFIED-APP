@@ -1,4 +1,5 @@
 import { vamApiBase } from "../api/config";
+import { formatSourceCardMeta, type PublicSourceLike } from "./sourceFormat";
 
 export interface LiveOutputArtifact {
   label?: string;
@@ -7,18 +8,7 @@ export interface LiveOutputArtifact {
   download_path?: string;
 }
 
-export interface LiveDocumentItem {
-  doc_id?: string;
-  title?: string;
-  date?: string;
-  source?: string;
-  url?: string;
-  excerpt?: string;
-  download_json_path?: string;
-  download_json_file_name?: string;
-  download_text_path?: string;
-  download_text_file_name?: string;
-}
+export type LiveDocumentItem = PublicSourceLike;
 
 export interface LiveOutputSection {
   kind?: string;
@@ -132,53 +122,32 @@ export default function LiveOutputsPanel({
           {section.kind === "documents" && (
             <div className="stack">
               {Array.isArray(section.documents) && section.documents.length ? (
-                section.documents.map((doc, dIdx) => (
-                  <details key={dIdx} className="source-card">
-                    <summary>
-                      {[
-                        doc.title || doc.doc_id || `Document ${dIdx + 1}`,
-                        doc.source,
-                        doc.date,
-                      ]
-                        .filter(Boolean)
-                        .join(" | ")}
-                    </summary>
-                    {doc.url && (
-                      <p>
-                        <a
-                          href={doc.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          Open source
-                        </a>
-                      </p>
-                    )}
-                    {doc.excerpt && <p>{doc.excerpt}</p>}
-                    {enableDownloads && (
-                      <div className="actions">
-                        {doc.download_json_path && (
+                section.documents.map((doc, dIdx) => {
+                  const heading = doc.label
+                    ? `[${doc.label}] ${doc.title || doc.label}`
+                    : doc.title || `Source ${dIdx + 1}`;
+                  const meta = formatSourceCardMeta(doc);
+                  return (
+                    <section
+                      key={doc.source_id ?? dIdx}
+                      className="source-card"
+                    >
+                      <h5>{heading}</h5>
+                      {meta && <p>{meta}</p>}
+                      {doc.url && (
+                        <p>
                           <a
-                            className="button-link"
-                            href={`${vamApiBase}${doc.download_json_path}`}
-                            download={doc.download_json_file_name}
+                            href={doc.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
                           >
-                            Download JSON
+                            Open source
                           </a>
-                        )}
-                        {doc.download_text_path && (
-                          <a
-                            className="button-link"
-                            href={`${vamApiBase}${doc.download_text_path}`}
-                            download={doc.download_text_file_name}
-                          >
-                            Download TXT
-                          </a>
-                        )}
-                      </div>
-                    )}
-                  </details>
-                ))
+                        </p>
+                      )}
+                    </section>
+                  );
+                })
               ) : (
                 <p>No documents available.</p>
               )}

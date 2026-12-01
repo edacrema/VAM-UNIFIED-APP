@@ -7,6 +7,7 @@ import {
   sessionPath,
   type Schema,
 } from "../../api/workspace";
+import { formatReferenceHeading } from "../../shared-ui/sourceFormat";
 
 type Content = Schema["ReportDocument"]["blocks"][number];
 type Inline = Schema["RichReportBlock"]["content"][number];
@@ -128,17 +129,19 @@ function Block({
     case "reference":
       return (
         <p id={`report-source-${block.source.source_id}`} tabIndex={-1}>
-          [{block.source.label}] {block.source.title}
+          {formatReferenceHeading(block.source)}
           {block.source.url && (
             <>
               <br />
-              <a href={block.source.url} target="_blank" rel="noreferrer">
+              <a
+                href={block.source.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 {block.source.url}
               </a>
             </>
           )}
-          <br />
-          <small>Source ID: {block.source.source_id}</small>
         </p>
       );
   }
@@ -373,7 +376,10 @@ export default function ReportPanel({
                 key={i}
                 block={block}
                 session={session.session_id}
-                sources={preview.output.inputs.citations}
+                sources={
+                  preview.output.snapshot?.citations ??
+                  preview.output.inputs.citations
+                }
               />
             ))}
           </article>

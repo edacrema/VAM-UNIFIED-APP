@@ -16,7 +16,7 @@ from app.shared.types import ArtifactRef, Record
 
 class RelevanceView(Record):
     evidence_version_id: UUID
-    mappings: tuple[s.RelevanceMapping, ...]
+    mappings: tuple[s.PublicRelevanceMapping, ...]
 
 
 class UnitPlan(Record):
@@ -75,7 +75,6 @@ def integrated_context(deps, source):
             )
     available = articles(source)
     for article in available:
-        limitations.extend(f"{article.title}: {item}" for item in article.quality_limitations)
         if article.quality == "full_text":
             if (
                 not article.article

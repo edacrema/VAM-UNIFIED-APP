@@ -9,6 +9,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 
+from app.shared.context.articles.models import format_reference_line
 from app.shared.documents.rich_text.docx import _link, _numbering
 from app.shared.documents.rich_text.schema import Citation
 
@@ -143,14 +144,21 @@ def render_report_docx(report, artifacts, export_identity=None):
             start.set(qn("w:id"), str(reference_index))
             start.set(qn("w:name"), f"source_{source.source_id.hex}")
             paragraph._p.append(start)
-            paragraph.add_run(f"[{source.label}] {source.title}")
+            paragraph.add_run(
+                format_reference_line(
+                    source.label,
+                    source.title,
+                    source.source,
+                    source.provider,
+                    source.published_date,
+                )
+            )
             end = OxmlElement("w:bookmarkEnd")
             end.set(qn("w:id"), str(reference_index))
             paragraph._p.append(end)
             if source.url:
                 paragraph.add_run("\n")
                 _link(paragraph, source.url, href=source.url)
-            paragraph.add_run(f"\nSource ID: {source.source_id}").font.size = Pt(8)
     word.core_properties.author = "MFI Drafter"
     word.core_properties.title = report.title
     word.core_properties.identifier = str(report.snapshot_id)

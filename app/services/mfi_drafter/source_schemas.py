@@ -4,7 +4,13 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, Field
 
-from app.services.mfi_drafter.schemas import AcknowledgedFailure, SourceOutcome, SourceRecord
+from app.services.mfi_drafter.schemas import (
+    AcknowledgedFailure,
+    PublicSourceOutcome,
+    SourceOutcome,
+    SourceRecord,
+    to_public_source_outcomes,
+)
 from app.shared.types import Record, RevisionNumber
 
 
@@ -20,15 +26,28 @@ class SourceState(Record):
     attempt_counters: dict[str, int] = Field(default_factory=dict)
 
 
-class ArticleList(Record):
-    articles: tuple[SourceRecord, ...]
-    next_cursor: int | None = None
+class PublicSourceState(Record):
+    session_id: UUID
+    revision: RevisionNumber = 0
+    outcomes: tuple[PublicSourceOutcome, ...] = ()
+    acknowledged_failures: tuple[AcknowledgedFailure, ...] = ()
+    retry_providers: tuple[str, ...] = ()
+    resume_operation_id: UUID | None = None
+    decision: str | None = None
+    assessment_only: bool = False
 
 
-class ArticleDetail(Record):
-    source: SourceRecord
-    content: str | None
-    duplicate_source_ids: tuple[UUID, ...] = ()
+def to_public_source_state(state: SourceState) -> PublicSourceState:
+    return PublicSourceState(
+        session_id=state.session_id,
+        revision=state.revision,
+        outcomes=to_public_source_outcomes(state.outcomes),
+        acknowledged_failures=state.acknowledged_failures,
+        retry_providers=state.retry_providers,
+        resume_operation_id=state.resume_operation_id,
+        decision=state.decision,
+        assessment_only=state.assessment_only,
+    )
 
 
 class SourceAttempt(Record):

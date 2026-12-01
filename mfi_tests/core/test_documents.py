@@ -33,7 +33,13 @@ def test_serialization_reload_projections_and_docx_preserve_supported_content(pr
     assert "Café markets in São José — République Ω" in text
     assert "<script> tag is text" in text
     assert "[S1]" in text and "[S2]" in text
-    assert all(str(s.source_id) in text for s in proof_request.sources)
+    assert "[S1] Synthetic source one with café and São José — WFP (2026)" in text
+    assert (
+        "[S2] Synthetic source two with a longer title for reference wrapping — Seerist / Control Risks (2026-01-18)"
+        in text
+    )
+    assert "Source ID:" not in text
+    assert all(str(s.source_id) not in text for s in proof_request.sources)
     assert any(p.style.name == "Heading 2" for p in word.paragraphs)
     assert any(
         r.bold and r.text == "Preserve exact wording" for p in word.paragraphs for r in p.runs

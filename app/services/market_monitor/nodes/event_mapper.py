@@ -40,12 +40,22 @@ def node_event_mapper(state: MarketReportState) -> dict:
             "current_node": "event_mapper",
         }
     
-    # Prepare context
-    context = "\n\n".join([
-        f"[{d['doc_id']}] {d['date']}: {d['content'][:500]}"
-        for d in documents[:5]
-    ])
-    
+    # Prepare context with public S# labels (never internal provider doc_ids)
+    alias_to_label: Dict[str, str] = {}
+    context_lines: List[str] = []
+    for idx, doc in enumerate(documents[:5], start=1):
+        raw_label = str(doc.get("label") or "").strip()
+        label = raw_label if raw_label.startswith("S") and raw_label[1:].isdigit() else f"S{idx}"
+        alias_to_label[label] = label
+        for key in ("doc_id", "source_id", "provider_document_id"):
+            val = str(doc.get(key) or "").strip()
+            if val:
+                alias_to_label[val] = label
+        doc_date = str(doc.get("published_date") or doc.get("date") or "").strip()
+        doc_content = str(doc.get("content") or "").strip()[:500]
+        context_lines.append(f"[{label}] {doc_date}: {doc_content}")
+    context = "\n\n".join(context_lines)
+
     prompt = event_extraction_prompt(state['country'], context)
     
     def _validate_events(result: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -71,6 +81,14 @@ def node_event_mapper(state: MarketReportState) -> dict:
         validator=_validate_events,
     )
     events = traced.value
+    for event in events:
+        cleaned_ids: List[str] = []
+        for raw_id in event.get("source_ids") or []:
+            key = str(raw_id or "").strip().strip("[]")
+            mapped = alias_to_label.get(key)
+            if mapped and mapped not in cleaned_ids:
+                cleaned_ids.append(mapped)
+        event["source_ids"] = cleaned_ids
     llm_calls = 1
     
     if not events:

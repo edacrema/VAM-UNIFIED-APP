@@ -9,7 +9,11 @@ from app.services.mfi_drafter.contracts import (
 )
 from app.services.mfi_drafter.operation_runtime import now
 from app.services.mfi_drafter.revisions import new_operation
-from app.services.mfi_drafter.source_schemas import ArticleDetail, SourceState
+from app.services.mfi_drafter.source_schemas import (
+    PublicSourceState,
+    SourceState,
+    to_public_source_state,
+)
 from app.shared.persistence.ports import ArtifactScope, StorageConflict
 from app.shared.persistence.records import record, require, update
 
@@ -26,32 +30,12 @@ def read_sources(deps, session_id):
     return state
 
 
+def read_public_sources(deps, session_id) -> PublicSourceState:
+    return to_public_source_state(read_sources(deps, session_id))
+
+
 def articles(state):
     return tuple(source for outcome in state.outcomes for source in outcome.sources)
-
-
-def article_detail(deps, session_id, source_id):
-    sources = articles(read_sources(deps, session_id))
-    source = next((item for item in sources if item.source_id == source_id), None)
-    if source is None:
-        raise StorageConflict("record_not_found")
-    return ArticleDetail(
-        source=source,
-        content=deps.artifacts.read_verified(source.article).decode("utf-8")
-        if source.article
-        else None,
-        duplicate_source_ids=tuple(
-            item.source_id
-            for item in sources
-            if item.source_id != source.source_id
-            and (
-                item.material_key == source.material_key
-                or (
-                    item.article and source.article and item.article.sha256 == source.article.sha256
-                )
-            )
-        ),
-    )
 
 
 def decide(deps, session_id, command):

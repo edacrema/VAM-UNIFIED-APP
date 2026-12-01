@@ -65,10 +65,16 @@ def test_prepare_without_model_and_draft_from_verified_sources(
     prep = client.get(base + "/preparation").json()
     assert prep["context_analysis"] == "integrated_drafting" and prep["frozen_evidence_ready"]
     context = client.get(base + "/context").json()
-    assert context["status"] == "integrated_drafting" and context["result_summary"] is None
+    assert context["status"] == "integrated_drafting" and "result_summary" not in context
     evidence = client.get(base + "/evidence").json()
     assert evidence["context_policy"] == "integrated-drafting-v1"
-    assert evidence["context_analysis"] is None and not evidence["findings"]
+    assert (
+        "context_analysis" not in evidence
+        and "findings" not in evidence
+        and "preparation_artifacts" not in evidence
+    )
+    internal_evidence = deps.repository.read("evidence", session["evidence_version_id"])
+    assert internal_evidence["context_analysis"] is None and not internal_evidence["findings"]
     with deps.repository.transaction() as tx:
         assert not tx.scan("context_calls", session_id=sid)
         assert not tx.scan("context_batches", session_id=sid)
@@ -97,7 +103,11 @@ def test_prepare_without_model_and_draft_from_verified_sources(
     request = model.requests[0]
     payload = json.loads(request.input_text)
     assert payload["context_policy"] == "integrated-drafting-v1"
-    expected = [s for o in evidence["source_outcomes"] for s in o["sources"]]
+    expected = [
+        {key: val for key, val in s.items() if key != "source"}
+        for o in internal_evidence["source_outcomes"]
+        for s in o["sources"]
+    ]
     assert {item["source"]["source_id"] for item in payload["sources"]} == {
         s["source_id"] for s in expected
     }
@@ -120,7 +130,7 @@ def test_prepare_without_model_and_draft_from_verified_sources(
         {"type": "citation", "source_id": str(uuid4())}
     )
     with pytest.raises(ModelFailure, match="draft_validation_failed"):
-        validate(json.dumps(output), request, EvidenceManifest.model_validate(evidence))
+        validate(json.dumps(output), request, EvidenceManifest.model_validate(internal_evidence))
     assert client.get(base + "/evidence").json() == evidence
     if rw == sr == "ok":
         article = expected[0]["article"]

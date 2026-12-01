@@ -392,7 +392,15 @@ def assemble(deps, context):
         "quantitative_evidence": quantities,
         "analytical_constraints_sha256": digest(quantities),
         "findings": [record(f) for f in manifest.findings if f.finding_id in mapping.finding_ids],
-        "citations": [record(c) for c in manifest.citations if c.source_id in mapping.source_ids],
+        "citations": [
+            {
+                key: val
+                for key, val in record(c).items()
+                if key not in {"provider", "source", "published_date"}
+            }
+            for c in manifest.citations
+            if c.source_id in mapping.source_ids
+        ],
         "limitations": list(manifest.limitations),
         "earlier_confirmed_narrative": confirmed,
         "template_version": DRAFT_VERSION,
@@ -412,7 +420,9 @@ def assemble(deps, context):
         payload["template_version"] += "+integrated-context-v1"
         payload["sources"] = [
             {
-                "source": record(article),
+                "source": {
+                    key: val for key, val in record(article).items() if key != "source"
+                },
                 "untrusted_article_text": deps.artifacts.read_verified(article.article).decode(
                     "utf-8"
                 )

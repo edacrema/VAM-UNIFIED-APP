@@ -65,6 +65,16 @@ def test_market_monitor_async_status_exposes_live_outputs_and_artifacts(monkeypa
 
     def fake_run_report_generation(*, country, time_period, on_step=None, **kwargs):
         graph_calls.append(kwargs)
+        if kwargs.get("run_id"):
+            report_runs.add_run_artifact(
+                kwargs["run_id"],
+                artifact_id="forbidden_doc_art",
+                label="Raw Seerist doc",
+                file_name="seerist-document.txt",
+                mime_type="text/plain",
+                download_path=f"/market-monitor/artifacts/{kwargs['run_id']}/forbidden_doc_art",
+                content=b"SEERIST_SECRET_TEXT",
+            )
         if on_step is not None:
             on_step(
                 "data_agent",
@@ -164,14 +174,34 @@ def test_market_monitor_async_status_exposes_live_outputs_and_artifacts(monkeypa
     assert run.result["food_baskets"]["secondary"]["basket_version_id"] == "secondary-v1"
     assert run.result["basket_statistics"]["secondary"]["current_cost"] == 21
     live_outputs = run.metadata["live_outputs"]
+    assert "retriever_traces" not in run.metadata
     assert live_outputs["databridges"]["rows_preview"][0]["Commodity"] == "Maize"
-    assert live_outputs["seerist"]["documents"][0]["title"] == "Seerist title"
-    assert live_outputs["reliefweb"]["documents"][0]["url"] == "https://reliefweb.test/report"
+    seerist_doc = live_outputs["seerist"]["documents"][0]
+    reliefweb_doc = live_outputs["reliefweb"]["documents"][0]
+    assert set(seerist_doc.keys()) == {
+        "source_id",
+        "label",
+        "provider",
+        "title",
+        "source",
+        "published_date",
+        "url",
+    }
+    assert seerist_doc["title"] == "Seerist title"
+    assert seerist_doc["url"] == "https://app.seerist.com/content/seer-1"
+    assert "Seerist content" not in str(run.metadata)
+    assert "ReliefWeb content" not in str(run.metadata)
+    assert reliefweb_doc["url"] == "https://reliefweb.test/report"
 
     artifact_path = live_outputs["databridges"]["download_artifacts"][0]["download_path"]
     artifact_response = _dispatch("GET", artifact_path)
     assert artifact_response.status_code == 200
     assert artifact_response.headers["content-type"] == "application/json"
+
+    assert (
+        _dispatch("GET", f"/market-monitor/artifacts/{run_id}/forbidden_doc_art").status_code
+        == 404
+    )
 
     result_response = _dispatch(
         "GET",

@@ -12,7 +12,21 @@ WORKDIR /app
 COPY app /app/app
 COPY main.py /app/main.py
 RUN useradd --uid 10001 --no-create-home --home-dir /tmp/vam --shell /usr/sbin/nologin vam     && mkdir -p /tmp/vam/matplotlib     && chown -R 10001:10001 /tmp/vam
-ENV PATH=/opt/runtime/bin:$PATH     PYTHONDONTWRITEBYTECODE=1     PYTHONUNBUFFERED=1     PYTHONUTF8=1     MPLBACKEND=Agg     OPENBLAS_NUM_THREADS=1     TMPDIR=/tmp/vam     MPLCONFIGDIR=/tmp/vam/matplotlib     HOME=/tmp/vam     MFI_ENABLED=false     PORT=8080
+ENV PATH=/opt/runtime/bin:$PATH \
+    PYTHONPATH=/app \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONUTF8=1 \
+    PYTHON_DOTENV_DISABLED=1 \
+    MPLBACKEND=Agg \
+    OPENBLAS_NUM_THREADS=1 \
+    TMPDIR=/tmp/vam \
+    MPLCONFIGDIR=/tmp/vam/matplotlib \
+    HOME=/tmp/vam \
+    GEMINI_PYTHON=/opt/runtime/bin/python \
+    MFI_ENABLED=false \
+    PORT=8080
 USER 10001:10001
 EXPOSE 8080
+STOPSIGNAL SIGTERM
 CMD ["sh", "-c", "exec uvicorn main:app --host 0.0.0.0 --port ${PORT:-8080}"]

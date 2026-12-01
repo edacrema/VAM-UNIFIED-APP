@@ -62,7 +62,11 @@ from app.shared.runs.report_runs import (
     update_run_progress,
 )
 from app.shared.runs.live_outputs import build_table_live_output, create_table_artifacts
-from app.shared.context.news import SourceLabels, live_document_sections
+from app.shared.context.news import (
+    SourceLabels,
+    live_document_sections,
+    normalize_public_reference,
+)
 
 from app.shared.documents.docx import build_content_disposition, render_docx
 from .report_blocks import WORD_THEME, build_market_monitor_report_blocks, word_labels
@@ -206,7 +210,11 @@ async def generate_market_monitor(input_data: GenerateReportInput):
             trend_analysis=result.get("trend_analysis"),
             events=result.get("events", []),
             module_sections=result.get("module_sections", {}),
-            document_references=result.get("document_references", []),
+            document_references=[
+                normalize_public_reference(ref, index=idx)
+                for idx, ref in enumerate(result.get("document_references") or [], start=1)
+                if isinstance(ref, dict)
+            ],
             news_counts=result.get("news_counts", {}),
             cache_metadata=result.get("cache_metadata", {}),
             food_basket=result.get("food_basket", {}),
@@ -347,11 +355,6 @@ async def generate_market_monitor_async(input_data: GenerateReportInput):
                 cache_metadata = _state.get("cache_metadata")
                 if isinstance(cache_metadata, dict) and cache_metadata:
                     meta_update["cache_metadata"] = cache_metadata
-
-                retriever_traces = _state.get("retriever_traces")
-                traces_list = retriever_traces if isinstance(retriever_traces, list) else []
-                if traces_list:
-                    meta_update["retriever_traces"] = traces_list
 
                 section_updates: Dict[str, Any] = {}
                 if node_name == "data_agent":
@@ -585,7 +588,11 @@ async def get_report_result(run_id: str):
         trend_analysis=result.get("trend_analysis"),
         events=result.get("events", []),
         module_sections=result.get("module_sections", {}),
-        document_references=result.get("document_references", []),
+        document_references=[
+            normalize_public_reference(ref, index=idx)
+            for idx, ref in enumerate(result.get("document_references") or [], start=1)
+            if isinstance(ref, dict)
+        ],
         news_counts=result.get("news_counts", {}),
         cache_metadata=result.get("cache_metadata", {}),
         food_basket=result.get("food_basket", {}),
@@ -611,7 +618,11 @@ async def get_report_result(run_id: str):
 @router.get("/artifacts/{run_id}/{artifact_id}")
 async def get_report_artifact(run_id: str, artifact_id: str):
     artifact = get_run_artifact(run_id, artifact_id)
-    if artifact is None:
+    if (
+        artifact is None
+        or artifact.mime_type not in {"application/json", "text/csv"}
+        or not str(artifact.file_name or "").startswith("market-monitor-price-data-")
+    ):
         raise HTTPException(status_code=404, detail=f"Artifact not found: {artifact_id}")
 
     return Response(

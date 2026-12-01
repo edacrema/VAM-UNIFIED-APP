@@ -24,6 +24,7 @@ def snapshot(deps, context, provider, article):
         provider=provider,
         provider_document_id=article.document_id,
         title=article.title,
+        source=article.source or ("Seerist" if provider == "seerist" else "ReliefWeb"),
         url=article.url,
         published_date=article.published_date,
         retrieved_at=now(),

@@ -110,6 +110,8 @@ def test_production_commands_never_fabricate_success(client, proof_request):
         ),
         ("get", base + f"/artifacts/{uuid4()}", None),
     ]
+    assert client.get(base + "/articles").status_code == 404
+    assert client.get(base + f"/articles/{uuid4()}").status_code == 404
     for method, path, body in cases:
         result = (
             client.request(method, path, json=body)
@@ -191,8 +193,6 @@ def test_openapi_implementation_status_is_accurate_route_by_route(client):
                     "sourceDecision",
                     "continuePreparation",
                     "getSources",
-                    "listArticles",
-                    "getArticle",
                     "getContext",
                     "getEvidence",
                     "getRelevance",

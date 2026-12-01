@@ -283,26 +283,27 @@ test("full queue, exact rewrite during save, suspended reopen, history and fresh
   expect(records.confirmations).toHaveLength(0);
   expect(records.actions).toHaveLength(1);
   const receipt = records.actions[0];
-  const submitted = await (
-    await page.request.get(
-      api +
-        `/api/v1/mfi/sessions/${id}/artifacts/${receipt.submitted_artifact.artifact_id}`,
-    )
-  ).json();
-  expect(JSON.stringify(submitted)).toContain(
-    "Older visible save. NEWEST rewrite input.",
-  );
+  expect(
+    (
+      await page.request.get(
+        api +
+          `/api/v1/mfi/sessions/${id}/artifacts/${receipt.submitted_artifact.artifact_id}`,
+      )
+    ).status(),
+  ).toBe(404);
   expect(receipt.comment).toBe("Exact separate rewrite comment – café");
   await page.getByText("Prior versions", { exact: true }).click();
   const detail = await active(page, id);
+  const submittedRevision = detail.history.find(
+    (r: { revision_id: string }) =>
+      r.revision_id === receipt.submitted_revision_id,
+  );
+  expect(submittedRevision.plain_text).toContain(
+    "Older visible save. NEWEST rewrite input.",
+  );
   await page
     .getByLabel("Prior version")
-    .selectOption(
-      detail.history.find(
-        (r: { revision_id: string }) =>
-          r.revision_id === receipt.submitted_revision_id,
-      ).revision_id,
-    );
+    .selectOption(submittedRevision.revision_id);
   await page
     .getByRole("button", { name: "Restore this version as working text" })
     .click();

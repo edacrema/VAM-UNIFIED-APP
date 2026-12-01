@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { formatReferenceHeading, type PublicSourceLike } from "./sourceFormat";
 
 export interface ReportBlockItem {
   type: string;
@@ -6,17 +7,7 @@ export interface ReportBlockItem {
   text?: string;
   figure_id?: string;
   caption?: string;
-  references?: Array<
-    | string
-    | {
-        title?: string;
-        doc_title?: string;
-        doc_id?: string;
-        url?: string;
-        source?: string;
-        date?: string;
-      }
-  >;
+  references?: Array<string | PublicSourceLike>;
   meta?: Record<string, unknown>;
 }
 
@@ -84,19 +75,21 @@ export default function ReportBlocksViewer({
             <ul key={idx}>
               {refs.map((r, rIdx) => {
                 if (typeof r === "string") return <li key={rIdx}>{r}</li>;
-                const title = r.title || r.doc_title || r.doc_id || "Reference";
-                const parts = [r.source, r.date].filter(Boolean);
-                const label = parts.length
-                  ? `${title} (${parts.join(", ")})`
-                  : title;
+                const heading = formatReferenceHeading(r);
                 return (
-                  <li key={rIdx}>
-                    {r.url ? (
-                      <a href={r.url} target="_blank" rel="noopener noreferrer">
-                        {label}
-                      </a>
-                    ) : (
-                      label
+                  <li key={r.source_id ?? rIdx}>
+                    <span>{heading}</span>
+                    {r.url && (
+                      <>
+                        <br />
+                        <a
+                          href={r.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {r.url}
+                        </a>
+                      </>
                     )}
                   </li>
                 );

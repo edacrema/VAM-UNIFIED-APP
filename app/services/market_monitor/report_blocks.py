@@ -8,12 +8,58 @@ from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt, RGBColor
 
+from app.shared.context.articles.models import format_reference_line
+from app.shared.context.news import normalize_public_reference
 from app.shared.documents.blocks import ReportBlock
 from app.shared.documents.docx import WordLabels, WordTheme, shade_cell
 
 from .i18n import format_decimal_value, format_month_label, t
 
 _INSERT_FIGURE_RE = re.compile(r"\[INSERT GRAPH:\s*([A-Za-z0-9_\-]+)\s*\]", flags=re.IGNORECASE)
+_INLINE_CITATION_RE = re.compile(r"\[(?P<label>S[1-9][0-9]*)\]")
+
+
+def cited_market_monitor_references(
+    sections: Optional[Dict[str, Any]],
+    module_sections: Optional[Dict[str, Any]],
+    document_references: Optional[List[Dict[str, Any]]],
+) -> List[Dict[str, Any]]:
+    normalized: List[Dict[str, Any]] = [
+        normalize_public_reference(ref, index=index)
+        for index, ref in enumerate(document_references or [], start=1)
+        if isinstance(ref, dict)
+    ]
+    if not normalized:
+        return []
+    cited_labels: set[str] = set()
+    for key, value in (sections or {}).items():
+        if key == "REFERENCES" or not isinstance(value, str):
+            continue
+        cited_labels.update(m.group("label") for m in _INLINE_CITATION_RE.finditer(value))
+    for value in (module_sections or {}).values():
+        if isinstance(value, str):
+            cited_labels.update(m.group("label") for m in _INLINE_CITATION_RE.finditer(value))
+    return [ref for ref in normalized if ref["label"] in cited_labels]
+
+
+def format_market_monitor_references_section(cited_refs: List[Dict[str, Any]]) -> str:
+    if not cited_refs:
+        return ""
+    lines = ["REFERENCES"]
+    for ref in cited_refs:
+        lines.append(
+            format_reference_line(
+                ref["label"],
+                ref["title"],
+                ref["source"],
+                ref["provider"],
+                ref["published_date"],
+            )
+        )
+        if ref.get("url"):
+            lines.append(str(ref["url"]))
+        lines.append("")
+    return "\n".join(lines).strip()
 
 
 def _sanitize_text(text: str) -> str:
@@ -472,8 +518,13 @@ def build_market_monitor_report_blocks(result: Dict[str, Any]) -> List[ReportBlo
                     )
                 )
 
-    if document_references:
-        blocks.append(ReportBlock(type="references", references=document_references))
+    cited_references = cited_market_monitor_references(
+        sections if isinstance(sections, dict) else {},
+        module_sections if isinstance(module_sections, dict) else {},
+        document_references if isinstance(document_references, list) else [],
+    )
+    if cited_references:
+        blocks.append(ReportBlock(type="references", references=cited_references))
 
     return blocks
 

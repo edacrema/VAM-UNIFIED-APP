@@ -80,7 +80,6 @@ def prepare_workspace(deps, context):
                     artifact_ids=tuple(
                         dict.fromkeys(
                             [
-                                prepared.profile.artifact_id,
                                 *(t.artifact.artifact_id for t in prepared.numerical_tables),
                                 *(
                                     ref.artifact_id
@@ -124,7 +123,13 @@ def prepare_workspace(deps, context):
             acknowledged_failures=source.acknowledged_failures,
             citations=tuple(
                 SourceCitation(
-                    source_id=a.source_id, label=f"S{index + 1}", title=a.title, url=a.url
+                    source_id=a.source_id,
+                    label=f"S{index + 1}",
+                    provider=a.provider,
+                    title=a.title,
+                    source=a.source,
+                    published_date=a.published_date,
+                    url=a.url,
                 )
                 for index, a in enumerate(articles(source))
             ),

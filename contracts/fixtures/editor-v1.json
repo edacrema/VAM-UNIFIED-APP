@@ -29,7 +29,7 @@
     ]
   },
   "sources": [
-    {"schema_version": "1", "source_id": "10000000-0000-4000-8000-000000000001", "label": "S1", "title": "Synthetic source one with café and São José", "url": "https://example.org/source-one"},
-    {"schema_version": "1", "source_id": "10000000-0000-4000-8000-000000000002", "label": "S2", "title": "Synthetic source two with a longer title for reference wrapping", "url": "https://example.org/source-two"}
+    {"schema_version": "1", "source_id": "10000000-0000-4000-8000-000000000001", "label": "S1", "provider": "reliefweb", "title": "Synthetic source one with café and São José", "source": "WFP", "published_date": "2026-01-12", "url": "https://example.org/source-one"},
+    {"schema_version": "1", "source_id": "10000000-0000-4000-8000-000000000002", "label": "S2", "provider": "seerist", "title": "Synthetic source two with a longer title for reference wrapping", "source": "Seerist / Control Risks", "published_date": "2026-01-18", "url": "https://example.org/source-two"}
   ]
 }

@@ -75,19 +75,39 @@ def test_facade_commands_replay_and_reads_match_http_without_dispatch(tmp_path):
 def test_facade_artifact_ownership_and_bytes_are_verified(tmp_path):
     deps = compose(Settings("local", "http://localhost", tmp_path))
     session_id = uuid4()
-    ref = deps.artifacts.put_immutable(b"synthetic download", "text/plain")
+    ref = deps.artifacts.put_immutable(b"synthetic download", "text/csv")
+    private_ref = deps.artifacts.put_immutable(b"private article text", "text/plain")
     with deps.repository.transaction() as tx:
+        tx.put("sessions", session_id, {"session_id": str(session_id)})
+        tx.put(
+            "preparation",
+            session_id,
+            {
+                "session_id": str(session_id),
+                "numerical_tables": [
+                    {"name": "mfi_dimension_raw.csv", "artifact": ref.model_dump(mode="json")}
+                ],
+                "figures": [],
+            },
+        )
         tx.put(
             "artifacts",
             f"{session_id}:{ref.artifact_id}",
             {"session_id": str(session_id), "artifact": ref.model_dump(mode="json")},
         )
+        tx.put(
+            "artifacts",
+            f"{session_id}:{private_ref.artifact_id}",
+            {"session_id": str(session_id), "artifact": private_ref.model_dump(mode="json")},
+        )
     result = service.get_artifact(session_id, ref.artifact_id, deps)
     assert (result.content, result.sha256, result.mime_type) == (
         b"synthetic download",
         ref.sha256,
-        "text/plain",
+        "text/csv",
     )
+    with pytest.raises(StorageConflict, match="record_not_found"):
+        service.get_artifact(session_id, private_ref.artifact_id, deps)
     with pytest.raises(StorageConflict, match="record_not_found"):
         service.get_artifact(uuid4(), ref.artifact_id, deps)
     deps.artifacts.path(ref.artifact_id).write_bytes(b"corrupt")

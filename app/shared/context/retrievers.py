@@ -1,10 +1,11 @@
-"""Seerist and ReliefWeb clients: the context documents of the Market Monitor and MFI reports.
+"""Seerist v2 and ReliefWeb clients: the context documents of the Market Monitor reports.
 
 They read SEERIST_API_KEY and RELIEFWEB_APPNAME from the environment, which the entry points load.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -16,6 +17,14 @@ from typing import Any, Dict, List, Optional, Sequence
 
 import requests
 
+from app.shared.context.articles.models import (
+    known_date,
+    plain,
+    reliefweb_source_label,
+    safe_url,
+    seerist_content_url,
+    seerist_source_label,
+)
 from app.shared.countries import resolve_country
 
 logger = logging.getLogger(__name__)
@@ -35,7 +44,7 @@ class SeeristCountryContext:
 
 
 class SeeristRetriever:
-    BASE_URL = "https://app.seerist.com/hyperionapi/v1/wod"
+    BASE_URL = "https://api.platform.seerist.com/content/analysis/search"
     MAX_RETRIES = 3
     REQUEST_DELAY = 0.5
     DEFAULT_PAGE_SIZE = 50
@@ -144,7 +153,9 @@ class SeeristRetriever:
         session: Optional[requests.Session] = None,
     ):
         self.verbose = verbose
-        self.api_key = (api_key if api_key is not None else os.getenv("SEERIST_API_KEY") or "").strip()
+        self.api_key = (
+            api_key if api_key is not None else os.getenv("SEERIST_API_KEY") or ""
+        ).strip()
         self.session = session or requests.Session()
         self.last_request_time = 0.0
         self.last_trace: Dict[str, Any] = {}
@@ -183,50 +194,22 @@ class SeeristRetriever:
             )
         return dt.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
-    @staticmethod
-    def _escape_lucene_term(term: str) -> str:
-        cleaned = re.sub(r"\s+", " ", str(term or "").strip())
-        if not cleaned:
-            return ""
-        cleaned = cleaned.replace('"', '\\"')
-        if re.search(r"[\s:/-]", cleaned):
-            return f'"{cleaned}"'
-        return cleaned
-
     @classmethod
-    def build_lucene_or_query(cls, terms: Sequence[str]) -> str:
+    def build_keyword_or_query(cls, terms: Sequence[str]) -> str:
         unique_terms: List[str] = []
         seen = set()
         for term in terms:
-            escaped = cls._escape_lucene_term(term)
-            if not escaped or escaped in seen:
+            cleaned = re.sub(r"\s+", " ", str(term or "").strip()).replace('"', "")
+            if not cleaned or cleaned.casefold() in seen:
                 continue
-            seen.add(escaped)
-            unique_terms.append(escaped)
-        if not unique_terms:
-            return ""
-        if len(unique_terms) == 1:
-            return unique_terms[0]
-        return "(" + " OR ".join(unique_terms) + ")"
+            seen.add(cleaned.casefold())
+            unique_terms.append(f'"{cleaned}"')
+        return " ".join(unique_terms)
 
-    @staticmethod
-    def _strip_html(html_text: str) -> str:
-        cleaned = re.sub(r"<[^>]+>", " ", str(html_text or ""))
-        return re.sub(r"\s+", " ", cleaned).strip()
-
-    @staticmethod
-    def _extract_text(field: Any) -> str:
-        if isinstance(field, dict):
-            english = field.get("en")
-            if english:
-                return str(english)
-            for value in field.values():
-                if value:
-                    return str(value)
-            return ""
-        if field is None:
-            return ""
-        return str(field)
+    @classmethod
+    def build_lucene_or_query(cls, terms: Sequence[str]) -> str:
+        """Retained alias returning Seerist v2 OR keyword expressions."""
+        return cls.build_keyword_or_query(terms)
 
     def _resolve_country_context(self, country: str) -> SeeristCountryContext:
         try:
@@ -262,7 +245,7 @@ class SeeristRetriever:
                 aoi_id=None,
                 error=(
                     f"Country '{canonical_country}' does not have a Seerist "
-                    "aoiId mapping."
+                    "country code mapping."
                 ),
             )
 
@@ -276,7 +259,7 @@ class SeeristRetriever:
                 aoi_id=None,
                 error=(
                     f"Country '{canonical_country}' ({iso3}) does not have a "
-                    "Seerist aoiId mapping."
+                    "Seerist country code mapping."
                 ),
             )
         return SeeristCountryContext(
@@ -287,28 +270,31 @@ class SeeristRetriever:
             aoi_id=aoi_id,
         )
 
-    def _map_feature_to_document(self, feature: Dict[str, Any], idx: int) -> Dict[str, Any]:
-        props = feature.get("properties", {}) if isinstance(feature, dict) else {}
-        title = self._extract_text(props.get("title")) or f"Seerist report {idx + 1}"
-        content = self._extract_text(props.get("sanitizedBody"))
-        if not content:
-            html_body = self._extract_text(props.get("body"))
-            if html_body:
-                content = self._strip_html(html_body)
-        if not content:
-            content = self._extract_text(props.get("sanitizedSummary"))
-        if not content:
-            content = title
-
-        published_date = props.get("publishedDate") or props.get("@timestamp") or ""
-        seerist_id = str(props.get("id") or feature.get("id") or idx)
-
+    @staticmethod
+    def _map_row_to_document(row: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        if not isinstance(row, dict):
+            return None
+        if row.get("type") not in (None, "Analysis"):
+            return None
+        identity = str(row.get("id") or "").strip()
+        title = plain(row.get("title"))
+        if not identity or not title:
+            return None
+        content = plain(row.get("body")) or plain(row.get("summary"))
+        published = known_date(row.get("publishedAt"))
+        date_str = published.isoformat() if published else ""
+        # Cited news links in row["sources"] are never the Seerist document URL.
+        explicit_url = safe_url(row.get("url"))
+        url = explicit_url or seerist_content_url(identity)
         return {
-            "doc_id": f"seerist_{seerist_id}",
+            "provider": "seerist",
+            "provider_document_id": identity,
             "title": title,
-            "url": "",
-            "source": "Seerist",
-            "date": str(published_date)[:10],
+            "url": url,
+            "url_generated": explicit_url is None,
+            "source": seerist_source_label(row.get("provider")),
+            "published_date": date_str or None,
+            "date": date_str,
             "content": content[:5000],
         }
 
@@ -321,48 +307,52 @@ class SeeristRetriever:
         aoi_id: str,
         max_records: int,
     ) -> tuple[List[Dict[str, Any]], Dict[str, Any]]:
+        per_page = min(max(int(max_records), 1), self.DEFAULT_PAGE_SIZE)
         query_trace: Dict[str, Any] = {
             "query": search_query,
-            "aoi_id": aoi_id,
+            "country_code": aoi_id,
             "status_code": None,
             "max_records": max_records,
-            "request_url": None,
             "num_documents": 0,
             "total_available": None,
-            "samples": [],
             "error": None,
         }
         params: Dict[str, Any] = {
-            "sources": "analysis",
-            "start": start_iso,
-            "end": end_iso,
-            "pageSize": min(max_records, self.DEFAULT_PAGE_SIZE),
-            "pageOffset": 0,
-            "sortDirection": "desc",
-            "aoiId": aoi_id,
+            "format": "full",
+            "page": 1,
+            "perPage": per_page,
+            "sortBy": "publishedAt",
+            "sortOrder": "desc",
+        }
+        body_payload: Dict[str, Any] = {
+            "locations": {"countries": [aoi_id]},
+            "publishedAt": {
+                "from": start_iso,
+                "to": end_iso,
+            },
         }
         q = (search_query or "").strip()
         if q:
-            params["search"] = q
+            body_payload["keywords"] = q
+            body_payload["keywordOperator"] = "OR"
 
         for attempt in range(self.MAX_RETRIES):
             try:
-                response = self.session.get(
+                response = self.session.post(
                     self.BASE_URL,
                     params=params,
-                    headers={"x-api-key": self.api_key},
+                    json=body_payload,
+                    headers={"Authorization": f"Bearer {self.api_key}"},
                     timeout=30,
                 )
                 query_trace["status_code"] = response.status_code
-                query_trace["request_url"] = getattr(response, "url", None)
 
                 if response.status_code == 429 and attempt < self.MAX_RETRIES - 1:
-                    time.sleep(2 ** attempt)
+                    time.sleep(2**attempt)
                     continue
 
                 if response.status_code >= 400:
-                    body = (response.text or "").strip()
-                    query_trace["error"] = body[:2000] if body else f"HTTP {response.status_code}"
+                    query_trace["error"] = f"HTTP {response.status_code}"
                     return [], query_trace
 
                 try:
@@ -371,31 +361,28 @@ class SeeristRetriever:
                     query_trace["error"] = f"Failed to parse JSON response: {exc}"
                     return [], query_trace
 
-                features = payload.get("features", []) if isinstance(payload, dict) else []
-                metadata = payload.get("metadata", {}) if isinstance(payload, dict) else {}
-                query_trace["total_available"] = metadata.get("total")
+                rows = payload.get("data", []) if isinstance(payload, dict) else []
+                meta = payload.get("meta", {}) if isinstance(payload, dict) else {}
+                if not isinstance(rows, list):
+                    query_trace["error"] = "Malformed Seerist v2 response"
+                    return [], query_trace
+                query_trace["total_available"] = (
+                    meta.get("total") if isinstance(meta, dict) else None
+                )
 
                 documents: List[Dict[str, Any]] = []
-                for idx, feature in enumerate(features if isinstance(features, list) else []):
-                    document = self._map_feature_to_document(feature, idx)
-                    if document.get("content"):
+                for row in rows[:max_records]:
+                    document = self._map_row_to_document(row)
+                    if document is not None:
                         documents.append(document)
 
                 query_trace["num_documents"] = len(documents)
-                query_trace["samples"] = [
-                    {
-                        "title": doc.get("title", ""),
-                        "date": doc.get("date", ""),
-                        "doc_id": doc.get("doc_id", ""),
-                    }
-                    for doc in documents[:3]
-                ]
                 return documents, query_trace
             except requests.exceptions.RequestException as exc:
                 if attempt < self.MAX_RETRIES - 1:
                     time.sleep((attempt + 1) * 2)
                     continue
-                query_trace["error"] = str(exc)
+                query_trace["error"] = type(exc).__name__
                 return [], query_trace
 
         query_trace["error"] = "Seerist query failed"
@@ -452,7 +439,6 @@ class SeeristRetriever:
             "queries": unique_queries,
             "max_per_query": max_per_query,
             "num_documents": 0,
-            "samples": [],
             "query_traces": [],
             "error": None,
             "duration_ms": None,
@@ -486,7 +472,8 @@ class SeeristRetriever:
             return []
 
         all_documents: List[Dict[str, Any]] = []
-        seen_doc_ids = set()
+        seen_ids = set()
+        seen_materials = set()
         query_errors: List[str] = []
 
         for query in unique_queries:
@@ -502,21 +489,23 @@ class SeeristRetriever:
             if query_trace.get("error"):
                 query_errors.append(str(query_trace["error"]))
             for document in documents:
-                doc_id = document.get("doc_id")
-                if not doc_id or doc_id in seen_doc_ids:
+                doc_identity = str(document.get("provider_document_id") or "")
+                content_text = str(document.get("content") or "").strip()
+                material = (
+                    hashlib.sha256(("text:" + content_text).encode("utf-8")).hexdigest()
+                    if content_text
+                    else None
+                )
+                if not doc_identity or doc_identity in seen_ids:
                     continue
-                seen_doc_ids.add(doc_id)
+                if material and material in seen_materials:
+                    continue
+                seen_ids.add(doc_identity)
+                if material:
+                    seen_materials.add(material)
                 all_documents.append(document)
 
         trace["num_documents"] = len(all_documents)
-        trace["samples"] = [
-            {
-                "title": doc.get("title", ""),
-                "date": doc.get("date", ""),
-                "doc_id": doc.get("doc_id", ""),
-            }
-            for doc in all_documents[:3]
-        ]
         if not all_documents and query_errors:
             trace["error"] = "; ".join(dict.fromkeys(query_errors))
         trace["duration_ms"] = int((time.time() - started) * 1000)
@@ -542,8 +531,9 @@ class ReliefWebRetriever:
         "wage",
     )
 
-    def __init__(self, verbose: bool = False):
+    def __init__(self, verbose: bool = False, session: Optional[requests.Session] = None):
         self.verbose = verbose
+        self.session = session or requests.Session()
         self.last_trace: Dict[str, Any] = {}
 
     @classmethod
@@ -557,7 +547,7 @@ class ReliefWebRetriever:
             t = (t or "").strip()
             if not t:
                 continue
-            safe = t.replace('"', "\\\"")
+            safe = t.replace('"', '\\"')
             if re.search(r"\s", safe):
                 cleaned.append(f'"{safe}"')
             else:
@@ -586,7 +576,6 @@ class ReliefWebRetriever:
             "max_records": max_records,
             "status_code": None,
             "num_documents": 0,
-            "samples": [],
             "error": None,
             "duration_ms": None,
         }
@@ -602,7 +591,7 @@ class ReliefWebRetriever:
 
         start_iso = f"{start_date[:10]}T00:00:00+00:00"
         end_iso = f"{end_date[:10]}T23:59:59+00:00"
-        payload = {
+        payload: Dict[str, Any] = {
             "filter": {
                 "operator": "AND",
                 "conditions": [
@@ -611,7 +600,16 @@ class ReliefWebRetriever:
                 ],
             },
             "limit": max_records,
-            "fields": {"include": ["title", "url", "source", "date.created", "body"]},
+            "fields": {
+                "include": [
+                    "title",
+                    "url",
+                    "source",
+                    "date.created",
+                    "date.original",
+                    "body",
+                ]
+            },
             "sort": ["date.created:desc"],
         }
         q = (query or "").strip()
@@ -622,7 +620,7 @@ class ReliefWebRetriever:
                 "fields": ["title", "body"],
             }
         try:
-            resp = requests.post(
+            resp = self.session.post(
                 self.BASE_URL,
                 params={"appname": appname},
                 json=payload,
@@ -633,11 +631,7 @@ class ReliefWebRetriever:
             trace["status_code"] = resp.status_code
 
             if resp.status_code >= 400:
-                snippet = (resp.text or "").strip()
-                if snippet:
-                    trace["error"] = snippet[:2000]
-                else:
-                    trace["error"] = f"HTTP {resp.status_code}"
+                trace["error"] = f"HTTP {resp.status_code}"
                 trace["duration_ms"] = int((time.time() - started) * 1000)
                 self.last_trace = trace
                 if self.verbose:
@@ -655,43 +649,53 @@ class ReliefWebRetriever:
                 return []
 
             data = parsed.get("data", []) if isinstance(parsed, dict) else []
-            documents = []
+            documents: List[Dict[str, Any]] = []
             for item in data:
+                if not isinstance(item, dict):
+                    continue
+                item_id = str(item.get("id") or "").strip()
                 fields = item.get("fields", {})
-                date_created = ""
-                if isinstance(fields, dict):
-                    if isinstance(fields.get("date"), dict):
-                        date_created = (fields.get("date") or {}).get("created", "")
-                    if not date_created:
-                        date_created = fields.get("date.created", "")
-                body_val = fields.get("body", "") if isinstance(fields, dict) else ""
-                if body_val is None:
-                    body_val = ""
-                if not isinstance(body_val, str):
-                    body_val = json.dumps(body_val, ensure_ascii=False)
+                if not isinstance(fields, dict):
+                    continue
+                title = plain(fields.get("title"))
+                if not item_id or not title:
+                    continue
+                dates = fields.get("date") if isinstance(fields.get("date"), dict) else {}
+                published = known_date(
+                    dates.get("original")
+                    or dates.get("created")
+                    or fields.get("date.original")
+                    or fields.get("date.created")
+                )
+                date_str = published.isoformat() if published else ""
+                body_raw = fields.get("body", "")
+                body_text = (
+                    plain(body_raw)
+                    if isinstance(body_raw, (str, dict)) or body_raw is None
+                    else plain(json.dumps(body_raw, ensure_ascii=False))
+                )
                 documents.append(
                     {
-                        "doc_id": f"rw_{item.get('id', '')}",
-                        "title": fields.get("title", ""),
-                        "url": fields.get("url", ""),
-                        "source": "ReliefWeb",
-                        "date": (date_created or "")[:10],
-                        "content": body_val[:5000],
+                        "provider": "reliefweb",
+                        "provider_document_id": item_id,
+                        "title": title,
+                        "url": safe_url(fields.get("url")) or "",
+                        "url_generated": False,
+                        "source": reliefweb_source_label(fields.get("source")),
+                        "published_date": date_str or None,
+                        "date": date_str,
+                        "content": body_text[:5000],
                     }
                 )
 
             trace["num_documents"] = len(documents)
-            trace["samples"] = [
-                {"title": d.get("title", ""), "url": d.get("url", ""), "date": d.get("date", "")}
-                for d in documents[:3]
-            ]
             trace["duration_ms"] = int((time.time() - started) * 1000)
             self.last_trace = trace
             if self.verbose:
                 logger.info(json.dumps({"reliefweb_trace": trace}, ensure_ascii=False))
             return documents
         except Exception as exc:
-            trace["error"] = str(exc)
+            trace["error"] = type(exc).__name__
             trace["duration_ms"] = int((time.time() - started) * 1000)
             self.last_trace = trace
             if self.verbose:

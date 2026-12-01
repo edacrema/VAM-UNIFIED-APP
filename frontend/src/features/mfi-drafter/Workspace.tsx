@@ -42,11 +42,11 @@ async function loadWorkspace(id: string, signal?: AbortSignal) {
     const sources =
       preparation.retrieval !== "pending" &&
       preparation.retrieval !== "not_implemented"
-        ? await read<"SourceState">(path + "/sources", signal)
+        ? await read<"PublicSourceState">(path + "/sources", signal)
         : null;
     const [evidence, plan, detail] = await Promise.all([
       session.evidence_version_id
-        ? read<"EvidenceManifest">(path + "/evidence", signal)
+        ? read<"PublicEvidenceManifest">(path + "/evidence", signal)
         : null,
       session.evidence_version_id
         ? read<"UnitPlan">(path + "/unit-plan", signal)
@@ -71,10 +71,12 @@ export default function Workspace() {
   const [preparation, setPreparation] = useState<
     Schema["AnalyticalPreparation"] | null
   >(null);
-  const [sources, setSources] = useState<Schema["SourceState"] | null>(null);
-  const [evidence, setEvidence] = useState<Schema["EvidenceManifest"] | null>(
+  const [sources, setSources] = useState<Schema["PublicSourceState"] | null>(
     null,
   );
+  const [evidence, setEvidence] = useState<
+    Schema["PublicEvidenceManifest"] | null
+  >(null);
   const [units, setUnits] = useState<Schema["ReviewUnit"][]>([]);
   const [detail, setDetail] = useState<Schema["UnitDetail"] | null>(null);
   const [prior, setPrior] = useState<Schema["UnitDetail"] | null>(null);
@@ -160,7 +162,7 @@ export default function Workspace() {
                 "Checking whether the drafting request was accepted…",
               );
             const operation = operationId
-              ? await read<"Operation">(
+              ? await read<"PublicOperation">(
                   sessionPath(id!) + "/operations/" + operationId,
                   signal,
                 )
@@ -1060,17 +1062,17 @@ function FailureRecovery({
   onRetry: (
     path: string,
     body: DraftCommand,
-    kind: Schema["Operation"]["kind"],
+    kind: Schema["PublicOperation"]["kind"],
   ) => void;
   busy: boolean;
 }) {
-  const [failed, setFailed] = useState<Schema["Operation"] | null>(null);
+  const [failed, setFailed] = useState<Schema["PublicOperation"] | null>(null);
   const [failureReadError, setFailureReadError] = useState("");
   useEffect(() => {
     let alive = true;
     async function restoreFailure() {
       try {
-        const operations: Schema["Operation"][] = [];
+        const operations: Schema["PublicOperation"][] = [];
         let cursor: string | null = null;
         do {
           const page: Schema["SessionOperations"] =

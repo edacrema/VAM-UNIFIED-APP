@@ -74,7 +74,13 @@ def run_report_generation(
             raise
         result["llm_diagnostics"] = trace.snapshot()
         log_llm_run_summary(result["llm_diagnostics"])
-    for key in ("databridges_rows", "seerist_documents", "reliefweb_documents"):
+    for key in (
+        "databridges_rows",
+        "seerist_documents",
+        "reliefweb_documents",
+        "documents",
+        "retriever_traces",
+    ):
         result.pop(key, None)
     result["language"] = language_info["language"]
     result["locale"] = language_info["locale"]
