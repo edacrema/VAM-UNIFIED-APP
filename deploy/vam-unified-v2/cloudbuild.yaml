@@ -51,13 +51,13 @@ steps:
       - |
         BACKEND_TAG="${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/backend:$COMMIT_SHA-$BUILD_ID"
         FRONTEND_TAG="${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/frontend:$COMMIT_SHA-$BUILD_ID"
-        docker push "$BACKEND_TAG"
-        docker push "$FRONTEND_TAG"
-        BACKEND_DIGEST="$(docker image inspect --format='{{index .RepoDigests 0}}' "$BACKEND_TAG")"
-        FRONTEND_DIGEST="$(docker image inspect --format='{{index .RepoDigests 0}}' "$FRONTEND_TAG")"
-        test -n "$BACKEND_DIGEST"
-        test -n "$FRONTEND_DIGEST"
-        printf 'BACKEND_IMAGE=%s\nFRONTEND_IMAGE=%s\n' "$BACKEND_DIGEST" "$FRONTEND_DIGEST" > /workspace/image-digests.env
+        docker push "$$BACKEND_TAG"
+        docker push "$$FRONTEND_TAG"
+        BACKEND_DIGEST="$$(docker image inspect --format='{{index .RepoDigests 0}}' "$$BACKEND_TAG")"
+        FRONTEND_DIGEST="$$(docker image inspect --format='{{index .RepoDigests 0}}' "$$FRONTEND_TAG")"
+        test -n "$$BACKEND_DIGEST"
+        test -n "$$FRONTEND_DIGEST"
+        printf 'BACKEND_IMAGE=%s\nFRONTEND_IMAGE=%s\n' "$$BACKEND_DIGEST" "$$FRONTEND_DIGEST" > /workspace/image-digests.env
         cat /workspace/image-digests.env
 
   - id: migrate-and-deploy
@@ -70,25 +70,25 @@ steps:
         gcloud run jobs update "${_NAME_PREFIX}-migration" \
           --project="$PROJECT_ID" \
           --region="${_REGION}" \
-          --image="$BACKEND_IMAGE"
+          --image="$$BACKEND_IMAGE"
         gcloud run jobs execute "${_NAME_PREFIX}-migration" \
           --project="$PROJECT_ID" \
           --region="${_REGION}" \
           --wait
         for svc in "${_NAME_PREFIX}-worker" "${_NAME_PREFIX}-reconciler" "${_NAME_PREFIX}-api"; do
-          gcloud run services update "$svc" \
+          gcloud run services update "$$svc" \
             --project="$PROJECT_ID" \
             --region="${_REGION}" \
-            --image="$BACKEND_IMAGE"
+            --image="$$BACKEND_IMAGE"
         done
         gcloud run services update "${_NAME_PREFIX}-web" \
           --project="$PROJECT_ID" \
           --region="${_REGION}" \
-          --image="$FRONTEND_IMAGE"
+          --image="$$FRONTEND_IMAGE"
         curl -fsS --retry 6 --retry-delay 5 "${_API_BASE_URL}/health" >/dev/null
         curl -fsS --retry 6 --retry-delay 5 "${_API_BASE_URL}/api/v1/health" >/dev/null
         curl -fsS --retry 6 --retry-delay 5 "${_WEB_BASE_URL}/healthz" >/dev/null
-        echo "Deployed backend=$BACKEND_IMAGE frontend=$FRONTEND_IMAGE"
+        echo "Deployed backend=$$BACKEND_IMAGE frontend=$$FRONTEND_IMAGE"
 
 substitutions:
   _REGION: europe-west3
