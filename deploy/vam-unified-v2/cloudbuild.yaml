@@ -87,7 +87,7 @@ steps:
           --image="$$FRONTEND_IMAGE"
         curl -fsS --retry 6 --retry-delay 5 "${_API_BASE_URL}/health" >/dev/null
         curl -fsS --retry 6 --retry-delay 5 "${_API_BASE_URL}/api/v1/health" >/dev/null
-        curl -fsS --retry 6 --retry-delay 5 "${_WEB_BASE_URL}/healthz" >/dev/null
+        curl -fsS --retry 6 --retry-delay 5 "${_WEB_BASE_URL}/" | grep -q 'id="root"'
         echo "Deployed backend=$$BACKEND_IMAGE frontend=$$FRONTEND_IMAGE"
 
 substitutions:
