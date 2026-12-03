@@ -112,3 +112,31 @@ def test_proxy_root_and_download_prefix(executed, tmp_path):
             assert schema["servers"] == [{"url": "/proxy/api/v1"}]
             response = client.get("/proxy/api/v1/mfi/sessions/", follow_redirects=False)
             assert "/proxy/api/v1/mfi/sessions" in response.headers["location"]
+
+
+def test_immediate_dispatch_and_cache_config_through_vam_gateway(executed, tmp_path):
+    from execution_support import ControlledQueue
+    from fixtures.synthetic_mfi import SyntheticSpec, build_csv_bytes
+
+    schema = executed.outbox.db.config.schema
+    queue = ControlledQueue(tmp_path)
+    with builders(tmp_path, schema) as control:
+        env = {
+            **control.environment,
+            "MFI_IMMEDIATE_DISPATCH": "true",
+            "MFI_ARTIFACT_CACHE_TTL_SECONDS": "900",
+            "MFI_ARTIFACT_CACHE_MAX_BYTES": "1048576",
+        }
+        app = assembled_host(env, control.build)
+        with TestClient(app) as client:
+            client.headers["Authorization"] = user_token(tmp_path)
+            csv_bytes = build_csv_bytes(SyntheticSpec(country="Benin", market_count=1))
+            resp = client.post(
+                "/api/v1/mfi/sessions",
+                files={"csv_file": ("benin.csv", csv_bytes, "text/csv")},
+                data={"request_id": "req-immediate-1"},
+            )
+            assert resp.status_code == 202
+        # Lifespan drains post-commit flush pool before closing execution -> task already enqueued!
+        assert len(queue.tasks()) == 1
+        assert control.executions[0].persistence.artifacts.cache_max_bytes == 1048576

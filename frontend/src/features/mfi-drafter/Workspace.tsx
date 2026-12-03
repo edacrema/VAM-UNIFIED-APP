@@ -92,6 +92,7 @@ export default function Workspace() {
     useState<DraftSubmission | null>(null);
   const [draftNotice, setDraftNotice] = useState("");
   const [canResend, setCanResend] = useState(false);
+  const [refreshNonce, setRefreshNonce] = useState(0);
   const busy = actionBusy || !!draftNotice;
   const [saveState, setSaveState] = useState("No working draft yet");
   const [error, setError] = useState("");
@@ -200,7 +201,7 @@ export default function Workspace() {
                   ? "Section draft queued…"
                   : "Generating section draft…",
               );
-              poll.current = setTimeout(() => void restore(), 2500);
+              poll.current = setTimeout(() => void restore(), 1000);
               return;
             }
             setDraftNotice("Loading the saved section…");
@@ -266,7 +267,24 @@ export default function Workspace() {
       controller.abort();
       if (poll.current) clearTimeout(poll.current);
     };
-  }, [id, draftSubmission]);
+  }, [id, draftSubmission, refreshNonce]);
+
+  function transitionWorkspace(clearEditor = false) {
+    setDraftSubmission(null);
+    setPrior(null);
+    setHistoryVersion(null);
+    setSelectedSource(null);
+    setError("");
+    if (clearEditor) {
+      authority.current = null;
+      local.current = null;
+      localComment.current = "";
+      setDetail(null);
+      setDocument(null);
+      setComment("");
+    }
+    setRefreshNonce((n) => n + 1);
+  }
 
   function startDraft(path: string, body: DraftCommand) {
     if (!id) return;
@@ -307,7 +325,7 @@ export default function Workspace() {
     setError("");
     try {
       await command<"AcceptedOperation">(sessionPath(id) + path, body, id);
-      location.reload();
+      transitionWorkspace(false);
     } catch (e) {
       setError(String(e));
       await refresh();
@@ -413,7 +431,7 @@ export default function Workspace() {
           ? "Confirmation accepted · next section queued"
           : "Rewrite accepted · submitted text and comment saved",
       );
-      location.reload();
+      transitionWorkspace(action === "confirm");
     } catch (e) {
       setSaveState(
         e instanceof ApiFailure && e.status === 409
@@ -471,7 +489,7 @@ export default function Workspace() {
         id,
       );
       dirty.current = false;
-      location.reload();
+      transitionWorkspace(true);
     } catch (e) {
       setError(`${String(e)}. Local text and comment are preserved.`);
     } finally {
@@ -624,6 +642,14 @@ export default function Workspace() {
         ))}
       </section>
     );
+  const isDraftingActive =
+    Boolean(draftNotice) ||
+    (session?.status === "drafting" && Boolean(session.active_operation_id));
+  const draftingUnit = isDraftingActive
+    ? (units.find((u) => u.unit_id === session?.active_unit_id) ??
+      units.find((u) => u.status !== "confirmed") ??
+      null)
+    : null;
   const fullReviewAction = session &&
     session.review_policy !== "full" &&
     !session.active_operation_id &&
@@ -826,20 +852,33 @@ export default function Workspace() {
       <div className="analyst-workspace">
         <nav className="panel outline" aria-label="Report outline">
           <h2>Outline</h2>
-          {units.map((u) => (
-            <button
-              className={u.unit_id === session?.active_unit_id ? "active" : ""}
-              key={u.unit_id}
-              onClick={() =>
-                void read<"UnitDetail">(sessionPath(id) + "/units/" + u.unit_id)
-                  .then(setPrior)
-                  .catch((e) => setError(String(e)))
-              }
-            >
-              {u.title}
-              <small>{u.status.replaceAll("_", " ")}</small>
-            </button>
-          ))}
+          {units.map((u) => {
+            const isDrafting =
+              draftingUnit?.unit_id === u.unit_id && u.status === "pending";
+            return (
+              <button
+                className={
+                  u.unit_id ===
+                  (session?.active_unit_id ?? draftingUnit?.unit_id)
+                    ? "active"
+                    : ""
+                }
+                key={u.unit_id}
+                onClick={() =>
+                  void read<"UnitDetail">(
+                    sessionPath(id) + "/units/" + u.unit_id,
+                  )
+                    .then(setPrior)
+                    .catch((e) => setError(String(e)))
+                }
+              >
+                {u.title}
+                <small>
+                  {isDrafting ? "drafting" : u.status.replaceAll("_", " ")}
+                </small>
+              </button>
+            );
+          })}
           {!units.length && (
             <p>The full outline appears after evidence is frozen.</p>
           )}
@@ -847,13 +886,15 @@ export default function Workspace() {
         <section className="panel editor-panel" aria-label="Section review">
           <h2>
             {detail?.unit.title ??
-              (["review_complete", "completed", "assembling"].includes(
-                session?.status ?? "",
-              )
-                ? "Review complete"
-                : session?.status === "slice_complete"
-                  ? "Review slice finished"
-                  : "Preparing your workspace")}
+              (draftingUnit
+                ? `Drafting: ${draftingUnit.title}…`
+                : ["review_complete", "completed", "assembling"].includes(
+                      session?.status ?? "",
+                    )
+                  ? "Review complete"
+                  : session?.status === "slice_complete"
+                    ? "Review slice finished"
+                    : "Preparing your workspace")}
           </h2>
           {document && detail?.working_revision && (
             <SectionEditor
@@ -873,13 +914,15 @@ export default function Workspace() {
           )}
           {!document && (
             <p>
-              {["review_complete", "completed", "assembling"].includes(
-                session?.status ?? "",
-              )
-                ? "Select a confirmed section in the outline to inspect its text or reopen it."
-                : session?.status === "slice_complete"
-                  ? "The review slice is complete. Continue to draft the next pending section, then review the remaining sections in order. Your confirmed text is retained."
-                  : "Prepared evidence and a saved draft will appear here. No draft is generated by opening this URL."}
+              {draftingUnit
+                ? "Generating section draft… Confirmed sections are saved; this section will open automatically as soon as drafting finishes."
+                : ["review_complete", "completed", "assembling"].includes(
+                      session?.status ?? "",
+                    )
+                  ? "Select a confirmed section in the outline to inspect its text or reopen it."
+                  : session?.status === "slice_complete"
+                    ? "The review slice is complete. Continue to draft the next pending section, then review the remaining sections in order. Your confirmed text is retained."
+                    : "Prepared evidence and a saved draft will appear here. No draft is generated by opening this URL."}
             </p>
           )}
           {session?.status === "slice_complete" && fullReviewAction}

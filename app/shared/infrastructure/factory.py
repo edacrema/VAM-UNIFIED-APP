@@ -29,7 +29,15 @@ class Infrastructure:
 
 
 def compose_prototype_persistence(
-    config, transport, *, storage_policy, checkpoint_policy, namespaces, migrate=False
+    config,
+    transport,
+    *,
+    storage_policy,
+    checkpoint_policy,
+    namespaces,
+    migrate=False,
+    cache_ttl_seconds: float = 0.0,
+    cache_max_bytes: int = 0,
 ):
     from app.shared.infrastructure.gcp.prototype import PrototypePersistence
 
@@ -40,6 +48,8 @@ def compose_prototype_persistence(
         checkpoint_policy=checkpoint_policy,
         namespaces=namespaces,
         migrate=migrate,
+        cache_ttl_seconds=cache_ttl_seconds,
+        cache_max_bytes=cache_max_bytes,
     )
 
 

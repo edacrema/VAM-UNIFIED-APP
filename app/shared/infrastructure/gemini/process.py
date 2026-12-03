@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import threading
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -35,6 +36,8 @@ def runtime_command(executable, runner, environment):
 class GeminiProcessProvider:
     def __init__(self, *, profiles: Mapping[str, str]):
         self.profiles = dict(profiles)
+        self._describe_lock = threading.Lock()
+        self._describe_cache: dict[tuple[str, str], str] = {}
 
     def profile(self, task):
         return self.resolve_profile(self.profiles[task])
@@ -153,8 +156,28 @@ class GeminiProcessProvider:
             ) from None
 
     def describe(self, request):
-        version = self._run(request, "describe")["version"]
-        settings = self.profile(request.profile)
+        executable = os.environ.get("GEMINI_PYTHON", "")
+        key = (executable, str(self.runner))
+        with self._describe_lock:
+            version = self._describe_cache.get(key)
+        if version is None:
+            version = self._run(request, "describe")["version"]
+            with self._describe_lock:
+                self._describe_cache[key] = version
+        try:
+            settings = self.profile(request.profile)
+            if not 0 <= settings.temperature <= 2 or settings.reasoning_effort not in {
+                "low",
+                "medium",
+                "high",
+            }:
+                raise ValueError("Invalid Gemini profile")
+        except ModelFailure:
+            raise
+        except (KeyError, TypeError, ValueError, OSError):
+            raise self.failure(
+                "model_configuration_failed", "configuration", "configuration", "not_sent"
+            ) from None
         return {
             "profile": request.profile,
             "provider_version": "google-genai/" + version,

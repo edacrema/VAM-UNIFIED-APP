@@ -21,7 +21,7 @@ class GCSJsonTransport:
         self.bucket, self.prefix, self.token_provider = bucket, prefix, token_provider
         self.client = client or httpx.Client(
             timeout=10,
-            limits=httpx.Limits(max_connections=4, max_keepalive_connections=2),
+            limits=httpx.Limits(max_connections=12, max_keepalive_connections=8),
             follow_redirects=False,
         )
         self.closed = False

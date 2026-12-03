@@ -1,7 +1,10 @@
 """Immutable GCS objects with opaque references and transaction-scoped receipts."""
 
+import concurrent.futures
 import hashlib
+import threading
 import time
+from collections import OrderedDict
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -29,12 +32,61 @@ class GCSArtifacts:
     MIME is per-reference; identical bytes with another MIME retain the same ID.
     """
 
-    def __init__(self, transport):
+    def __init__(self, transport, *, cache_ttl_seconds: float = 0.0, cache_max_bytes: int = 0):
+        if cache_ttl_seconds < 0 or cache_max_bytes < 0:
+            raise ValueError("Invalid artifact cache bounds")
         self.transport = transport
+        self.cache_ttl_seconds = float(cache_ttl_seconds)
+        self.cache_max_bytes = int(cache_max_bytes)
         self._known = {}
+        self._cache_lock = threading.Lock()
+        self._cache: OrderedDict[tuple[str, str, str, int], tuple[bytes, float]] = OrderedDict()
+        self._cache_bytes = 0
         self._uncommitted = ContextVar("gcs_uncommitted", default=None)
         self.generation_lookup = None
         self._scope = ContextVar("gcs_verified_scope", default=None)
+
+    @property
+    def _caching_enabled(self) -> bool:
+        return self.cache_ttl_seconds > 0.0 and self.cache_max_bytes > 0
+
+    def _cache_key(self, ref: ArtifactRef, generation: str) -> tuple[str, str, str, int]:
+        return (str(ref.artifact_id), str(generation), ref.sha256, ref.size)
+
+    def _cache_get(self, ref: ArtifactRef, generation: str | None) -> bytes | None:
+        if not self._caching_enabled or not generation:
+            return None
+        key = self._cache_key(ref, generation)
+        now = time.monotonic()
+        with self._cache_lock:
+            entry = self._cache.get(key)
+            if entry is None:
+                return None
+            content, stored_at = entry
+            if now - stored_at > self.cache_ttl_seconds:
+                self._cache.pop(key, None)
+                self._cache_bytes -= len(content)
+                return None
+            self._cache.move_to_end(key)
+            return content
+
+    def _cache_put(self, ref: ArtifactRef, generation: str | None, content: bytes) -> None:
+        if not self._caching_enabled or not generation:
+            return
+        size = len(content)
+        if size > self.cache_max_bytes:
+            return
+        key = self._cache_key(ref, generation)
+        now = time.monotonic()
+        with self._cache_lock:
+            old = self._cache.pop(key, None)
+            if old is not None:
+                self._cache_bytes -= len(old[0])
+            while self._cache and self._cache_bytes + size > self.cache_max_bytes:
+                _, (evicted_bytes, _) = self._cache.popitem(last=False)
+                self._cache_bytes -= len(evicted_bytes)
+            self._cache[key] = (content, now)
+            self._cache_bytes += size
 
     def _validate(self, ref):
         if ref.artifact_id != uuid5(NAMESPACE_URL, "mfi:sha256:" + ref.sha256):
@@ -49,6 +101,7 @@ class GCSArtifacts:
             raise StorageError("Referenced artifact is corrupt")
         if generation is not None and observed != generation:
             raise StorageError("Artifact generation changed")
+        self._cache_put(ref, observed, content)
         return VerifiedObject(ref, observed, content, time.monotonic())
 
     def put_immutable(self, content, mime_type):
@@ -80,7 +133,12 @@ class GCSArtifacts:
             self._check(found, artifact)
             scope["used"][str(artifact.artifact_id)] = (artifact, found)
             return found.content
-        found = self._fetch(artifact, self._generation(artifact))
+        generation = self._generation(artifact)
+        cached = self._cache_get(artifact, generation)
+        if cached is not None:
+            self._known[str(artifact.artifact_id)] = (artifact, generation)
+            return cached
+        found = self._fetch(artifact, generation)
         self._known[str(artifact.artifact_id)] = (artifact, found.generation)
         return found.content
 
@@ -128,6 +186,7 @@ class GCSArtifacts:
                 raise StorageError("Artifact reference changed")
             expected[key] = (ref, row["generation"])
         receipts = {}
+        misses = []
         for key, (ref, generation) in expected.items():
             if generation is None:
                 # Existing SQL references must retain their pinned generation.
@@ -135,11 +194,34 @@ class GCSArtifacts:
                 receipts[key] = None
                 continue
             try:
-                receipts[key] = self._fetch(ref, generation)
+                self._validate(ref)
             except StorageError:
-                # An unrelated damaged artifact must not prevent recovery/reads.
-                # Referencing it within this transaction still fails closed.
                 receipts[key] = None
+                continue
+            cached = self._cache_get(ref, generation)
+            if cached is not None:
+                receipts[key] = VerifiedObject(ref, generation, cached, time.monotonic())
+                continue
+            misses.append((key, ref, generation))
+        if self._caching_enabled and len(misses) > 1:
+            def _load(item):
+                item_key, item_ref, item_gen = item
+                try:
+                    return item_key, self._fetch(item_ref, item_gen)
+                except StorageError:
+                    return item_key, None
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(misses))) as pool:
+                for key, value in pool.map(_load, misses):
+                    receipts[key] = value
+        else:
+            for key, ref, generation in misses:
+                try:
+                    receipts[key] = self._fetch(ref, generation)
+                except StorageError:
+                    # An unrelated damaged artifact must not prevent recovery/reads.
+                    # Referencing it within this transaction still fails closed.
+                    receipts[key] = None
         self._known.update(expected)
         token = self._scope.set({"receipts": receipts, "used": {}})
         try:

@@ -5,6 +5,7 @@ factory constructs real GCS/Cloud Tasks transports. Tests inject transports thro
 compose_execution, never through environment-driven bypasses.
 """
 
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
@@ -62,7 +63,16 @@ class Execution:
 
 
 def compose_execution(
-    config, object_transport, tasks, *, model, sources, migrate=False, telemetry=None
+    config,
+    object_transport,
+    tasks,
+    *,
+    model,
+    sources,
+    migrate=False,
+    telemetry=None,
+    cache_ttl_seconds: float = 0.0,
+    cache_max_bytes: int = 0,
 ):
     if model is None or set(sources) != {"reliefweb", "seerist"}:
         raise ValueError("Explicit model and both source providers required")
@@ -75,6 +85,8 @@ def compose_execution(
             checkpoint_policy=CHECKPOINT_POLICY,
             namespaces=NAMESPACES,
             migrate=migrate,
+            cache_ttl_seconds=cache_ttl_seconds,
+            cache_max_bytes=cache_max_bytes,
         )
         outbox = PostgresOutbox(persistence.repository, migrate=migrate)
         runtime = MfiRuntime(
@@ -108,6 +120,9 @@ class ServerConfig:
     host_timeout: int = 295
     shutdown_grace: int = 8
     concurrency: int = 1
+    artifact_cache_ttl_seconds: float = 0.0
+    artifact_cache_max_bytes: int = 0
+    immediate_dispatch: bool = False
 
     @classmethod
     def from_environment(cls, environment):
@@ -131,6 +146,9 @@ class ServerConfig:
         )
         if any(not environment.get(key) for key in required):
             raise ValueError("Incomplete explicit execution server configuration")
+        raw_dispatch = environment.get("MFI_IMMEDIATE_DISPATCH", "false")
+        if raw_dispatch not in {"true", "false"}:
+            raise ValueError("MFI_IMMEDIATE_DISPATCH must be true or false")
         return cls(
             database=PostgresConfig(
                 environment["MFI_POSTGRES_DSN"], environment["MFI_POSTGRES_SCHEMA"]
@@ -150,11 +168,18 @@ class ServerConfig:
             reconciler_subject=environment["MFI_RECONCILER_SUBJECT"],
             reconciler_audience=environment["MFI_RECONCILER_AUDIENCE"],
             frontend_origin=environment["FRONTEND_ORIGIN"],
+            artifact_cache_ttl_seconds=float(
+                environment.get("MFI_ARTIFACT_CACHE_TTL_SECONDS", "0")
+            ),
+            artifact_cache_max_bytes=int(environment.get("MFI_ARTIFACT_CACHE_MAX_BYTES", "0")),
+            immediate_dispatch=raw_dispatch == "true",
         )
 
     def __post_init__(self):
         if (self.host_timeout, self.shutdown_grace, self.concurrency) != (295, 8, 1):
             raise ValueError("Unsupported worker time/concurrency contract")
+        if self.artifact_cache_ttl_seconds < 0 or self.artifact_cache_max_bytes < 0:
+            raise ValueError("Invalid artifact cache bounds")
         if (
             self.reconciler_email == self.tasks.service_account
             or self.reconciler_subject == self.worker_subject
@@ -184,10 +209,17 @@ def create_server(
         model=model,
         sources=sources,
         migrate=migrate,
+        cache_ttl_seconds=config.artifact_cache_ttl_seconds,
+        cache_max_bytes=config.artifact_cache_max_bytes,
     )
     try:
         if role == "api":
-            return public_app(execution, config.frontend_origin, runtime_mode="gcp")
+            return public_app(
+                execution,
+                config.frontend_origin,
+                runtime_mode="gcp",
+                immediate_dispatch=config.immediate_dispatch,
+            )
         identity = execution_identity(
             config.tasks.audience if role == "worker" else config.reconciler_audience,
             config.tasks.service_account if role == "worker" else config.reconciler_email,
@@ -205,16 +237,66 @@ def create_server(
         raise
 
 
-def public_app(execution, origin, *, runtime_mode="local"):
+class _PostCommitFlush:
+    """Best-effort post-commit outbox flush; reconciler cron remains authoritative backup."""
+
+    def __init__(self, app, trigger):
+        self.app = app
+        self.trigger = trigger
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("method") != "POST":
+            return await self.app(scope, receive, send)
+        path = scope.get("path", "")
+        if not path.startswith(("/mfi/", "/api/v1/mfi/")) or path.endswith("/validate-csv"):
+            return await self.app(scope, receive, send)
+        status_code = 0
+
+        async def wrapped_send(message):
+            nonlocal status_code
+            if message["type"] == "http.response.start":
+                status_code = message.get("status", 0)
+            await send(message)
+
+        await self.app(scope, receive, wrapped_send)
+        if status_code in (200, 202):
+            self.trigger()
+
+
+def public_app(execution, origin, *, runtime_mode="local", immediate_dispatch=False):
+    flush_pool: ThreadPoolExecutor | None = None
+
+    def _flush():
+        try:
+            execution.reconciler.run_batch(limit=5)
+        except Exception as exc:  # noqa: BLE001
+            # Never surface post-commit dispatch errors to HTTP callers; reconciler retries.
+            _ = exc
+
+    def _trigger():
+        if flush_pool is not None and not execution.closed:
+            try:
+                flush_pool.submit(_flush)
+            except RuntimeError:
+                pass
+
     @asynccontextmanager
     async def lifespan(app):
+        nonlocal flush_pool
+        if immediate_dispatch:
+            flush_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="mfi-outbox-flush")
         try:
             yield
         finally:
+            if flush_pool is not None:
+                flush_pool.shutdown(wait=True, cancel_futures=True)
+                flush_pool = None
             execution.close()
 
     host = FastAPI(lifespan=lifespan)
     service = create_mfi_app(execution.runtime, MfiHttpConfig(runtime_mode, origin))
+    if immediate_dispatch:
+        service.add_middleware(_PostCommitFlush, trigger=_trigger)
     mount_mfi(host, service)
     host.state.mfi_http = service
     return host

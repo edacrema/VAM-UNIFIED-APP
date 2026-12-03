@@ -43,6 +43,9 @@ def test_full_count_envelope_and_effective_profile(monkeypatch, model_request):
     model = GeminiProvider(profiles=MODEL_PROFILES)
     settings = model.describe(model_request)
     assert settings["sdk_attempts"] == 1 and settings["location"] == "global"
+    # Second describe call on same provider instance reuses cached SDK version without spawning.
+    assert model.describe(model_request)["provider_version"] == "google-genai/synthetic-sdk"
+    assert sum(1 for payload, _ in seen if payload["mode"] == "describe") == 1
     assert model.count_tokens(model_request) == 7
     payload, kwargs = seen[-1]
     assert payload["request"] == model_request.model_dump(mode="json") and kwargs["timeout"] == 1

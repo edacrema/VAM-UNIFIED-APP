@@ -7,9 +7,22 @@ from app.shared.infrastructure.postgres.repository import PostgresRepository
 
 class PrototypePersistence:
     def __init__(
-        self, config, transport, *, storage_policy, checkpoint_policy, namespaces, migrate=False
+        self,
+        config,
+        transport,
+        *,
+        storage_policy,
+        checkpoint_policy,
+        namespaces,
+        migrate=False,
+        cache_ttl_seconds: float = 0.0,
+        cache_max_bytes: int = 0,
     ):
-        self.artifacts = GCSArtifacts(transport)
+        self.artifacts = GCSArtifacts(
+            transport,
+            cache_ttl_seconds=cache_ttl_seconds,
+            cache_max_bytes=cache_max_bytes,
+        )
         self.closed = False
         try:
             self.repository = PostgresRepository(
