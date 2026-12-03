@@ -27,13 +27,13 @@ async function setup(page: Page, scenario: Record<string, unknown> = {}) {
 }
 async function review(page: Page) {
   await expect(
-    page.getByRole("button", { name: "Start review slice" }),
+    page.getByRole("button", { name: "Start report drafting" }),
   ).toBeVisible({ timeout: 120000 });
   const accepted = page.waitForResponse(
     (r) =>
-      r.url().endsWith("/drafting/start") && r.request().method() === "POST",
+      r.url().endsWith("/drafting/continue") && r.request().method() === "POST",
   );
-  await page.getByRole("button", { name: "Start review slice" }).click();
+  await page.getByRole("button", { name: "Start report drafting" }).click();
   expect((await accepted).status()).toBe(202);
   const id = page.url().split("/").pop()!;
   await expect
@@ -73,7 +73,7 @@ for (const mode of [
     const id = await setup(page);
     const slow = mode === "slow acknowledgement";
     const start = page.getByRole("button", {
-      name: slow ? "Start review slice" : "Start full review",
+      name: "Start report drafting",
     });
     await expect(start).toBeEnabled({ timeout: 120000 });
     const navigations: string[] = [];
@@ -86,27 +86,24 @@ for (const mode of [
       lookups++;
       await route.continue();
     });
-    await page.route(
-      slow ? "**/drafting/start" : "**/drafting/continue",
-      async (route) => {
-        submittedIds.push(route.request().postDataJSON().request_id);
-        if (mode === "lost request" && submittedIds.length === 1) {
-          await route.abort("failed");
-          return;
-        }
-        const response = await route.fetch();
-        expect(response.status()).toBe(202);
-        if (slow) {
-          await new Promise((resolve) => setTimeout(resolve, 27000));
-        }
-        if (mode === "lost acknowledgement") {
-          // The real API committed the draft, but the browser never gets its ID.
-          await route.abort("timedout");
-        } else {
-          await route.fulfill({ response });
-        }
-      },
-    );
+    await page.route("**/drafting/continue", async (route) => {
+      submittedIds.push(route.request().postDataJSON().request_id);
+      if (mode === "lost request" && submittedIds.length === 1) {
+        await route.abort("failed");
+        return;
+      }
+      const response = await route.fetch();
+      expect(response.status()).toBe(202);
+      if (slow) {
+        await new Promise((resolve) => setTimeout(resolve, 27000));
+      }
+      if (mode === "lost acknowledgement") {
+        // The real API committed the draft, but the browser never gets its ID.
+        await route.abort("timedout");
+      } else {
+        await route.fulfill({ response });
+      }
+    });
     // The tracker must also recover from an unavailable status read.
     await page.route("**/operations/*", (route) => route.abort("failed"), {
       times: 1,

@@ -23,9 +23,9 @@ test("in-flight older autosave cannot replace the newest visible confirmation", 
   await expect(page).toHaveURL(/\/sessions\//);
   const id = page.url().split("/").pop()!;
   await expect(
-    page.getByRole("button", { name: "Start review slice" }),
+    page.getByRole("button", { name: "Start report drafting" }),
   ).toBeVisible({ timeout: 120000 });
-  await page.getByRole("button", { name: "Start review slice" }).click();
+  await page.getByRole("button", { name: "Start report drafting" }).click();
   await expect(
     page.getByRole("button", { name: "Confirm exact visible section" }),
   ).toBeVisible({ timeout: 30000 });

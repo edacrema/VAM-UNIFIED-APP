@@ -26,7 +26,7 @@ test("model access failure explains recovery and retains saved assessment", asyn
   await expect(page).toHaveURL(/\/sessions\//);
   // Preparation freezes evidence without calling a model; the authorization
   // failure belongs to explicitly started drafting.
-  const start = page.getByRole("button", { name: "Start review slice" });
+  const start = page.getByRole("button", { name: "Start report drafting" });
   await expect(start).toBeVisible({ timeout: 120000 });
   await start.click();
   await expect(

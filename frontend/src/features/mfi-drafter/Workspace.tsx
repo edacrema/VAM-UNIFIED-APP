@@ -15,6 +15,10 @@ import EvidencePanel from "./EvidencePanel";
 import ReportPanel from "./ReportPanel";
 import type { CanonicalDocument } from "./codec";
 import { modelFailureMessage } from "./modelFailure";
+import {
+  computePreparationProgress,
+  formatFileSize,
+} from "./preparationProgress";
 
 type DraftCommand = {
   request_id: string;
@@ -585,17 +589,40 @@ export default function Workspace() {
           />
         </label>
         {error && <p role="alert">{error}</p>}
-        <p role="status">
-          {validating
-            ? "Uploading and validating CSV… This can take up to two minutes."
-            : !selectedFile
+        {validating ? (
+          <div
+            className="notice validation-notice"
+            role="status"
+            aria-live="polite"
+          >
+            <div className="validation-notice-header">
+              <span className="spinner" aria-hidden="true" />
+              <strong>
+                Uploading and validating{" "}
+                {selectedFile
+                  ? `${selectedFile.name} (${formatFileSize(selectedFile.size)})`
+                  : "CSV"}
+              </strong>
+            </div>
+            <p>
+              Checking country, collection dates, and market coverage. This can
+              take up to two minutes.
+            </p>
+            <div className="progress-track" aria-hidden="true">
+              <div className="progress-fill progress-indeterminate" />
+            </div>
+          </div>
+        ) : (
+          <p role="status">
+            {!selectedFile
               ? "Choose a CSV to enable Create session."
               : !preview
                 ? "Validation is required before creating a session."
                 : preview.valid
                   ? "CSV validated. You can now create the session."
                   : "Correct the CSV and choose it again to continue."}
-        </p>
+          </p>
+        )}
         {preview && (
           <div>
             <h3>
@@ -624,10 +651,17 @@ export default function Workspace() {
           )}
           <button
             disabled={busy || !preview?.valid}
-            className="primary"
+            className="primary button-with-spinner"
             onClick={() => void create()}
           >
-            {busy && !validating ? "Creating session…" : "Create session"}
+            {busy && !validating ? (
+              <>
+                <span className="spinner spinner-light" aria-hidden="true" />
+                Creating session…
+              </>
+            ) : (
+              "Create session"
+            )}
           </button>
         </div>
         <h3>Saved sessions</h3>
@@ -650,12 +684,10 @@ export default function Workspace() {
       units.find((u) => u.status !== "confirmed") ??
       null)
     : null;
-  const fullReviewAction = session &&
+  const continueDraftingAction = session &&
     session.review_policy !== "full" &&
     !session.active_operation_id &&
-    ["ready_for_drafting", "awaiting_review", "slice_complete"].includes(
-      session.status,
-    ) && (
+    ["awaiting_review", "slice_complete"].includes(session.status) && (
       <button
         className="primary"
         disabled={busy}
@@ -671,11 +703,18 @@ export default function Workspace() {
           })().catch((e) => setError(String(e)))
         }
       >
-        {session.status === "ready_for_drafting"
-          ? "Start full review"
-          : "Continue into full review"}
+        Continue report drafting
       </button>
     );
+  const prepProgress = preparation
+    ? computePreparationProgress({
+        preparation,
+        sources,
+        evidence,
+        sessionStatus: session?.status ?? null,
+        hasActiveOperation: Boolean(session?.active_operation_id),
+      })
+    : null;
   return (
     <>
       <h2 ref={heading} tabIndex={-1}>
@@ -698,51 +737,112 @@ export default function Workspace() {
         </button>
       )}
       {error && <p role="alert">{error}</p>}
-      {preparation && (
-        <details open={!evidence}>
-          <summary>Preparation progress</summary>
-          <p>
-            Figures:{" "}
-            {preparation.figures.filter((f) => f.status === "ready").length}{" "}
-            ready ·{" "}
-            {
-              preparation.figures.filter((f) => f.status === "not_applicable")
-                .length
-            }{" "}
-            not applicable ·{" "}
-            {preparation.figures.filter((f) => f.status === "failed").length}{" "}
-            failed
-          </p>
-          <ul>
-            {["analysis", "retrieval", "context_analysis", "status"].map(
-              (k) => (
-                <li key={k}>
-                  {k.replaceAll("_", " ")}:{" "}
-                  {k === "context_analysis" &&
-                  preparation.context_analysis === "integrated_drafting"
-                    ? "included in drafting and analyst review"
-                    : String(preparation[k as keyof typeof preparation])}
-                </li>
-              ),
-            )}
-          </ul>
-        </details>
+      {prepProgress && !prepProgress.isComplete && (
+        <section
+          className={`panel prep-card${
+            prepProgress.isPaused
+              ? " prep-card-paused"
+              : prepProgress.isFailed
+                ? " prep-card-failed"
+                : ""
+          }`}
+          aria-label="Workspace preparation"
+        >
+          <div className="prep-header">
+            <strong>Preparing assessment workspace</strong>
+            <span className="prep-percent">{prepProgress.percent}%</span>
+          </div>
+          <div
+            className="progress-track prep-progress-track"
+            role="progressbar"
+            aria-label="Workspace preparation progress"
+            aria-valuenow={prepProgress.percent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className={`progress-fill${
+                prepProgress.isFailed
+                  ? " progress-fill-failed"
+                  : prepProgress.isPaused
+                    ? " progress-fill-paused"
+                    : " progress-fill-active"
+              }`}
+              style={{ width: `${prepProgress.percent}%` }}
+            />
+          </div>
+          <ol className="prep-stepper" aria-label="Preparation stages">
+            {prepProgress.stages.map((stage, idx) => (
+              <li
+                key={stage.id}
+                className={`prep-step prep-step-${stage.state}`}
+                aria-current={stage.state === "active" ? "step" : undefined}
+              >
+                <span className="prep-step-indicator" aria-hidden="true">
+                  {stage.state === "done"
+                    ? "✓"
+                    : stage.state === "failed"
+                      ? "!"
+                      : idx + 1}
+                </span>
+                <span className="prep-step-label">{stage.label}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="prep-message">{prepProgress.message}</p>
+          {prepProgress.providerSummaries.length > 0 && (
+            <div className="source-outcomes">
+              {prepProgress.providerSummaries.map((p) => (
+                <span key={p.provider} className="source-outcome-pill">
+                  <strong>{p.displayName}:</strong>{" "}
+                  {p.status.replaceAll("_", " ")} · {p.articleCount}{" "}
+                  {p.articleCount === 1 ? "article" : "articles"}
+                  {p.diagnosticCode ? ` (${p.diagnosticCode})` : ""}
+                </span>
+              ))}
+            </div>
+          )}
+        </section>
       )}
-      {sources && (
-        <div className="source-outcomes">
-          {sources.outcomes.map((o) => (
-            <p key={o.provider}>
-              {o.provider}: {o.status.replaceAll("_", " ")} ·{" "}
-              {o.sources?.length ?? 0} articles {o.diagnostic_code}
+      {prepProgress && prepProgress.isComplete && (
+        <details className="prep-complete-pill">
+          <summary>
+            <span className="prep-complete-check" aria-hidden="true">
+              ✓
+            </span>
+            <span>{prepProgress.summaryLabel}</span>
+          </summary>
+          <div className="prep-complete-body">
+            <p>
+              Figures: {prepProgress.figures.ready} ready ·{" "}
+              {prepProgress.figures.notApplicable} not applicable ·{" "}
+              {prepProgress.figures.failed} failed
             </p>
-          ))}
-        </div>
+            {prepProgress.providerSummaries.length > 0 && (
+              <div className="source-outcomes">
+                {prepProgress.providerSummaries.map((p) => (
+                  <span key={p.provider} className="source-outcome-pill">
+                    <strong>{p.displayName}:</strong>{" "}
+                    {p.status.replaceAll("_", " ")} · {p.articleCount}{" "}
+                    {p.articleCount === 1 ? "article" : "articles"}
+                    {p.diagnosticCode ? ` (${p.diagnosticCode})` : ""}
+                  </span>
+                ))}
+              </div>
+            )}
+            {preparation?.context_analysis === "integrated_drafting" && (
+              <p className="field-hint">
+                External context is included in section drafting and analyst
+                review.
+              </p>
+            )}
+          </div>
+        </details>
       )}
       {session?.limitations
         .filter(
           (l) =>
-            (l !== "Explicit start enables the limited P07 review slice" ||
-              session.status === "ready_for_drafting") &&
+            l !== "Explicit start enables the limited P07 review slice" &&
             (l !==
               "Article retrieval (P05) and context/readiness (P06) are not implemented" ||
               preparation?.graph_namespace === "mfi-preparation-v1") &&
@@ -751,9 +851,7 @@ export default function Workspace() {
         )
         .map((l, n) => (
           <p key={n} className="limitation">
-            {l === "Explicit start enables the limited P07 review slice"
-              ? "Drafting starts after you choose a review scope."
-              : l}
+            {l}
           </p>
         ))}
       {session?.status === "awaiting_context_decision" && (
@@ -806,25 +904,25 @@ export default function Workspace() {
         !session.active_operation_id && (
           <section className="notice">
             <p>
-              Evidence is ready. Review every section in order, or begin with a
-              two-section slice.
+              Evidence and charts are ready. Start drafting to generate and
+              review each report section in order.
             </p>
             <button
               className="primary"
               disabled={busy}
               onClick={() =>
-                startDraft("/drafting/start", {
+                startDraft("/drafting/continue", {
                   request_id: requestId(),
-                  expected_session_revision: session.revision,
-                  max_units: 2,
+                  expected_session_revision:
+                    authority.current?.session.revision ?? session.revision,
                 })
               }
             >
-              Start review slice
+              Start report drafting
             </button>
           </section>
         )}
-      {session?.status !== "slice_complete" && fullReviewAction}
+      {session?.status === "awaiting_review" && continueDraftingAction}
       {session?.status === "review_complete" && (
         <p className="notice">
           All sections are confirmed and current. Assemble the report below, or
@@ -894,7 +992,9 @@ export default function Workspace() {
                   ? "Review complete"
                   : session?.status === "slice_complete"
                     ? "Review slice finished"
-                    : "Preparing your workspace")}
+                    : session?.status === "ready_for_drafting"
+                      ? "Ready to draft"
+                      : "Preparing your workspace")}
           </h2>
           {document && detail?.working_revision && (
             <SectionEditor
@@ -925,7 +1025,7 @@ export default function Workspace() {
                     : "Prepared evidence and a saved draft will appear here. No draft is generated by opening this URL."}
             </p>
           )}
-          {session?.status === "slice_complete" && fullReviewAction}
+          {session?.status === "slice_complete" && continueDraftingAction}
           <p role="status" aria-live="polite" data-testid="save-state">
             {saveState}
           </p>

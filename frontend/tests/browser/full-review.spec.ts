@@ -207,7 +207,7 @@ test("full queue, exact rewrite during save, suspended reopen, history and fresh
   await page.getByRole("button", { name: "Retry failed sources" }).click();
   expect((await retriedSources).status()).toBe(202);
   await expect(
-    page.getByRole("button", { name: "Start full review" }),
+    page.getByRole("button", { name: "Start report drafting" }),
   ).toBeVisible({ timeout: 120000 });
   const afterSources = await (
     await page.request.get(api + `/api/v1/mfi/sessions/${id}/sources`)
@@ -221,7 +221,7 @@ test("full queue, exact rewrite during save, suspended reopen, history and fresh
       (o: { provider: string }) => o.provider === "reliefweb",
     ),
   );
-  await page.getByRole("button", { name: "Start full review" }).click();
+  await page.getByRole("button", { name: "Start report drafting" }).click();
   await expect(
     page.getByRole("button", { name: "Rewrite section", exact: true }),
   ).toBeVisible({ timeout: 30000 });
