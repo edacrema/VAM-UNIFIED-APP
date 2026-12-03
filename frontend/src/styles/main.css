@@ -768,6 +768,12 @@ main:has(.split-inspector) {
   overflow-wrap: anywhere;
 }
 
+.draft-progress-card {
+  border-radius: 6px;
+  margin: 0 0 18px;
+  overflow-wrap: anywhere;
+}
+
 .validation-notice-header {
   display: flex;
   align-items: center;

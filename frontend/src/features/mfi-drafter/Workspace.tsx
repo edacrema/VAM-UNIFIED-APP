@@ -19,6 +19,10 @@ import {
   computePreparationProgress,
   formatFileSize,
 } from "./preparationProgress";
+import {
+  resolveSectionTransition,
+  type PendingSectionTransition,
+} from "./sectionTransition";
 
 type DraftCommand = {
   request_id: string;
@@ -95,6 +99,8 @@ export default function Workspace() {
   const [draftSubmission, setDraftSubmission] =
     useState<DraftSubmission | null>(null);
   const [draftNotice, setDraftNotice] = useState("");
+  const [pendingTransition, setPendingTransition] =
+    useState<PendingSectionTransition | null>(null);
   const [canResend, setCanResend] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const busy = actionBusy || !!draftNotice;
@@ -219,7 +225,11 @@ export default function Workspace() {
         setSources(snapshot.sources);
         setEvidence(snapshot.evidence);
         setUnits(snapshot.plan?.units ?? []);
-        if (snapshot.detail) {
+        const isStaleConfirmedDuringDraft =
+          next.status === "drafting" &&
+          Boolean(next.active_operation_id) &&
+          snapshot.detail?.unit.status === "confirmed";
+        if (snapshot.detail && !isStaleConfirmedDuringDraft) {
           const target = snapshot.detail;
           setDetail(target);
           if (target.working_revision && !dirty.current && !saving.current) {
@@ -241,7 +251,12 @@ export default function Workspace() {
           local.current = null;
           setDetail(null);
           setDocument(null);
-          setSaveState("No active review");
+          if (!next.active_operation_id) {
+            setSaveState("No active review");
+          }
+        }
+        if (!next.active_operation_id) {
+          setPendingTransition(null);
         }
         setSession(next);
         setError(rejection);
@@ -415,8 +430,9 @@ export default function Workspace() {
       if (saving.current) await saving.current;
       const state = authority.current;
       if (!state) throw new Error("Restore current review first");
-      await command<"ConfirmedUnit">(
-        sessionPath(id) + "/units/" + state.detail.unit.unit_id + "/" + action,
+      const confirmedUnitId = state.detail.unit.unit_id;
+      const result = await command<"ConfirmedUnit" | "AcceptedOperation">(
+        sessionPath(id) + "/units/" + confirmedUnitId + "/" + action,
         {
           request_id: requestId(),
           expected_session_revision: state.session.revision,
@@ -430,6 +446,57 @@ export default function Workspace() {
         id,
       );
       dirty.current = false;
+      const opId =
+        "next_operation_id" in result
+          ? result.next_operation_id
+          : result.operation_id;
+      if (action === "confirm") {
+        setUnits((prev) =>
+          prev.map((u) =>
+            u.unit_id === confirmedUnitId
+              ? {
+                  ...u,
+                  status: "confirmed",
+                  invalidation_reasons: [],
+                  summary_refresh_required: false,
+                  revision:
+                    "unit_revision" in result
+                      ? result.unit_revision
+                      : u.revision,
+                }
+              : u,
+          ),
+        );
+        setSession({
+          ...state.session,
+          revision: result.session_revision,
+          status: "drafting",
+          active_operation_id: opId,
+          active_unit_id: null,
+        });
+        setPendingTransition({ kind: "confirm" });
+      } else {
+        setUnits((prev) =>
+          prev.map((u) =>
+            u.unit_id === confirmedUnitId ? { ...u, status: "drafting" } : u,
+          ),
+        );
+        setDetail((prev) =>
+          prev && prev.unit.unit_id === confirmedUnitId
+            ? { ...prev, unit: { ...prev.unit, status: "drafting" } }
+            : prev,
+        );
+        setSession({
+          ...state.session,
+          revision: result.session_revision,
+          status: "drafting",
+          active_operation_id: opId,
+        });
+        setPendingTransition({
+          kind: "rewrite",
+          targetUnitId: confirmedUnitId,
+        });
+      }
       setSaveState(
         action === "confirm"
           ? "Confirmation accepted · next section queued"
@@ -466,7 +533,7 @@ export default function Workspace() {
       const targetDetail = await read<"UnitDetail">(
         sessionPath(id) + "/units/" + target,
       );
-      await command<"AcceptedOperation">(
+      const accepted = await command<"AcceptedOperation">(
         sessionPath(id) + "/units/" + target + "/reopen",
         {
           request_id: requestId(),
@@ -493,6 +560,14 @@ export default function Workspace() {
         id,
       );
       dirty.current = false;
+      setSession({
+        ...latest,
+        revision: accepted.session_revision,
+        status: "drafting",
+        active_operation_id: accepted.operation_id,
+        active_unit_id: target,
+      });
+      setPendingTransition({ kind: "reopen", targetUnitId: target });
       transitionWorkspace(true);
     } catch (e) {
       setError(`${String(e)}. Local text and comment are preserved.`);
@@ -676,14 +751,17 @@ export default function Workspace() {
         ))}
       </section>
     );
-  const isDraftingActive =
-    Boolean(draftNotice) ||
-    (session?.status === "drafting" && Boolean(session.active_operation_id));
-  const draftingUnit = isDraftingActive
-    ? (units.find((u) => u.unit_id === session?.active_unit_id) ??
-      units.find((u) => u.status !== "confirmed") ??
-      null)
-    : null;
+  const transition = resolveSectionTransition({
+    session,
+    units,
+    detail,
+    hasDocument: Boolean(document && detail?.working_revision),
+    draftNotice,
+    pendingTransition,
+  });
+  const activeOutlineUnitId = transition.isActive
+    ? (transition.targetUnit?.unit_id ?? null)
+    : (session?.active_unit_id ?? null);
   const continueDraftingAction = session &&
     session.review_policy !== "full" &&
     !session.active_operation_id &&
@@ -950,52 +1028,38 @@ export default function Workspace() {
       <div className="analyst-workspace">
         <nav className="panel outline" aria-label="Report outline">
           <h2>Outline</h2>
-          {units.map((u) => {
-            const isDrafting =
-              draftingUnit?.unit_id === u.unit_id && u.status === "pending";
-            return (
-              <button
-                className={
-                  u.unit_id ===
-                  (session?.active_unit_id ?? draftingUnit?.unit_id)
-                    ? "active"
-                    : ""
-                }
-                key={u.unit_id}
-                onClick={() =>
-                  void read<"UnitDetail">(
-                    sessionPath(id) + "/units/" + u.unit_id,
-                  )
-                    .then(setPrior)
-                    .catch((e) => setError(String(e)))
-                }
-              >
-                {u.title}
-                <small>
-                  {isDrafting ? "drafting" : u.status.replaceAll("_", " ")}
-                </small>
-              </button>
-            );
-          })}
+          {units.map((u) => (
+            <button
+              className={u.unit_id === activeOutlineUnitId ? "active" : ""}
+              key={u.unit_id}
+              onClick={() =>
+                void read<"UnitDetail">(sessionPath(id) + "/units/" + u.unit_id)
+                  .then(setPrior)
+                  .catch((e) => setError(String(e)))
+              }
+            >
+              {u.title}
+              <small>{transition.outlineBadgeFor(u)}</small>
+            </button>
+          ))}
           {!units.length && (
             <p>The full outline appears after evidence is frozen.</p>
           )}
         </nav>
         <section className="panel editor-panel" aria-label="Section review">
-          <h2>
-            {detail?.unit.title ??
-              (draftingUnit
-                ? `Drafting: ${draftingUnit.title}…`
-                : ["review_complete", "completed", "assembling"].includes(
-                      session?.status ?? "",
-                    )
-                  ? "Review complete"
-                  : session?.status === "slice_complete"
-                    ? "Review slice finished"
-                    : session?.status === "ready_for_drafting"
-                      ? "Ready to draft"
-                      : "Preparing your workspace")}
-          </h2>
+          <h2>{detail?.unit.title ?? transition.emptyHeading}</h2>
+          {transition.isActive && transition.cardTitle && (
+            <div className="notice draft-progress-card">
+              <div className="validation-notice-header">
+                <span className="spinner" aria-hidden="true" />
+                <strong>{transition.cardTitle}</strong>
+              </div>
+              {transition.cardMessage && <p>{transition.cardMessage}</p>}
+              <div className="progress-track" aria-hidden="true">
+                <div className="progress-fill progress-indeterminate" />
+              </div>
+            </div>
+          )}
           {document && detail?.working_revision && (
             <SectionEditor
               key={detail.unit.unit_id}
@@ -1012,17 +1076,15 @@ export default function Workspace() {
               onSource={setSelectedSource}
             />
           )}
-          {!document && (
+          {!document && !transition.isActive && (
             <p>
-              {draftingUnit
-                ? "Generating section draft… Confirmed sections are saved; this section will open automatically as soon as drafting finishes."
-                : ["review_complete", "completed", "assembling"].includes(
-                      session?.status ?? "",
-                    )
-                  ? "Select a confirmed section in the outline to inspect its text or reopen it."
-                  : session?.status === "slice_complete"
-                    ? "The review slice is complete. Continue to draft the next pending section, then review the remaining sections in order. Your confirmed text is retained."
-                    : "Prepared evidence and a saved draft will appear here. No draft is generated by opening this URL."}
+              {["review_complete", "completed", "assembling"].includes(
+                session?.status ?? "",
+              )
+                ? "Select a confirmed section in the outline to inspect its text or reopen it."
+                : session?.status === "slice_complete"
+                  ? "The review slice is complete. Continue to draft the next pending section, then review the remaining sections in order. Your confirmed text is retained."
+                  : "Prepared evidence and a saved draft will appear here. No draft is generated by opening this URL."}
             </p>
           )}
           {session?.status === "slice_complete" && continueDraftingAction}
@@ -1188,7 +1250,11 @@ export default function Workspace() {
           evidence={evidence}
           preparation={preparation}
           sources={sources}
-          unitId={session?.active_unit_id}
+          unitId={
+            transition.isActive
+              ? (transition.targetUnit?.unit_id ?? session?.active_unit_id)
+              : session?.active_unit_id
+          }
           selectedSource={selectedSource}
           onSource={setSelectedSource}
         />
