@@ -39,7 +39,7 @@ def node_news_retrieval(state: MarketReportState) -> dict:
         reliefweb_terms=["food security", "supply", "shortage", "subsidy"],
         seerist_terms=["food security", "wheat", "sorghum", "rice", "cooking oil"],
         seerist_focus=["market", "food security", "inflation", "currency", "availability"],
-        limit=10,
+        limit=8,
     )
     if context.error("Seerist"):
         warnings.append(f"Seerist retrieval unavailable for {country}: {context.error('Seerist')}")

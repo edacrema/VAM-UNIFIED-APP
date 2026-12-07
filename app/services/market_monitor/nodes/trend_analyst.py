@@ -1,4 +1,4 @@
-"""Node trend_analyst: the market trend, from the statistics, the events and the basket facts."""
+"""Node trend_analyst: strictly quantitative market trend analysis from price statistics, baskets, and FX data."""
 from __future__ import annotations
 
 import logging
@@ -37,16 +37,16 @@ def _trend_with_basket_identity(value: Any, basket_context: Mapping[str, Any]) -
 
 
 def node_trend_analyst(state: MarketReportState) -> dict:
-    """Nodo: Analizza i trend."""
-    logger.info("[TrendAnalyst] Analyzing trends")
+    """Nodo: Analizza i trend quantitativi."""
+    logger.info("[TrendAnalyst] Analyzing quantitative trends")
     
     stats = state.get("data_statistics", {})
-    events = state.get("events", [])
+    exchange_data = state.get("exchange_rate_data") or {}
     basket_context = build_basket_context(state)
     llm = llm_client(state)
     trace = llm.tracer
     
-    prompt = trend_analysis_prompt(stats, events, basket_context)
+    prompt = trend_analysis_prompt(stats, basket_context, exchange_data=exchange_data)
     
     def _validate_trend(result: Dict[str, Any]) -> Dict[str, Any]:
         if result.get("trajectory") not in {

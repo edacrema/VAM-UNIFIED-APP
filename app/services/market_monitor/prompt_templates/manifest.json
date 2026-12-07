@@ -3,9 +3,9 @@
   "prompts": {
     "exchange_rate": {
       "hashes": {
-        "en": "6cd57db8c74b94c354518c5a43eac5477262cc4aac5be1dc3aa06d2e0bbad3e1",
-        "es": "5e662414bc58af8f7e2c45a651ae76a8a174eb305bfdc5ebea74a4cba2ee81fd",
-        "fr": "51e835841dcca23281124bf5404cfb95d61eff8e4d550973353619b34b5112df"
+        "en": "b9979445e112d08d490afacf9e6e5f35a1a9fa0ca1538a0740b3d44937cc169e",
+        "es": "6643f66e8b334ec6dc13d4f5dd80a145279488db139944912166cb25fef87b08",
+        "fr": "612d025a2083f5a05728eab1c5d986881210d0fa4b912f95ea7ec36fed5212e0"
       },
       "languages": [
         "en",
@@ -31,15 +31,15 @@
         "yearly_change_pct_localized"
       ],
       "translations_of": {
-        "es": "6cd57db8c74b94c354518c5a43eac5477262cc4aac5be1dc3aa06d2e0bbad3e1",
-        "fr": "6cd57db8c74b94c354518c5a43eac5477262cc4aac5be1dc3aa06d2e0bbad3e1"
+        "es": "b9979445e112d08d490afacf9e6e5f35a1a9fa0ca1538a0740b3d44937cc169e",
+        "fr": "b9979445e112d08d490afacf9e6e5f35a1a9fa0ca1538a0740b3d44937cc169e"
       }
     },
     "fuel_energy": {
       "hashes": {
-        "en": "d68f79ebc549137a99e3aeea9da9e08e14a5bc1258c6fb06c776d5b00f09f683",
-        "es": "f923a7766af736a1ff6e7d10b501ea77703404dbf1f22011762df72ab44f8e85",
-        "fr": "eb55c19bfa0edf7b79a42757bdc07542544dfdedf3e0e1fdf03e68a0b2ae948e"
+        "en": "925c638aacdd340cce2a2b64a579a4fed8278496f1eacb511a47578adf0e4be7",
+        "es": "f66c5ca1f491dad1a02c294f363d7e86d3297126993fb4407bfb459dca76b6cf",
+        "fr": "306f4e84bc696ac04839c457a63f99a54aa8f15582a1c7c0603b5181be8c77e5"
       },
       "languages": [
         "en",
@@ -60,15 +60,15 @@
         "trend_analysis_json"
       ],
       "translations_of": {
-        "es": "d68f79ebc549137a99e3aeea9da9e08e14a5bc1258c6fb06c776d5b00f09f683",
-        "fr": "d68f79ebc549137a99e3aeea9da9e08e14a5bc1258c6fb06c776d5b00f09f683"
+        "es": "925c638aacdd340cce2a2b64a579a4fed8278496f1eacb511a47578adf0e4be7",
+        "fr": "925c638aacdd340cce2a2b64a579a4fed8278496f1eacb511a47578adf0e4be7"
       }
     },
     "highlights": {
       "hashes": {
-        "en": "45b5c3c689a42c066e595c868074df85efbf82bf391b85c22504696d2adafb13",
-        "es": "b836c72af4581c8b46959910a3249e582f83f8c58bb134f96b4b6ed92427aaab",
-        "fr": "eb0f4ded9baff598a5d74993f32c3dc66a9a633cee7d7d156c3dfd55c2eb5ea2"
+        "en": "188a84e50db1ad06f0ca919525582ef1bdcf4e466b91667af4959b00ec817a95",
+        "es": "e3a29ee35db9a56dbd2a4a942c75c380caca9bfde9962486e3e1054e5f805eab",
+        "fr": "eaa26633018d4df94bc159eba1b3d6d6f971a79a4c3aad7975e5766921213266"
       },
       "languages": [
         "en",
@@ -84,6 +84,8 @@
         "formatted_stats_json",
         "language_name",
         "locale_instruction",
+        "module_sections_json",
+        "narrative_sections_json",
         "report_month_localized",
         "terminology_glossary",
         "terminology_thresholds_json",
@@ -92,15 +94,15 @@
         "validation_warnings_json"
       ],
       "translations_of": {
-        "es": "45b5c3c689a42c066e595c868074df85efbf82bf391b85c22504696d2adafb13",
-        "fr": "45b5c3c689a42c066e595c868074df85efbf82bf391b85c22504696d2adafb13"
+        "es": "188a84e50db1ad06f0ca919525582ef1bdcf4e466b91667af4959b00ec817a95",
+        "fr": "188a84e50db1ad06f0ca919525582ef1bdcf4e466b91667af4959b00ec817a95"
       }
     },
     "labour_market": {
       "hashes": {
-        "en": "c2c2466a7d925e098469a5b15572d0fc15a16eef41e4fec60bc99658ec91ddf0",
-        "es": "bc013c17d33da19c9296d4eeaba8a8be71b6d4c72d1eae3331ce928f8c76a8c1",
-        "fr": "f2f52fc9fc394c77fc6c64c4f36226515c63fca14f8ff1a2423fd2367b000518"
+        "en": "c4e73ecd093839fdfaadbdb1f3fbe976370f190460a5209c1636b745a2a25a5b",
+        "es": "662e6ddf4ce536d3dbcf9781347ac69f0092fe1ed4e3c62aa21c7ec62e577ed6",
+        "fr": "e29b271824702b1e3326e4b65d95ace2a4913a020ce924daf164ee9630ba3dc1"
       },
       "languages": [
         "en",
@@ -121,15 +123,15 @@
         "trend_analysis_json"
       ],
       "translations_of": {
-        "es": "c2c2466a7d925e098469a5b15572d0fc15a16eef41e4fec60bc99658ec91ddf0",
-        "fr": "c2c2466a7d925e098469a5b15572d0fc15a16eef41e4fec60bc99658ec91ddf0"
+        "es": "c4e73ecd093839fdfaadbdb1f3fbe976370f190460a5209c1636b745a2a25a5b",
+        "fr": "c4e73ecd093839fdfaadbdb1f3fbe976370f190460a5209c1636b745a2a25a5b"
       }
     },
     "livestock_animal_products": {
       "hashes": {
-        "en": "04acd9ebe162513aeb7948a37be16e0f097c779ad8f5242f1d9905f954b3fcc3",
-        "es": "02bf3afd250d611f0a6cb56f83099f3a0588f2e2c218341d09921045faf7eb0c",
-        "fr": "5f43e2e69efa73ec341987e9a52d03509cef21e64916b917664571bb28d4aee4"
+        "en": "6c93242c4e3e06b442ad0307314f7c828f78f1a33a67cd7497390983730889c2",
+        "es": "395a1a264ca4b8f14bad2a02c802e3f3b064c9348428829e2ed917087744355f",
+        "fr": "56cc8d663109f1cdd8d73c78ec31d427350ede740f2ce8cff7103b06c365d864"
       },
       "languages": [
         "en",
@@ -150,15 +152,15 @@
         "trend_analysis_json"
       ],
       "translations_of": {
-        "es": "04acd9ebe162513aeb7948a37be16e0f097c779ad8f5242f1d9905f954b3fcc3",
-        "fr": "04acd9ebe162513aeb7948a37be16e0f097c779ad8f5242f1d9905f954b3fcc3"
+        "es": "6c93242c4e3e06b442ad0307314f7c828f78f1a33a67cd7497390983730889c2",
+        "fr": "6c93242c4e3e06b442ad0307314f7c828f78f1a33a67cd7497390983730889c2"
       }
     },
     "narrative": {
       "hashes": {
-        "en": "cf691be61cff35e376cba71fc592cf35fa847377dfdc55c06f2337a41e3deb0e",
-        "es": "3a9f0b7f523e588d230009dc73cc1318dccf0093f0b0dc840022538ed63d429f",
-        "fr": "0ef79337907d7bd21aa630ef4dab83e50ce26022a163e552c3c778db64d9ffc5"
+        "en": "6028cf431f3825fc6e9e7cc43d0f477a96f615ddcf189b5236090ef9c5392e28",
+        "es": "2fd8af82177416bdfcdf59e658da560d959bee4def92962bbee4a0d34f5cc8fc",
+        "fr": "842de3b7ac8c4362e3d073e931b7cc37bdd7e7767eb7d0f9cfcbbad1e763f286"
       },
       "languages": [
         "en",
@@ -170,7 +172,7 @@
         "basket_context_json",
         "correction_flags_json",
         "country",
-        "events_json",
+        "data_statistics_json",
         "language_name",
         "locale_instruction",
         "module_sections_json",
@@ -182,15 +184,15 @@
         "trend_json"
       ],
       "translations_of": {
-        "es": "cf691be61cff35e376cba71fc592cf35fa847377dfdc55c06f2337a41e3deb0e",
-        "fr": "cf691be61cff35e376cba71fc592cf35fa847377dfdc55c06f2337a41e3deb0e"
+        "es": "6028cf431f3825fc6e9e7cc43d0f477a96f615ddcf189b5236090ef9c5392e28",
+        "fr": "6028cf431f3825fc6e9e7cc43d0f477a96f615ddcf189b5236090ef9c5392e28"
       }
     },
     "red_team": {
       "hashes": {
-        "en": "8274bcce61ef114b5f514975a8150a7f610af0fad045a0dca354cb4143fb1d5c",
-        "es": "4d980445fc6ed5f8b696328412bcb33e0b8303c98b3582b1a0e68ec595559ef7",
-        "fr": "6db2720311c71d3ab01a7c499bd97c6305ae8ddf113a3a5aa3297d46517662dc"
+        "en": "9aa2200e285590b441b40c868d48c18e401cfb54d5af1831a3a179892f1b8d7a",
+        "es": "458589d2b73f0c8a1004eb208f56390f52913bec5204f7c935474906bc4e8c09",
+        "fr": "45014d24ac54910756e7399ec5d4de5428ab87255796ad9cedb56c52679b3c83"
       },
       "languages": [
         "en",
@@ -214,8 +216,8 @@
         "trend_json"
       ],
       "translations_of": {
-        "es": "8274bcce61ef114b5f514975a8150a7f610af0fad045a0dca354cb4143fb1d5c",
-        "fr": "8274bcce61ef114b5f514975a8150a7f610af0fad045a0dca354cb4143fb1d5c"
+        "es": "9aa2200e285590b441b40c868d48c18e401cfb54d5af1831a3a179892f1b8d7a",
+        "fr": "9aa2200e285590b441b40c868d48c18e401cfb54d5af1831a3a179892f1b8d7a"
       }
     }
   }

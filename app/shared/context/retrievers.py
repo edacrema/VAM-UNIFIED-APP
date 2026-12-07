@@ -48,6 +48,7 @@ class SeeristRetriever:
     MAX_RETRIES = 3
     REQUEST_DELAY = 0.5
     DEFAULT_PAGE_SIZE = 50
+    DEFAULT_MAX_CONTENT_CHARS = 12_000
     DEFAULT_ECON_TERMS: Sequence[str] = (
         "market",
         "prices",
@@ -270,8 +271,10 @@ class SeeristRetriever:
             aoi_id=aoi_id,
         )
 
-    @staticmethod
-    def _map_row_to_document(row: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    @classmethod
+    def _map_row_to_document(
+        cls, row: Dict[str, Any], *, max_content_chars: Optional[int] = None
+    ) -> Optional[Dict[str, Any]]:
         if not isinstance(row, dict):
             return None
         if row.get("type") not in (None, "Analysis"):
@@ -280,7 +283,19 @@ class SeeristRetriever:
         title = plain(row.get("title"))
         if not identity or not title:
             return None
-        content = plain(row.get("body")) or plain(row.get("summary"))
+        limit_chars = max_content_chars or cls.DEFAULT_MAX_CONTENT_CHARS
+        body_text = plain(row.get("body"))
+        summary_text = plain(row.get("summary"))
+        if body_text:
+            raw_content = body_text
+            content_kind = "body"
+        elif summary_text:
+            raw_content = summary_text
+            content_kind = "summary"
+        else:
+            raw_content = ""
+            content_kind = "none"
+        content = raw_content[:limit_chars]
         published = known_date(row.get("publishedAt"))
         date_str = published.isoformat() if published else ""
         # Cited news links in row["sources"] are never the Seerist document URL.
@@ -295,7 +310,10 @@ class SeeristRetriever:
             "source": seerist_source_label(row.get("provider")),
             "published_date": date_str or None,
             "date": date_str,
-            "content": content[:5000],
+            "content": content,
+            "content_kind": content_kind,
+            "quality": "full_text" if content else "metadata_only",
+            "content_truncated": len(raw_content) > limit_chars,
         }
 
     def _query_documents(
@@ -517,6 +535,7 @@ class SeeristRetriever:
 
 class ReliefWebRetriever:
     BASE_URL = "https://api.reliefweb.int/v2/reports"
+    DEFAULT_MAX_CONTENT_CHARS = 12_000
     DEFAULT_ECON_TERMS: Sequence[str] = (
         "market",
         "prices",
@@ -674,6 +693,7 @@ class ReliefWebRetriever:
                     if isinstance(body_raw, (str, dict)) or body_raw is None
                     else plain(json.dumps(body_raw, ensure_ascii=False))
                 )
+                content = body_text[: self.DEFAULT_MAX_CONTENT_CHARS]
                 documents.append(
                     {
                         "provider": "reliefweb",
@@ -684,7 +704,10 @@ class ReliefWebRetriever:
                         "source": reliefweb_source_label(fields.get("source")),
                         "published_date": date_str or None,
                         "date": date_str,
-                        "content": body_text[:5000],
+                        "content": content,
+                        "content_kind": "body" if content else "none",
+                        "quality": "full_text" if content else "metadata_only",
+                        "content_truncated": len(body_text) > self.DEFAULT_MAX_CONTENT_CHARS,
                     }
                 )
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import threading
 import time
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Optional, Sequence
 
 from .errors import CONTRACT, EMPTY, INVALID_JSON, TRANSPORT, TRUNCATED, LLMCallError, is_transient
 from .profiles import ModelProfile
@@ -99,12 +99,14 @@ class LLMClient:
         artifact_type: Optional[str] = None,
         artifact_id: Optional[str] = None,
         correction_attempt: int = 0,
+        prefix_parts: Optional[Sequence[str]] = None,
     ) -> LLMResult:
-        """A single prompt whose reply must hold a JSON object that `validator` accepts. A truncated reply fails."""
+        """A prompt (with optional leading prefix parts) whose reply must hold a validated JSON object."""
+        parts = [*(prefix_parts or ()), prompt]
         request = LLMRequest(
             operation=operation,
             node=node,
-            parts=[prompt],
+            parts=parts,
             fail_on_truncation=True,
             artifact_type=artifact_type,
             artifact_id=artifact_id,
@@ -122,12 +124,14 @@ class LLMClient:
         artifact_type: Optional[str] = None,
         artifact_id: Optional[str] = None,
         correction_attempt: int = 0,
+        prefix_parts: Optional[Sequence[str]] = None,
     ) -> LLMResult:
-        """A single prompt answered in prose, checked by `validator` if given. A truncated reply fails."""
+        """A prompt (with optional leading prefix parts) answered in prose, checked by `validator` if given."""
+        parts = [*(prefix_parts or ()), prompt]
         request = LLMRequest(
             operation=operation,
             node=node,
-            parts=[prompt],
+            parts=parts,
             fail_on_truncation=True,
             artifact_type=artifact_type,
             artifact_id=artifact_id,

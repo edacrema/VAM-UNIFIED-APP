@@ -171,7 +171,7 @@ class _CaptureLLM:
         self.prompts = []
 
     def generate(self, _profile, request):
-        self.prompts.append(request.parts[0])
+        self.prompts.append("\n\n".join(str(part) for part in request.parts))
         return LLMResponse(text=self.response)
 
 

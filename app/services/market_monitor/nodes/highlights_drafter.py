@@ -11,6 +11,11 @@ from ..runtime import llm_client
 from ..text import _normalize_output_text, format_pct
 from ..basket_context import build_basket_context
 from ..qa import _correction_flags_json, _targeted
+from ..report_blocks import (
+    cited_market_monitor_references,
+    format_market_monitor_references_section,
+)
+from ..source_context import cited_labels_in_sections, validate_inline_citations
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +51,14 @@ def node_highlights_drafter(state: MarketReportState) -> dict:
     stats = state.get("data_statistics", {})
     trend = state.get("trend_analysis", {})
     exchange_data = state.get("exchange_rate_data", {}) or {}
+    sections = dict(state.get("report_draft_sections") or {})
+    module_sections = dict(state.get("module_sections") or {})
+    drafted_narrative = {
+        key: sections[key]
+        for key in ("MARKET_OVERVIEW", "COMMODITY_ANALYSIS", "REGIONAL_HIGHLIGHTS")
+        if isinstance(sections.get(key), str) and sections[key].strip()
+    }
+    body_cited_labels = cited_labels_in_sections(sections, module_sections)
     currency_code = _state_currency_code(state)
     basket_context = build_basket_context(state)
     llm = llm_client(state)
@@ -87,6 +100,8 @@ def node_highlights_drafter(state: MarketReportState) -> dict:
             "formatted_stats_json": _json_for_prompt(formatted_stats),
             "exchange_data_json": _json_for_prompt(exchange_data) if exchange_data else "None",
             "trend_json": _json_for_prompt(trend),
+            "narrative_sections_json": _json_for_prompt(drafted_narrative) if drafted_narrative else "None",
+            "module_sections_json": _json_for_prompt(module_sections) if module_sections else "None",
             "terminology_thresholds_json": _json_for_prompt(TERMINOLOGY_THRESHOLDS),
             "validation_warnings_json": _json_for_prompt(validation_warnings),
             "basket_context_json": _json_for_prompt(basket_context),
@@ -101,6 +116,11 @@ def node_highlights_drafter(state: MarketReportState) -> dict:
         normalized, warnings = _normalize_output_text(value, state)
         if not normalized.strip():
             raise ValueError("HIGHLIGHTS is empty after normalization")
+        validate_inline_citations(
+            normalized,
+            body_cited_labels,
+            context_label="HIGHLIGHTS",
+        )
         return {"text": normalized, "warnings": warnings}
 
     traced = llm.generate_json(
@@ -116,8 +136,13 @@ def node_highlights_drafter(state: MarketReportState) -> dict:
     validation_warnings.extend(traced.value["warnings"])
     llm_calls = 1
     
-    sections = dict(state.get("report_draft_sections") or {})
     sections["HIGHLIGHTS"] = highlights
+    document_references = state.get("document_references", []) or []
+    cited_refs = cited_market_monitor_references(sections, module_sections, document_references)
+    if cited_refs:
+        sections["REFERENCES"] = format_market_monitor_references_section(cited_refs)
+    else:
+        sections.pop("REFERENCES", None)
     
     updates: Dict[str, Any] = {
         "report_draft_sections": sections,

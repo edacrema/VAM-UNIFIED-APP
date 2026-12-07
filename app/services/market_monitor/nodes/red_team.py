@@ -11,6 +11,7 @@ from ..runtime import llm_client
 from ..basket_context import build_basket_context, optional_module_basket_relevance
 from ..qa import _normalized_qa_flags, qa_review_from_state
 from ..modules import AVAILABLE_MODULES
+from ..source_context import build_prompt_source_pack
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +49,7 @@ def node_red_team(state: MarketReportState) -> dict:
         }
      
     draft_text = "\n\n".join([f"== {k} ==\n{v}" for k, v in sections.items()])
+    source_pack = build_prompt_source_pack(state.get("documents"))
      
     prompt = render_prompt(
         "red_team",
@@ -95,6 +97,7 @@ def node_red_team(state: MarketReportState) -> dict:
 
     traced = llm.generate_json(
         prompt=prompt,
+        prefix_parts=[source_pack.prefix_block],
         node="red_team",
         operation="market_monitor.red_team_review.v1",
         artifact_type="global",

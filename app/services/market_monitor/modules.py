@@ -24,8 +24,15 @@ from .state import _state_language
 from .text import _plain_or_localized_number, _validated_prose, format_pct
 from .basket_context import optional_module_basket_relevance
 from .qa import _correction_flags_json
+from .source_context import build_prompt_source_pack, validate_inline_citations
 
 logger = logging.getLogger(__name__)
+
+
+def _validated_module_prose(text: str, state: dict, allowed_labels, context_label: str) -> str:
+    normalized = _validated_prose(text, state)
+    validate_inline_citations(normalized, allowed_labels, context_label=context_label)
+    return normalized
 
 
 CURRENCY_SYMBOLS = {
@@ -231,6 +238,7 @@ class ExchangeRateModule(ReportModule):
         if not exchange_data or exchange_data.get("current_rate") is None:
             raise RuntimeError("Exchange rate data is unavailable (no mock fallback is permitted)")
         
+        source_pack = build_prompt_source_pack(state.get("documents"))
         prompt_context = {
             **prompt_base_context(language),
             "country": state.get("country", "Unknown"),
@@ -250,12 +258,15 @@ class ExchangeRateModule(ReportModule):
         
         traced = llm.generate_text(
             prompt=prompt,
+            prefix_parts=[source_pack.prefix_block],
             node="module_orchestrator",
             operation="market_monitor.exchange_rate_module.v1",
             artifact_type="module",
             artifact_id=self.module_id,
             correction_attempt=int(state.get("correction_attempts", 0) or 0),
-            validator=lambda text: _validated_prose(text, state),
+            validator=lambda text: _validated_module_prose(
+                text, state, source_pack.usable_labels, "EXCHANGE_RATE_ANALYSIS"
+            ),
         )
         narrative = traced.value
         
@@ -299,6 +310,7 @@ class FuelEnergyModule(ReportModule):
         if not fuel_data.get("available") or not series:
             raise RuntimeError("Fuel & Energy data is unavailable")
 
+        source_pack = build_prompt_source_pack(state.get("documents"))
         prompt = render_prompt(
             "fuel_energy",
             language,
@@ -316,12 +328,15 @@ class FuelEnergyModule(ReportModule):
 
         traced = llm.generate_text(
             prompt=prompt,
+            prefix_parts=[source_pack.prefix_block],
             node="module_orchestrator",
             operation="market_monitor.fuel_energy_module.v1",
             artifact_type="module",
             artifact_id=self.module_id,
             correction_attempt=int(state.get("correction_attempts", 0) or 0),
-            validator=lambda text: _validated_prose(text, state),
+            validator=lambda text: _validated_module_prose(
+                text, state, source_pack.usable_labels, "FUEL_ENERGY_ANALYSIS"
+            ),
         )
         narrative = traced.value
 
@@ -412,6 +427,7 @@ class LivestockAnimalProductsModule(ReportModule):
         if not data.get("available") or not series:
             raise RuntimeError("Livestock & Animal Products data is unavailable")
 
+        source_pack = build_prompt_source_pack(state.get("documents"))
         prompt = render_prompt(
             "livestock_animal_products",
             language,
@@ -429,12 +445,15 @@ class LivestockAnimalProductsModule(ReportModule):
 
         traced = llm.generate_text(
             prompt=prompt,
+            prefix_parts=[source_pack.prefix_block],
             node="module_orchestrator",
             operation="market_monitor.livestock_module.v1",
             artifact_type="module",
             artifact_id=self.module_id,
             correction_attempt=int(state.get("correction_attempts", 0) or 0),
-            validator=lambda text: _validated_prose(text, state),
+            validator=lambda text: _validated_module_prose(
+                text, state, source_pack.usable_labels, "LIVESTOCK_ANIMAL_PRODUCTS_ANALYSIS"
+            ),
         )
         narrative = traced.value
 
@@ -523,6 +542,7 @@ class LabourMarketModule(ReportModule):
         if not data.get("available") or not series:
             raise RuntimeError("Labour Market data is unavailable")
 
+        source_pack = build_prompt_source_pack(state.get("documents"))
         prompt = render_prompt(
             "labour_market",
             language,
@@ -540,12 +560,15 @@ class LabourMarketModule(ReportModule):
 
         traced = llm.generate_text(
             prompt=prompt,
+            prefix_parts=[source_pack.prefix_block],
             node="module_orchestrator",
             operation="market_monitor.labour_module.v1",
             artifact_type="module",
             artifact_id=self.module_id,
             correction_attempt=int(state.get("correction_attempts", 0) or 0),
-            validator=lambda text: _validated_prose(text, state),
+            validator=lambda text: _validated_module_prose(
+                text, state, source_pack.usable_labels, "LABOUR_MARKET_ANALYSIS"
+            ),
         )
         narrative = traced.value
 

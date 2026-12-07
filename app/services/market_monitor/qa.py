@@ -31,6 +31,9 @@ QA_SECTION_IDS = QA_CORE_SECTIONS | set(QA_MODULE_SECTIONS) | {"GLOBAL"}
 QA_MATERIAL_SEVERITIES = {"high", "medium"}
 
 
+QA_ADVISORY_ONLY_ISSUE_TYPES = {"missed_context_explanation"}
+
+
 def _normalized_qa_flags(value: Any) -> List[Dict[str, Any]]:
     flags: List[Dict[str, Any]] = []
     for raw in value or []:
@@ -39,14 +42,17 @@ def _normalized_qa_flags(value: Any) -> List[Dict[str, Any]]:
         section = str(raw.get("section") or "GLOBAL").strip().upper()
         if section not in QA_SECTION_IDS:
             section = "GLOBAL"
+        issue_type = str(raw.get("issue_type") or "unsupported_speculation").strip()
         severity = str(raw.get("severity") or "medium").strip().lower()
         if severity not in {"high", "medium", "low"}:
             severity = "medium"
+        if issue_type in QA_ADVISORY_ONLY_ISSUE_TYPES:
+            severity = "low"
         flags.append(
             {
                 "section": section,
                 "claim": str(raw.get("claim") or ""),
-                "issue_type": str(raw.get("issue_type") or "unsupported_speculation"),
+                "issue_type": issue_type,
                 "severity": severity,
                 "details": str(raw.get("details") or ""),
                 "recommendation": str(raw.get("recommendation") or ""),
@@ -70,12 +76,19 @@ def _correction_targets(value: Any) -> List[str]:
         "FUEL_ENERGY_ANALYSIS",
         "LIVESTOCK_ANIMAL_PRODUCTS_ANALYSIS",
         "LABOUR_MARKET_ANALYSIS",
-        "HIGHLIGHTS",
         "MARKET_OVERVIEW",
         "COMMODITY_ANALYSIS",
         "REGIONAL_HIGHLIGHTS",
+        "HIGHLIGHTS",
     ]
     selected = {flag["section"] for flag in material}
+    body_sections = set(QA_MODULE_SECTIONS) | {
+        "MARKET_OVERVIEW",
+        "COMMODITY_ANALYSIS",
+        "REGIONAL_HIGHLIGHTS",
+    }
+    if selected & body_sections:
+        selected.add("HIGHLIGHTS")
     return [section for section in ordered if section in selected]
 
 

@@ -200,6 +200,13 @@ def gather_context(
                 continue
 
             raw_content = str(raw_doc.get("content") or "").strip()
+            raw_content_kind = str(raw_doc.get("content_kind") or "").strip().lower()
+            content_kind = (
+                raw_content_kind
+                if raw_content_kind in {"body", "summary", "none"}
+                else ("body" if raw_content else "none")
+            )
+            quality = "full_text" if raw_content else "metadata_only"
             material_key = (
                 hashlib.sha256(("text:" + raw_content).encode("utf-8")).hexdigest()
                 if raw_content
@@ -226,10 +233,17 @@ def gather_context(
                 {**dict(raw_doc), "provider": provider, "url": url},
                 index=index,
             )
+            stable_material_key = material_key or hashlib.sha256(
+                ("metadata:" + identity_key).encode("utf-8")
+            ).hexdigest()
             merged_doc = {
                 **public_meta,
                 "date": public_meta["published_date"] or "",
-                "content": raw_content or public_meta["title"],
+                "content": raw_content,
+                "content_kind": content_kind,
+                "quality": quality,
+                "material_key": stable_material_key,
+                "content_truncated": bool(raw_doc.get("content_truncated")),
             }
             documents.append(merged_doc)
             if provider == "seerist":

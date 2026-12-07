@@ -26,12 +26,16 @@ def check_response_schema(schema: Dict[str, Any]) -> None:
 
 
 def usage_from(metadata: Dict[str, Any]) -> Dict[str, Optional[int]]:
-    return {
+    usage: Dict[str, Optional[int]] = {
         "prompt_tokens": metadata.get("prompt_token_count"),
         "candidate_tokens": metadata.get("candidates_token_count"),
         "thought_tokens": metadata.get("thoughts_token_count"),
         "total_tokens": metadata.get("total_token_count"),
     }
+    cached = metadata.get("cached_content_token_count")
+    if cached is not None:
+        usage["cached_tokens"] = cached
+    return usage
 
 
 def reply_from(response: Any) -> LLMResponse:

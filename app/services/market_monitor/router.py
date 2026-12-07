@@ -140,13 +140,12 @@ async def generate_market_monitor(input_data: GenerateReportInput):
     The process includes:
     1. Data Agent: Retrieves/generates price data (mock or API)
     2. Graph Designer: Creates visualizations
-    3. News Retrieval: Retrieves contextual news
-    4. Event Mapper: Extracts key events
-    5. Trend Analyst: Analyzes market trends
-    6. Module Orchestrator: Runs optional modules (e.g., exchange rate)
-    7. Highlights Drafter: Drafts the highlights section
-    8. Narrative Drafter: Drafts narrative sections
-    9. Red Team: Quality assurance with possible correction loop
+    3. News Retrieval: Retrieves ReliefWeb and Seerist contextual sources
+    4. Trend Analyst: Analyzes quantitative market trends
+    5. Module Orchestrator: Runs optional modules (e.g., exchange rate, fuel, livestock, labour)
+    6. Narrative Drafter: Drafts core narrative sections with document-backed explanations and [S#] citations
+    7. Highlights Drafter: Synthesizes the highlights section from drafted body sections and authoritative stats
+    8. Red Team: Quality assurance and source-grounding verification with possible correction loop
 
     Returns:
         GenerateReportOutput with all report sections
@@ -303,12 +302,11 @@ async def generate_market_monitor_async(input_data: GenerateReportInput):
     progress_map = {
         "data_agent": 10,
         "graph_designer": 20,
-        "news_retrieval": 30,
-        "event_mapper": 40,
-        "trend_analyst": 55,
-        "module_orchestrator": 65,
-        "highlights_drafter": 75,
-        "narrative_drafter": 85,
+        "news_retrieval": 35,
+        "trend_analyst": 45,
+        "module_orchestrator": 60,
+        "narrative_drafter": 75,
+        "highlights_drafter": 85,
         "red_team": 95,
     }
 
@@ -832,13 +830,12 @@ def get_service_info():
         "workflow_nodes": [
             {"id": "data_agent", "name": "Data Agent", "description": "Retrieves and processes price data"},
             {"id": "graph_designer", "name": "Graph Designer", "description": "Generates visualizations"},
-            {"id": "news_retrieval", "name": "News Retrieval", "description": "Retrieves contextual news"},
-            {"id": "event_mapper", "name": "Event Mapper", "description": "Extracts key events"},
-            {"id": "trend_analyst", "name": "Trend Analyst", "description": "Analyzes market trends"},
-            {"id": "module_orchestrator", "name": "Module Orchestrator", "description": "Runs optional modules"},
-            {"id": "highlights_drafter", "name": "Highlights Drafter", "description": "Drafts highlights section"},
-            {"id": "narrative_drafter", "name": "Narrative Drafter", "description": "Drafts narrative sections"},
-            {"id": "red_team", "name": "Red Team QA", "description": "Quality assurance and fact-checking"}
+            {"id": "news_retrieval", "name": "News Retrieval", "description": "Retrieves ReliefWeb and Seerist contextual sources"},
+            {"id": "trend_analyst", "name": "Trend Analyst", "description": "Analyzes quantitative market trends"},
+            {"id": "module_orchestrator", "name": "Module Orchestrator", "description": "Runs optional modules with contextual sources"},
+            {"id": "narrative_drafter", "name": "Narrative Drafter", "description": "Drafts narrative sections integrating contextual sources"},
+            {"id": "highlights_drafter", "name": "Highlights Drafter", "description": "Synthesizes highlights from drafted sections and stats"},
+            {"id": "red_team", "name": "Red Team QA", "description": "Quality assurance, source grounding, and fact-checking"}
         ],
         "available_modules": [
             {

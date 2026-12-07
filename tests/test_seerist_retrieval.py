@@ -194,6 +194,9 @@ def test_seerist_v2_fetch_maps_analysis_to_deep_link_and_partner_label():
             "published_date": "2026-01-19",
             "date": "2026-01-19",
             "content": "Body text from Seerist",
+            "content_kind": "body",
+            "quality": "full_text",
+            "content_truncated": False,
         }
     ]
     call = session.posts[0]
@@ -346,6 +349,11 @@ def test_market_monitor_news_retrieval_combines_deduplicates_and_sanitizes_refer
     assert result["news_counts"] == {"Seerist": 2, "ReliefWeb": 1, "total": 3}
     assert len(result["documents"]) == 3
     assert [r["label"] for r in result["document_references"]] == ["S1", "S2", "S3"]
+    assert result["documents"][0]["quality"] == "full_text"
+    assert result["documents"][0]["content_kind"] == "body"
+    assert result["documents"][1]["quality"] == "metadata_only"
+    assert result["documents"][1]["content"] == ""
+    assert result["documents"][1]["content_kind"] == "none"
     for ref in result["document_references"]:
         assert tuple(ref.keys()) == PUBLIC_SOURCE_FIELDS
     assert result["document_references"][0]["source"] == "WFP"

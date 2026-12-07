@@ -15,6 +15,7 @@ from ..report_blocks import (
     cited_market_monitor_references,
     format_market_monitor_references_section,
 )
+from ..source_context import build_prompt_source_pack, validate_inline_citations
 
 logger = logging.getLogger(__name__)
 
@@ -24,10 +25,11 @@ def node_narrative_drafter(state: MarketReportState) -> dict:
     logger.info("[NarrativeDrafter] Generating narrative sections")
 
     language = _state_language(state)
+    stats = state.get("data_statistics") or {}
     trend = state.get("trend_analysis", {})
-    events = state.get("events", [])
     module_sections = dict(state.get("module_sections") or {})
     basket_context = build_basket_context(state)
+    source_pack = build_prompt_source_pack(state.get("documents"))
     core_sections = ["MARKET_OVERVIEW", "COMMODITY_ANALYSIS", "REGIONAL_HIGHLIGHTS"]
     targets = set(state.get("correction_targets") or [])
     if targets and "GLOBAL" not in targets:
@@ -66,8 +68,8 @@ def node_narrative_drafter(state: MarketReportState) -> dict:
                 "country": state["country"],
                 "time_period": state["time_period"],
                 "report_month_localized": _report_month_for_prompt(state),
+                "data_statistics_json": _json_for_prompt(stats),
                 "trend_json": _json_for_prompt(trend),
-                "events_json": _json_for_prompt(events),
                 "module_sections_json": _json_for_prompt(module_sections) if module_sections else "None",
                 "basket_context_json": _json_for_prompt(basket_context),
                 "sections_to_generate_json": _json_for_prompt(sections_to_generate),
@@ -85,12 +87,18 @@ def node_narrative_drafter(state: MarketReportState) -> dict:
                 normalized, section_warnings = _normalize_output_text(value, state)
                 if not normalized.strip():
                     raise ValueError(f"{section} is empty after normalization")
+                validate_inline_citations(
+                    normalized,
+                    source_pack.usable_labels,
+                    context_label=section,
+                )
                 normalized_sections[section] = normalized
                 warnings.extend(section_warnings)
             return {"sections": normalized_sections, "warnings": warnings}
 
         traced = llm.generate_json(
             prompt=prompt,
+            prefix_parts=[source_pack.prefix_block],
             node="narrative_drafter",
             operation="market_monitor.narrative_drafting.v1",
             artifact_type="report",
