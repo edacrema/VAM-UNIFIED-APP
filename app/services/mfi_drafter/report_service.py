@@ -6,7 +6,7 @@ queue, claims, command ledger and immutable artifact store as preparation/review
 
 import hashlib
 import json
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from app.services.mfi_drafter import schemas as s
 from app.services.mfi_drafter.contracts import command_hash, conflict, validate_expected
@@ -249,6 +249,7 @@ def assemble(deps, session_id, command):
         artifact_scope=ArtifactScope(session_id=str(session_id)),
     )
     verify_accepted(deps, result["operation_id"])
+    deps.executor.submit(UUID(str(session_id)), UUID(str(result["operation_id"])))
     return {**result, "replayed": replayed}
 
 
@@ -297,6 +298,7 @@ def export(deps, session_id, command):
         artifact_scope=ArtifactScope(session_id=str(session_id)),
     )
     verify_accepted(deps, result["operation_id"])
+    deps.executor.submit(UUID(str(session_id)), UUID(str(result["operation_id"])))
     return {**result, "replayed": replayed}
 
 
@@ -380,6 +382,7 @@ def restore_output_status(tx, deps, session):
         session["session_id"],
         session,
         status="completed" if valid else "review_complete",
+        available_actions=["reopen", "export"] if valid else ["reopen"],
         updated_at=now().isoformat(),
     )
 
@@ -454,6 +457,7 @@ def run_export(deps, context):
                 session,
                 status="completed",
                 current_report_snapshot_id=str(inputs.snapshot_id),
+                available_actions=["reopen", "export"],
                 updated_at=now().isoformat(),
             )
         if not current:

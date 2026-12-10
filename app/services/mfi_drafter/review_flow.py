@@ -1,6 +1,6 @@
 """Full review policy and durable actions. Preparation and legacy graphs are untouched."""
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from app.services.mfi_drafter import prompt_policy
 from app.services.mfi_drafter import schemas as s
@@ -198,6 +198,7 @@ def continue_full(deps, session_id, command):
         artifact_scope=ArtifactScope(session_id=str(session_id), include_new=False)
     ) as tx:
         readiness(tx, deps, require(tx, "sessions", session_id))
+    deps.executor.submit(UUID(str(session_id)), UUID(str(result["operation_id"])))
     return {**result, "replayed": replayed}
 
 
@@ -330,6 +331,7 @@ def act(deps, session_id, unit_id, command, action):
             verified_revision(tx, deps, receipt["submitted_revision_id"])
         if action == "reopen":
             verified_revision(tx, deps, command.confirmed_revision_id)
+    deps.executor.submit(UUID(str(session_id)), UUID(str(result["operation_id"])))
     return {**result, "replayed": replayed}
 
 

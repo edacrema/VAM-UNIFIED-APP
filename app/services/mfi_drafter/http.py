@@ -40,8 +40,8 @@ class MfiHttpConfig:
     frontend_origin: str | None
 
     def __post_init__(self):
-        if self.runtime_mode not in {"local", "gcp"}:
-            raise ValueError("MFI HTTP runtime_mode must be local or gcp")
+        if self.runtime_mode not in {"local", "gcp", "cloud"}:
+            raise ValueError("MFI HTTP runtime_mode must be local, gcp, or cloud")
         if self.frontend_origin is not None:
             parsed = urlparse(self.frontend_origin)
             if (

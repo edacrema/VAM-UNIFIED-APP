@@ -14,6 +14,7 @@ class MfiDelivery(HitlDelivery):
             handlers,
             queue=MfiOperationQueue(runtime.repository),
             clock=_mfi_clock,
+            service_id="mfi",
             logger_name="mfi.execution",
         )
 

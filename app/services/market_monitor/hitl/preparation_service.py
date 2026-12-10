@@ -287,7 +287,11 @@ def retry_operation(
             )
         elif old.kind == "assemble":
             target_status = s.SessionStatus.ASSEMBLING
-        elif old.kind in {"draft", "rewrite", "confirm", "reopen"}:
+        elif (
+            old.kind in {"draft", "rewrite", "confirm", "reopen"}
+            and session.evidence_version_id
+            and session.active_unit_id
+        ):
             target_status = transition_session(
                 session.status,
                 "retry",

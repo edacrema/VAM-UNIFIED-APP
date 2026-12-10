@@ -1,27 +1,23 @@
 """Explicit server composition; no discovery, fallback or remote calls on import.
 
-Hosts pass model/source providers and credential callables they own. The production
-factory constructs real GCS/Cloud Tasks transports. Tests inject transports through
-compose_execution, never through environment-driven bypasses.
+Hosts pass model/source providers and credential callables they own. The shared
+infrastructure factory constructs platform object and task transports. Tests inject
+transports through compose_execution, never through environment-driven bypasses.
 """
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
 
 from fastapi import FastAPI
 
 from app.execution_http import create_private_app
 from app.hitl_runtime import MFI_NAMESPACES, HitlServiceSpec, mfi_service_spec
-from app.shared.infrastructure.dispatch import https_url
-from app.shared.infrastructure.env import service_env, validate_env_prefix
 from app.shared.infrastructure.factory import (
+    ServerConfig,
     compose_prototype_persistence,
     execution_identity,
-    execution_tasks_config,
     execution_transports,
 )
-from app.shared.infrastructure.postgres.database import PostgresConfig
 from app.shared.infrastructure.postgres.outbox import PostgresOutbox
 
 NAMESPACES = MFI_NAMESPACES
@@ -113,107 +109,12 @@ def compose_execution(
         raise
 
 
-@dataclass(frozen=True)
-class ServerConfig:
-    database: PostgresConfig
-    tasks: object
-    bucket: str
-    artifact_prefix: str
-    worker_subject: str
-    reconciler_email: str
-    reconciler_subject: str
-    reconciler_audience: str
-    frontend_origin: str
-    host_timeout: int = 295
-    shutdown_grace: int = 8
-    concurrency: int = 1
-    artifact_cache_ttl_seconds: float = 0.0
-    artifact_cache_max_bytes: int = 0
-    immediate_dispatch: bool = False
-
-    @classmethod
-    def from_environment(cls, environment, *, env_prefix: str = "MFI"):
-        """Only the supplied server mapping; never load .env or select credentials."""
-        prefix = validate_env_prefix(env_prefix)
-        service_keys = (
-            "POSTGRES_DSN",
-            "POSTGRES_SCHEMA",
-            "TASKS_PROJECT",
-            "TASKS_REGION",
-            "TASKS_QUEUE",
-            "WORKER_URL",
-            "WORKER_EMAIL",
-            "WORKER_AUDIENCE",
-            "WORKER_SUBJECT",
-            "RECONCILER_EMAIL",
-            "RECONCILER_SUBJECT",
-            "RECONCILER_AUDIENCE",
-            "ARTIFACT_BUCKET",
-            "ARTIFACT_PREFIX",
-        )
-        if not environment.get("FRONTEND_ORIGIN") or any(
-            not service_env(environment, prefix, key) for key in service_keys
-        ):
-            raise ValueError("Incomplete explicit execution server configuration")
-        raw_dispatch = service_env(environment, prefix, "IMMEDIATE_DISPATCH", "false")
-        if raw_dispatch not in {"true", "false"}:
-            raise ValueError(f"{prefix}_IMMEDIATE_DISPATCH must be true or false")
-        return cls(
-            database=PostgresConfig(
-                service_env(environment, prefix, "POSTGRES_DSN"),
-                service_env(environment, prefix, "POSTGRES_SCHEMA"),
-            ),
-            tasks=execution_tasks_config(
-                service_env(environment, prefix, "TASKS_PROJECT"),
-                service_env(environment, prefix, "TASKS_REGION"),
-                service_env(environment, prefix, "TASKS_QUEUE"),
-                service_env(environment, prefix, "WORKER_URL"),
-                service_env(environment, prefix, "WORKER_EMAIL"),
-                service_env(environment, prefix, "WORKER_AUDIENCE"),
-            ),
-            bucket=service_env(environment, prefix, "ARTIFACT_BUCKET"),
-            artifact_prefix=service_env(environment, prefix, "ARTIFACT_PREFIX"),
-            worker_subject=service_env(environment, prefix, "WORKER_SUBJECT"),
-            reconciler_email=service_env(environment, prefix, "RECONCILER_EMAIL"),
-            reconciler_subject=service_env(environment, prefix, "RECONCILER_SUBJECT"),
-            reconciler_audience=service_env(environment, prefix, "RECONCILER_AUDIENCE"),
-            frontend_origin=environment["FRONTEND_ORIGIN"],
-            artifact_cache_ttl_seconds=float(
-                service_env(environment, prefix, "ARTIFACT_CACHE_TTL_SECONDS", "0")
-            ),
-            artifact_cache_max_bytes=int(
-                service_env(environment, prefix, "ARTIFACT_CACHE_MAX_BYTES", "0")
-            ),
-            immediate_dispatch=raw_dispatch == "true",
-        )
-
-    def __post_init__(self):
-        if (self.host_timeout, self.shutdown_grace, self.concurrency) != (295, 8, 1):
-            raise ValueError("Unsupported worker time/concurrency contract")
-        if self.artifact_cache_ttl_seconds < 0 or self.artifact_cache_max_bytes < 0:
-            raise ValueError("Invalid artifact cache bounds")
-        if (
-            self.reconciler_email == self.tasks.service_account
-            or self.reconciler_subject == self.worker_subject
-        ):
-            raise ValueError("Worker and reconciler must use distinct identities")
-        if self.reconciler_audience == self.tasks.audience:
-            raise ValueError("Worker and reconciler must use distinct audiences")
-        # Validate without constructing clients or discovering credentials.
-        from app.shared.infrastructure.config import Settings
-
-        Settings.from_environment({"LOCAL_MODE": "false", "FRONTEND_ORIGIN": self.frontend_origin})
-        https_url(self.reconciler_audience)
-        if not self.worker_subject.isdecimal() or not self.reconciler_subject.isdecimal():
-            raise ValueError("Explicit numeric machine subjects required")
-
-
 def create_server(
     config: ServerConfig,
     *,
     role,
-    storage_token,
-    tasks_token,
+    storage_token=None,
+    tasks_token=None,
     model,
     sources,
     migrate=False,
@@ -239,15 +140,12 @@ def create_server(
             return public_app(
                 execution,
                 config.frontend_origin,
-                runtime_mode="gcp",
+                runtime_mode=getattr(config, "runtime_mode", "gcp"),
                 immediate_dispatch=config.immediate_dispatch,
                 spec=active_spec,
             )
-        identity = execution_identity(
-            config.tasks.audience if role == "worker" else config.reconciler_audience,
-            config.tasks.service_account if role == "worker" else config.reconciler_email,
-            config.worker_subject if role == "worker" else config.reconciler_subject,
-        )
+        audience, principal, subject = config.role_identity_claims(role)
+        identity = execution_identity(audience, principal, subject)
         execution.identities.append(identity)
         return create_private_app(
             identity=identity,

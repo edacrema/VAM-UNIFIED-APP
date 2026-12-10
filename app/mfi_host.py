@@ -15,7 +15,7 @@ from app.execution_server import ServerConfig, create_server
 from app.hitl_runtime import HitlServiceSpec, market_bulletin_service_spec, mfi_service_spec
 from app.mfi_access import AccessBoundary, configured_policy
 from app.shared.infrastructure.env import service_env
-from app.shared.infrastructure.factory import packaged_providers
+from app.shared.infrastructure.factory import runtime_providers
 from app.shared.persistence.ports import StorageError
 
 
@@ -91,7 +91,7 @@ def build_packaged_app(
     role,
     environment,
     *,
-    provider_factory=packaged_providers,
+    provider_factory=runtime_providers,
     policy_factory=configured_policy,
     spec: HitlServiceSpec | None = None,
 ):
@@ -113,12 +113,13 @@ def build_packaged_app(
         provider_kwargs["env_prefix"] = active_spec.env_prefix
         provider_kwargs["schema_name"] = active_spec.schema_name
     providers = provider_factory(environment, **provider_kwargs)
+    provider_token = getattr(providers, "token", None)
     try:
         app = create_server(
             config,
             role=role,
-            storage_token=providers.token,
-            tasks_token=providers.token,
+            storage_token=provider_token,
+            tasks_token=provider_token,
             model=providers.model,
             sources=providers.sources,
             spec=active_spec,

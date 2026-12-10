@@ -3,13 +3,142 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Literal
 
 from app.shared.context.articles.retrievers import ReliefWebRetriever, SeeristRetriever
-from app.shared.infrastructure.env import shared_env, validate_env_prefix
+from app.shared.infrastructure.config import Settings
+from app.shared.infrastructure.dispatch import https_url
+from app.shared.infrastructure.env import service_env, shared_env, validate_env_prefix
+from app.shared.infrastructure.postgres.database import PostgresConfig
 from app.shared.infrastructure.providers.registry import (
     create_model_provider,
     normalize_provider_name,
 )
+
+
+@dataclass(frozen=True)
+class CloudServerConfig:
+    """Cloud-neutral execution server configuration without GCP Cloud Tasks or numeric OIDC coupling."""
+
+    database: PostgresConfig
+    bucket: str
+    artifact_prefix: str
+    worker_url: str
+    worker_principal: str
+    worker_audience: str
+    worker_subject: str
+    reconciler_principal: str
+    reconciler_subject: str
+    reconciler_audience: str
+    frontend_origin: str
+    host_timeout: int = 295
+    shutdown_grace: int = 8
+    concurrency: int = 1
+    artifact_cache_ttl_seconds: float = 0.0
+    artifact_cache_max_bytes: int = 0
+    immediate_dispatch: bool = False
+    runtime_mode: Literal["cloud"] = "cloud"
+
+    @classmethod
+    def from_environment(
+        cls,
+        environment: Mapping[str, str],
+        *,
+        env_prefix: str = "MFI",
+    ) -> CloudServerConfig:
+        prefix = validate_env_prefix(env_prefix)
+        worker_principal = service_env(environment, prefix, "WORKER_PRINCIPAL") or service_env(
+            environment, prefix, "WORKER_EMAIL"
+        )
+        reconciler_principal = service_env(
+            environment, prefix, "RECONCILER_PRINCIPAL"
+        ) or service_env(environment, prefix, "RECONCILER_EMAIL")
+        required_keys = (
+            "POSTGRES_DSN",
+            "POSTGRES_SCHEMA",
+            "WORKER_URL",
+            "WORKER_AUDIENCE",
+            "WORKER_SUBJECT",
+            "RECONCILER_SUBJECT",
+            "RECONCILER_AUDIENCE",
+            "ARTIFACT_BUCKET",
+            "ARTIFACT_PREFIX",
+        )
+        if (
+            not environment.get("FRONTEND_ORIGIN")
+            or not worker_principal
+            or not reconciler_principal
+            or any(not service_env(environment, prefix, key) for key in required_keys)
+        ):
+            raise ValueError("Incomplete explicit execution server configuration")
+        raw_dispatch = service_env(environment, prefix, "IMMEDIATE_DISPATCH", "false")
+        if raw_dispatch not in {"true", "false"}:
+            raise ValueError(f"{prefix}_IMMEDIATE_DISPATCH must be true or false")
+        return cls(
+            database=PostgresConfig(
+                service_env(environment, prefix, "POSTGRES_DSN"),
+                service_env(environment, prefix, "POSTGRES_SCHEMA"),
+            ),
+            bucket=service_env(environment, prefix, "ARTIFACT_BUCKET"),
+            artifact_prefix=service_env(environment, prefix, "ARTIFACT_PREFIX"),
+            worker_url=service_env(environment, prefix, "WORKER_URL"),
+            worker_principal=worker_principal,
+            worker_audience=service_env(environment, prefix, "WORKER_AUDIENCE"),
+            worker_subject=service_env(environment, prefix, "WORKER_SUBJECT"),
+            reconciler_principal=reconciler_principal,
+            reconciler_subject=service_env(environment, prefix, "RECONCILER_SUBJECT"),
+            reconciler_audience=service_env(environment, prefix, "RECONCILER_AUDIENCE"),
+            frontend_origin=environment["FRONTEND_ORIGIN"],
+            artifact_cache_ttl_seconds=float(
+                service_env(environment, prefix, "ARTIFACT_CACHE_TTL_SECONDS", "0")
+            ),
+            artifact_cache_max_bytes=int(
+                service_env(environment, prefix, "ARTIFACT_CACHE_MAX_BYTES", "0")
+            ),
+            immediate_dispatch=raw_dispatch == "true",
+        )
+
+    def __post_init__(self) -> None:
+        if (self.host_timeout, self.shutdown_grace, self.concurrency) != (295, 8, 1):
+            raise ValueError("Unsupported worker time/concurrency contract")
+        if self.artifact_cache_ttl_seconds < 0 or self.artifact_cache_max_bytes < 0:
+            raise ValueError("Invalid artifact cache bounds")
+        if not self.bucket.strip() or not self.artifact_prefix.strip():
+            raise ValueError("Explicit artifact bucket and prefix required")
+        if (
+            not self.worker_principal.strip()
+            or not self.reconciler_principal.strip()
+            or not self.worker_subject.strip()
+            or not self.reconciler_subject.strip()
+        ):
+            raise ValueError("Explicit machine principals and subjects required")
+        https_url(self.worker_url)
+        https_url(self.worker_audience)
+        https_url(self.reconciler_audience)
+        if (
+            self.reconciler_principal == self.worker_principal
+            or self.reconciler_subject == self.worker_subject
+        ):
+            raise ValueError("Worker and reconciler must use distinct identities")
+        if self.reconciler_audience == self.worker_audience:
+            raise ValueError("Worker and reconciler must use distinct audiences")
+        Settings.from_environment(
+            {
+                "LOCAL_MODE": "false",
+                "FRONTEND_ORIGIN": self.frontend_origin,
+                "HITL_CLOUD_RUNTIME": "cloud",
+            }
+        )
+        if self.runtime_mode != "cloud":
+            raise ValueError("CloudServerConfig requires runtime_mode='cloud'")
+
+    def role_identity_claims(self, role: str) -> tuple[str, str, str]:
+        if role == "worker":
+            return (self.worker_audience, self.worker_principal, self.worker_subject)
+        if role == "reconciler":
+            return (self.reconciler_audience, self.reconciler_principal, self.reconciler_subject)
+        raise ValueError("Unknown server role")
 
 
 class CloudProviders:

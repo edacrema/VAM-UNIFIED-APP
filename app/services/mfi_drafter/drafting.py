@@ -145,6 +145,7 @@ def start(deps, session_id, command):
         accept,
         artifact_scope=ArtifactScope(session_id=str(session_id)),
     )
+    deps.executor.submit(UUID(str(session_id)), UUID(str(outcome["operation_id"])))
     return {**outcome, "replayed": replayed}
 
 

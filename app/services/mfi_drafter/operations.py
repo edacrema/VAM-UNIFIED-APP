@@ -5,7 +5,7 @@ from app.services.mfi_drafter.contracts import command_hash, conflict, validate_
 from app.services.mfi_drafter.operation_runtime import now
 from app.services.mfi_drafter.revisions import new_operation
 from app.shared.persistence.ports import ArtifactScope, StorageError
-from app.shared.persistence.records import record, require
+from app.shared.persistence.records import record, require, update
 from app.shared.types import ArtifactRef
 
 
@@ -72,13 +72,23 @@ def retry(repository, session_id, operation_id, command, *, artifacts=None):
             if len(page) < 100:
                 break
             after = page[-1]["operation_id"]
+        if old.kind in {"prepare", "context_retry", "preparation_continue"}:
+            target_status = s.SessionStatus.PREPARING
+        elif old.kind == "assemble":
+            target_status = s.SessionStatus.ASSEMBLING
+        elif (
+            old.kind in {"draft", "rewrite", "confirm", "reopen"}
+            and session.evidence_version_id
+            and session.active_unit_id
+        ):
+            target_status = s.SessionStatus.DRAFTING
+        else:
+            target_status = session.status
         revised = session.model_copy(
             update={
                 "revision": session.revision + 1,
                 "updated_at": now(),
-                "status": s.SessionStatus.PREPARING
-                if old.kind in {"prepare", "context_retry", "preparation_continue"}
-                else session.status,
+                "status": target_status,
             }
         )
         op = new_operation(
@@ -99,9 +109,20 @@ def retry(repository, session_id, operation_id, command, *, artifacts=None):
                 "report_job_id": op.operation_id if renew_export_job else old.report_job_id,
             }
         )
-        if old.kind == "assemble":
-            revised = revised.model_copy(update={"status": s.SessionStatus.ASSEMBLING})
         revised = revised.model_copy(update={"active_operation_id": op.operation_id})
+        if old.kind == "context_retry":
+            source_state = tx.get("source_state", session_id)
+            if (
+                source_state is not None
+                and str(source_state.get("resume_operation_id")) == str(old.operation_id)
+            ):
+                update(
+                    tx,
+                    "source_state",
+                    session_id,
+                    source_state,
+                    resume_operation_id=str(op.operation_id),
+                )
         tx.put("sessions", session_id, record(revised), expected=session.revision)
         tx.put("operations", op.operation_id, record(op))
         return record(

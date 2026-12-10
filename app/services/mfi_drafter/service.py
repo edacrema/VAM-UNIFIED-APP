@@ -194,6 +194,7 @@ def retry_operation(
     op = read_record(deps, "operations", result["operation_id"], session_id)
     if op["kind"] in {"assemble", "export"}:
         report_service.verify_accepted(deps, result["operation_id"])
+    deps.executor.submit(session_id, UUID(str(result["operation_id"])))
     return result
 
 

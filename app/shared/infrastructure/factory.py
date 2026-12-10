@@ -2,9 +2,12 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Literal
 
 from app.shared.context.articles.models import SearchPolicy
 from app.shared.infrastructure.config import Settings
+from app.shared.infrastructure.env import shared_env, validate_env_prefix
+from app.shared.infrastructure.gcp.server import GcpServerConfig
 from app.shared.infrastructure.providers.registry import (
     REGISTERED_PROVIDERS as REGISTERED_PROVIDERS,
 )
@@ -55,15 +58,48 @@ def compose_prototype_persistence(
     )
 
 
+def cloud_runtime_mode(
+    environment: Mapping[str, str], *, env_prefix: str = "MFI"
+) -> Literal["gcp", "cloud"]:
+    prefix = validate_env_prefix(env_prefix)
+    mode = shared_env(environment, prefix, "CLOUD_RUNTIME", "gcp").strip().lower()
+    if mode not in {"gcp", "cloud"}:
+        raise ValueError(f"{prefix}_CLOUD_RUNTIME must be 'gcp' or 'cloud'")
+    return mode  # type: ignore[return-value]
+
+
+@dataclass(frozen=True)
+class ServerConfig(GcpServerConfig):
+    """Execution server configuration boundary dispatching GCP vs. cloud-neutral mode."""
+
+    @classmethod
+    def from_environment(cls, environment, *, env_prefix: str = "MFI"):
+        if cloud_runtime_mode(environment, env_prefix=env_prefix) == "cloud":
+            from app.shared.infrastructure.providers.cloud_runtime import CloudServerConfig
+
+            return CloudServerConfig.from_environment(environment, env_prefix=env_prefix)
+        return super().from_environment(environment, env_prefix=env_prefix)
+
+
+def execution_server_config(environment, *, env_prefix: str = "MFI"):
+    return ServerConfig.from_environment(environment, env_prefix=env_prefix)
+
+
 def inspect_model_configuration(
     *,
     profiles: Mapping[str, str],
     backend: str = "developer",
     provider: str | None = None,
+    environment: Mapping[str, str] | None = None,
     env_prefix: str = "MFI",
 ):
     selected = provider if provider is not None else backend
-    return inspect_model_provider(selected, profiles=profiles, env_prefix=env_prefix)
+    return inspect_model_provider(
+        selected,
+        profiles=profiles,
+        environment=environment,
+        env_prefix=env_prefix,
+    )
 
 
 def execution_tasks_config(*args, **kwargs):
@@ -72,7 +108,12 @@ def execution_tasks_config(*args, **kwargs):
     return TasksConfig(*args, **kwargs)
 
 
-def execution_transports(config, storage_token, tasks_token):
+def execution_transports(config, storage_token=None, tasks_token=None):
+    if getattr(config, "runtime_mode", "gcp") == "cloud":
+        raise RuntimeError(
+            "Cloud runtime object and task transports are not configured; "
+            "inject explicit cloud transports or set CLOUD_RUNTIME=gcp"
+        )
     from app.shared.infrastructure.gcp.gcs_transport import GCSJsonTransport
     from app.shared.infrastructure.gcp.tasks import CloudTasksTransport
 
@@ -120,6 +161,31 @@ def cloud_providers(
     from app.shared.infrastructure.providers.cloud_runtime import CloudProviders
 
     return CloudProviders(
+        environment,
+        profiles=profiles,
+        source_policy=source_policy,
+        env_prefix=env_prefix,
+        schema_name=schema_name,
+    )
+
+
+def runtime_providers(
+    environment,
+    *,
+    profiles,
+    source_policy,
+    env_prefix: str = "MFI",
+    schema_name: str = "mfi_structured_output",
+):
+    if cloud_runtime_mode(environment, env_prefix=env_prefix) == "cloud":
+        return cloud_providers(
+            environment,
+            profiles=profiles,
+            source_policy=source_policy,
+            env_prefix=env_prefix,
+            schema_name=schema_name,
+        )
+    return packaged_providers(
         environment,
         profiles=profiles,
         source_policy=source_policy,

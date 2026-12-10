@@ -469,6 +469,7 @@ def restore_output_status(
         session["session_id"],
         session,
         status="completed" if valid else "review_complete",
+        available_actions=["reopen", "export"] if valid else ["reopen"],
         updated_at=now().isoformat(),
     )
 

@@ -1,6 +1,6 @@
 """Reusable transactional save/confirmation; production review routing starts at P07."""
 
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from app.services.mfi_drafter import schemas as s
 from app.services.mfi_drafter.contracts import (
@@ -232,4 +232,6 @@ def commit_editor(repository, session_id, unit_id, command, *, confirm=False, de
         accept,
         artifact_scope=ArtifactScope(session_id=str(session_id)),
     )
+    if confirm and deps is not None:
+        deps.executor.submit(UUID(str(session_id)), UUID(str(outcome["next_operation_id"])))
     return {**outcome, "replayed": replayed}

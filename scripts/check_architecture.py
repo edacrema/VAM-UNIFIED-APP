@@ -28,9 +28,27 @@ VAM_LEGACY_PROVIDER_PATHS = {
     "app/services/seasonal_outlook/config.py",
     "app/services/seasonal_outlook/storage.py",
     "app/services/seasonal_outlook/exports.py",
-    "app/services/price_cache/config.py",
-    "app/services/price_cache/sql_repository.py",
 }
+APP_ROOT_FORBIDDEN_FACTORY_IMPORTS = {
+    "app.shared.infrastructure.factory.packaged_providers",
+    "app.shared.infrastructure.factory.execution_tasks_config",
+}
+APP_ROOT_FORBIDDEN_CLOUD_TOKENS = (
+    "TASKS_PROJECT",
+    "TASKS_REGION",
+    "TASKS_QUEUE",
+    "RUNTIME_EMAIL",
+    "RUNTIME_PROJECT",
+    "CREDENTIAL_PROVIDER",
+    "metadata.google.internal",
+    "cloud-run-metadata",
+    ".iam.gserviceaccount.com",
+    "cloudtasks.googleapis.com",
+    "googleapis.com/oauth2",
+    "s3://",
+    "arn:aws:",
+    "amazonaws.com",
+)
 ALLOWED_FASTAPI_ROUTERS = {
     "app/services/mfi_drafter/router.py",
     "app/services/mfi_drafter/http.py",
@@ -95,6 +113,7 @@ def inspect_python(path: str, source: str) -> list[str]:
         or rel in VAM_LEGACY_PROVIDER_PATHS
     )
     shared = "/shared/" in f"/{rel}"
+    app_root = rel.startswith("app/") and "/" not in rel.removeprefix("app/")
     node_area = "/nodes/" in f"/{rel}"
     hitl_market_bulletin = (
         rel.startswith(HITL_MARKET_BULLETIN_PREFIX)
@@ -152,6 +171,13 @@ def inspect_python(path: str, source: str) -> list[str]:
                 in {"generate", "generate_content", "count_tokens", "invoke_model"}
             ):
                 errors.append("node calls a provider directly; use shared LLM client")
+            if app_root and any(
+                kw.arg == "runtime_mode"
+                and isinstance(kw.value, ast.Constant)
+                and kw.value.value == "gcp"
+                for kw in node.keywords
+            ):
+                errors.append("application root hardcodes cloud vendor runtime_mode")
         for name in imports:
             if name == "streamlit" or name.startswith("streamlit."):
                 errors.append("Streamlit is forbidden")
@@ -288,6 +314,8 @@ def inspect_python(path: str, source: str) -> list[str]:
                 and not rel.endswith("shared/infrastructure/factory.py")
             ):
                 errors.append("only infrastructure factory may select model adapter")
+            if app_root and name in APP_ROOT_FORBIDDEN_FACTORY_IMPORTS:
+                errors.append("application root imports cloud-vendor factory symbol directly")
         if (
             not provider_area
             and isinstance(node, ast.Constant)
@@ -295,6 +323,7 @@ def inspect_python(path: str, source: str) -> list[str]:
             and node.value.startswith(
                 (
                     "gs://",
+                    "s3://",
                     "GOOGLE_",
                     "GEMINI_",
                     "VERTEX_",
@@ -316,6 +345,15 @@ def inspect_python(path: str, source: str) -> list[str]:
             )
         ):
             errors.append("provider configuration outside model adapter boundary")
+        if (
+            app_root
+            and isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and any(token in node.value for token in APP_ROOT_FORBIDDEN_CLOUD_TOKENS)
+        ):
+            errors.append(
+                "application root contains cloud-vendor configuration or endpoint constant"
+            )
         if (
             shared
             and isinstance(node, ast.Constant)
