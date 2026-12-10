@@ -2124,3 +2124,41 @@ def test_phase3_architecture_boundaries_and_inert_imports() -> None:
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
+
+
+def test_multi_province_regional_series_compaction_and_draft_budget() -> None:
+    from app.services.market_monitor.hitl.drafting import DraftConfiguration
+    from app.services.market_monitor.hitl.evidence import _project_regional_basket_series
+
+    cfg = DraftConfiguration(template_version="mb-draft-en-v1+integrated-context-v1")
+    assert cfg.max_input_characters == 600_000
+    assert cfg.timeout_seconds == 90
+
+    provinces = [f"Province_{idx:02d}" for idx in range(34)]
+    months = [f"2025-{m:02d}-01" for m in range(10, 13)] + [
+        f"2026-{m:02d}-01" for m in range(1, 11)
+    ]
+    raw_rows = [
+        {
+            "AvailableComponentCount": 5,
+            "BasketName": "MEB",
+            "BasketRole": "primary",
+            "BasketVersionId": "6775b379-f149-4ee1-96a7-ec16eb7e5a5a",
+            "Complete": True,
+            "Cost": 490.0 + idx,
+            "Date": m_date,
+            "MissingComponentNames": [],
+            "Region": prov,
+            "ScopeLabel": prov,
+            "ScopeType": "national",
+            "SelectedComponentCount": 5,
+        }
+        for m_date in months
+        for idx, prov in enumerate(provinces)
+    ]
+    assert len(raw_rows) == 442
+    projected = _project_regional_basket_series(raw_rows, "2026-10")
+    assert len(projected) == 34 * 3
+    assert {r["Date"][:7] for r in projected} == {"2025-10", "2026-09", "2026-10"}
+    assert len(json.dumps(projected)) < 20_000
+

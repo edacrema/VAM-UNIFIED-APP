@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from copy import deepcopy
 from typing import Any
@@ -27,6 +27,48 @@ def _facts_for_scopes(
         for fact_id, fact in sorted(profile.analytical_facts.items())
         if scopes is None or fact.section_scope in scopes
     }
+
+
+def _anchor_year_months(time_period: str) -> set[str]:
+    parts = time_period.split("-")
+    if len(parts) != 2:
+        return {time_period}
+    try:
+        year, month = int(parts[0]), int(parts[1])
+    except ValueError:
+        return {time_period}
+    prev_year, prev_month = (year - 1, 12) if month == 1 else (year, month - 1)
+    return {
+        f"{year:04d}-{month:02d}",
+        f"{prev_year:04d}-{prev_month:02d}",
+        f"{year - 1:04d}-{month:02d}",
+    }
+
+
+def _project_regional_basket_series(
+    rows: Sequence[Mapping[str, Any]],
+    time_period: str,
+) -> list[dict[str, Any]]:
+    """Project compact regional basket series rows without 13-month x N-province metadata bloat."""
+    anchors = _anchor_year_months(time_period) if len(rows) > 60 else None
+    projected: list[dict[str, Any]] = []
+    for row in rows:
+        date_str = str(row.get("Date") or "")
+        if anchors is not None and date_str[:7] not in anchors:
+            continue
+        entry: dict[str, Any] = {
+            "BasketRole": row.get("BasketRole"),
+            "BasketName": row.get("BasketName"),
+            "Region": row.get("Region"),
+            "Date": date_str,
+            "Cost": row.get("Cost"),
+            "Complete": row.get("Complete"),
+        }
+        missing = row.get("MissingComponentNames")
+        if missing:
+            entry["MissingComponentNames"] = list(missing)
+        projected.append(entry)
+    return projected
 
 
 def project_unit_evidence(
@@ -93,7 +135,9 @@ def project_unit_evidence(
             {
                 "admin1_regions": list(scope.admin1_regions),
                 "basket_context": profile.basket_context.model_dump(mode="json"),
-                "basket_series_regional": deepcopy(list(profile.basket_series_regional)),
+                "basket_series_regional": _project_regional_basket_series(
+                    profile.basket_series_regional, scope.time_period
+                ),
                 "analytical_facts": _facts_for_scopes(profile, {"regional_highlights"}),
             }
         )

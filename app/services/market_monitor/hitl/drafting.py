@@ -98,10 +98,10 @@ class DraftOutput(Record):
 
 class DraftConfiguration(Record):
     template_version: str
-    max_input_characters: int = Field(default=240_000, ge=1_000, le=1_000_000)
+    max_input_characters: int = Field(default=600_000, ge=1_000, le=1_000_000)
     max_input_tokens: int = Field(default=240_000, ge=1_000, le=250_000)
     max_output_tokens: int = Field(default=4096, ge=256, le=16_384)
-    timeout_seconds: int = Field(default=60, ge=1, le=180)
+    timeout_seconds: int = Field(default=90, ge=1, le=180)
 
 
 def normalize_generated_document(
