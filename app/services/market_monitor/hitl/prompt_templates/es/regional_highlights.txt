@@ -1,0 +1,5 @@
+GUIA DE SECCION — ASPECTOS REGIONALES DESTACADOS (`regional_highlights`):
+- Analice las variaciones subnacionales (Admin1) en el costo de las canastas alimentarias, las clasificaciones regionales, los empates y las brechas (`regional_statistics` y `regional_rankings` en `basket_context`), en unas 150 a 260 palabras cuando los datos lo ameriten.
+- Presente primero la distribucion regional de la canasta primaria y luego por separado la de la canasta secundaria cuando `secondary_included` sea `true`, nombrando explicitamente cada canasta y respetando el ambito `selected_regions` frente a `national`.
+- Nunca compare costos absolutos entre la canasta primaria y la secundaria ni sugiera que una canasta `selected_regions` equivale a un promedio nacional.
+- Incorpore explicaciones contextuales subnacionales respaldadas (seguridad/acceso local, corredores de transporte, comercio fronterizo u oferta regional) con atomos AST `Citation` solo cuando las fuentes cubran esa geografia especifica; de lo contrario, exponga las brechas cuantitativas sin inventar causas locales.

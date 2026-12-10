@@ -241,9 +241,10 @@ class PostgresRepository:
             return PostgresTransaction(conn, self.artifacts, self.policy).get(collection, record_id)
 
     def list_sessions(self, cursor, limit):
+        collection = self.policy.session_collection or "sessions"
         with self.database.connection() as conn:
             values = PostgresTransaction(conn, self.artifacts, self.policy).scan(
-                "sessions", after=cursor or "", limit=limit
+                collection, after=cursor or "", limit=limit
             )
         return values, values[-1]["session_id"] if len(values) == limit else None
 

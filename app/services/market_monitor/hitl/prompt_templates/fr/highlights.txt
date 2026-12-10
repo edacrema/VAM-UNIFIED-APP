@@ -1,0 +1,9 @@
+CONSIGNES DE SECTION — POINTS SAILLANTS (`highlights`) :
+- Redigez la synthese executive (`Highlights`) exclusivement a partir des sections confirmees en amont (`earlier_confirmed_narrative` / `confirmed_body_revision_vector`), de `formatted_kpis` et de `basket_context`.
+- Incluez sous une forme executive claire et concise (courts paragraphes et liste a puces `ListBlock` pour les facteurs cles, sans titre principal de section) :
+  1. Un bref apercu general du marche (1 a 2 phrases).
+  2. Un ensemble distinct de faits sur le panier principal (nom complet, portee explicite, cout actuel et variations mensuelle/annuelle completes).
+  3. Un ensemble distinct de faits sur le panier secondaire apres le panier principal UNIQUEMENT lorsque `secondary_included` vaut `true` (en respectant toutes les regles anti-comparaison entre paniers).
+  4. Les 3 principaux produits ayant connu les plus fortes variations avec leurs evolutions faisant foi issues de `formatted_kpis` et des sections confirmees.
+  5. Une liste a puces des facteurs cles synthetises strictement a partir des sections du corps et des modules confirmes, en coherence avec les donnees quantitatives et le taux de change.
+- REGLE STRICTE DE SYNTHESE ET DE SOUS-ENSEMBLE DE CITATIONS : N'introduisez AUCUNE nouvelle affirmation contextuelle, localite, cause ou `source_id` de `Citation` absente de `earlier_confirmed_narrative`. Vous ne pouvez emettre QUE des atomes AST `Citation` dont le `source_id` figure dans `citations` (le sous-ensemble exact deja cite dans les sections confirmees en amont). Si le taux de change est stable, ne presentez jamais une depreciation monetaire actuelle comme facteur cle.

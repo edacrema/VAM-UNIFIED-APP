@@ -1,0 +1,5 @@
+GUIA DE SECCION — COMBUSTIBLES Y ENERGIA (`fuel_energy`):
+- Redacte un parrafo analitico conciso (3 a 5 oraciones, sin encabezado ni lista con vinetas) centrado en los combustibles de transporte dentro de `quantitative_evidence`.
+- Comience con el precio minorista actual del diesel, su unidad y sus variaciones intermensual e interanual si estan disponibles, incluyendo la gasolina en la misma oracion inicial cuando este presente.
+- Explique el movimiento usando fuentes pertinentes de texto completo con atomos AST `Citation` (precios regulados/administrados, subsidios/impuestos, suministro de importacion/refinacion/puertos o cuellos de botella logisticos), o utilice un marco economico prudente («coherente con...», «en un contexto de...») cuando ninguna fuente aborde directamente los combustibles.
+- Exponga la transmision hacia los costos de transporte y distribucion, precios de alimentos basicos y poder adquisitivo de los hogares, agregando una clausula breve sobre disparidades regionales notables si figuran en los datos del modulo. Cumpla `basket_relevance`: NO nombre, compare ni atribuya movimientos a una canasta alimentaria especifica.

@@ -1,0 +1,5 @@
+GUIA DE SECCION — ANALISIS DE PRODUCTOS (`commodity_analysis`):
+- Analice las variaciones de precios de los productos agrupadas coherentemente por categoria (`categories` y `commodities` en `quantitative_evidence`), en unas 200 a 350 palabras segun la cantidad de productos.
+- Informe con exactitud precios actuales, unidades, variaciones intermensuales (`mom_change_pct`), interanuales (`yoy_change_pct`) y comparaciones historicas de 5 anos (`five_year`) cuando esten disponibles.
+- Indique con precision la pertenencia a la canasta primaria y secundaria mediante `is_primary_basket_component` e `is_secondary_basket_component`; trate las participaciones de costo estrictamente como composicion del costo del mes objetivo, nunca como prueba causal de variaciones mensuales o interanuales.
+- Integre factores contextuales respaldados (estacionalidad de cosecha/escasez, costos de importacion/comercio, transporte, clima o acceso a mercados) procedentes de fuentes de texto completo mediante atomos AST `Citation`. No repita descargos metodologicos generales ni emita marcadores de graficos.

@@ -17,11 +17,13 @@ class PrototypePersistence:
         migrate=False,
         cache_ttl_seconds: float = 0.0,
         cache_max_bytes: int = 0,
+        artifact_id_prefix: str = "mfi",
     ):
         self.artifacts = GCSArtifacts(
             transport,
             cache_ttl_seconds=cache_ttl_seconds,
             cache_max_bytes=cache_max_bytes,
+            id_prefix=artifact_id_prefix,
         )
         self.closed = False
         try:

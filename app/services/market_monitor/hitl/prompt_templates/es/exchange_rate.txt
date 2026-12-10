@@ -1,0 +1,5 @@
+GUIA DE SECCION — ANALISIS DEL TIPO DE CAMBIO (`exchange_rate`):
+- Redacte un analisis conciso (~100 a 150 palabras, en 1 o 2 parrafos conectados, sin encabezado de titulo de seccion) sobre los datos del modulo cambiario en `quantitative_evidence`.
+- Exponga el tipo de cambio actual (`moneda local por 1 USD`, donde valores mas altos indican depreciacion de la moneda local), la tendencia reciente, la variacion intermensual y la trayectoria interanual, respetando las autorizaciones de `currency_terminology`.
+- Integre factores macroeconomicos o cambiarios respaldados (politica del banco central, brecha cambiaria paralela, reservas internacionales, remesas o balanza comercial/importaciones) de fuentes de texto completo mediante atomos AST `Citation`; si el tipo de cambio actual es estable, no afirme depreciacion actual aunque articulos historicos mencionen depreciacion previa.
+- Explique la transmision general hacia los costos de importacion, alimentos basicos, combustibles y poder adquisitivo de los hogares. Cumpla `basket_relevance`: NO nombre, compare ni atribuya movimientos a ninguna canasta alimentaria.

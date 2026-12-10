@@ -1,12 +1,15 @@
 """SQLite domain authority. JSON records preserve neutral, versioned schemas."""
 
 import json
+import re
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
 from app.shared.persistence.policy import RepositoryPolicy
 from app.shared.persistence.ports import ArtifactStore, StorageConflict, StorageError
+
+_COLLECTION_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 
 MIGRATIONS = {
     1: (
@@ -22,6 +25,48 @@ MIGRATIONS = {
         "CREATE TRIGGER command_delete BEFORE DELETE ON commands BEGIN SELECT RAISE(ABORT,'immutable command'); END",
     )
 }
+
+
+def _validate_collection_name(name: str | None) -> str | None:
+    if name is None:
+        return None
+    if not _COLLECTION_RE.fullmatch(name):
+        raise ValueError(f"Invalid SQLite policy collection identifier: {name!r}")
+    return name
+
+
+def _migration_statements(version: int, policy: RepositoryPolicy) -> tuple[str, ...]:
+    if version != 1:
+        return MIGRATIONS[version]
+    op_col = _validate_collection_name(policy.operation_collection)
+    conf_col = _validate_collection_name(policy.confirmation_collection)
+    sess_col = _validate_collection_name(policy.session_collection)
+    statements: list[str] = [
+        "CREATE TABLE records (collection TEXT NOT NULL, id TEXT NOT NULL, session_id TEXT, revision INTEGER NOT NULL CHECK(revision >= 0), immutable INTEGER NOT NULL CHECK(immutable IN (0,1)), value TEXT NOT NULL CHECK(json_valid(value)), PRIMARY KEY(collection,id))",
+        "CREATE INDEX session_records ON records(collection,session_id,id)",
+    ]
+    if op_col:
+        statements.append(
+            f"CREATE UNIQUE INDEX active_operation ON records(session_id) WHERE collection='{op_col}' AND json_extract(value,'$.status') IN ('pending','running')"
+        )
+    if conf_col:
+        statements.append(
+            f"CREATE UNIQUE INDEX confirmation_request ON records(session_id,json_extract(value,'$.request_id')) WHERE collection='{conf_col}'"
+        )
+    if op_col and sess_col:
+        statements.append(
+            f"CREATE TRIGGER operation_session BEFORE INSERT ON records WHEN NEW.collection='{op_col}' AND NOT EXISTS(SELECT 1 FROM records WHERE collection='{sess_col}' AND id=NEW.session_id) BEGIN SELECT RAISE(ABORT,'missing session'); END"
+        )
+    statements.extend(
+        (
+            "CREATE TABLE commands (namespace TEXT NOT NULL, request_id TEXT NOT NULL, fingerprint TEXT NOT NULL CHECK(length(fingerprint)=64), intent TEXT NOT NULL CHECK(json_valid(intent)), outcome TEXT NOT NULL CHECK(json_valid(outcome)), PRIMARY KEY(namespace,request_id))",
+            "CREATE TRIGGER immutable_update BEFORE UPDATE ON records WHEN OLD.immutable=1 BEGIN SELECT RAISE(ABORT,'immutable record'); END",
+            "CREATE TRIGGER immutable_delete BEFORE DELETE ON records WHEN OLD.immutable=1 BEGIN SELECT RAISE(ABORT,'immutable record'); END",
+            "CREATE TRIGGER command_update BEFORE UPDATE ON commands BEGIN SELECT RAISE(ABORT,'immutable command'); END",
+            "CREATE TRIGGER command_delete BEFORE DELETE ON commands BEGIN SELECT RAISE(ABORT,'immutable command'); END",
+        )
+    )
+    return tuple(statements)
 
 
 def encode(value):
@@ -116,7 +161,7 @@ class SQLiteRepository:
                         "Incompatible domain database; restore a compatible backup or use the matching application. Never delete/recreate it."
                     )
                 for next_version in range(version + 1, self.policy.schema_version + 1):
-                    for sql in MIGRATIONS[next_version]:
+                    for sql in _migration_statements(next_version, self.policy):
                         db.execute(sql)
                     db.execute(f"PRAGMA user_version={next_version}")
                 db.execute(f"PRAGMA application_id={self.policy.application_id}")
@@ -157,8 +202,9 @@ class SQLiteRepository:
             return tx.get(collection, record_id)
 
     def list_sessions(self, cursor, limit):
+        collection = self.policy.session_collection or "sessions"
         with self.transaction() as tx:
-            values = tx.scan("sessions", after=cursor or "", limit=limit)
+            values = tx.scan(collection, after=cursor or "", limit=limit)
         return values, values[-1]["session_id"] if len(values) == limit else None
 
     def command(self, namespace, request_id, fingerprint, intent, accept, *, artifact_scope=None):

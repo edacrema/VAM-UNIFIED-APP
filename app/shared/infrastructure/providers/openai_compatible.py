@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from app.shared.infrastructure.env import shared_env, validate_env_prefix
 from app.shared.infrastructure.providers.errors import (
     classify_http_failure,
     extract_openai_error_status,
@@ -89,14 +91,20 @@ def resolve_neutral_profile(
     default_token_count_mode: str = "utf8_upper_bound",
     allowed_token_count_modes: frozenset[str] = TOKEN_COUNT_MODES,
     location: str | None = None,
+    env_prefix: str = "MFI",
 ) -> ProviderProfile:
-    model = (environment.get(f"MFI_{suffix}_MODEL") or environment.get("MFI_MODEL") or "").strip()
+    prefix = validate_env_prefix(env_prefix)
+    model = (
+        shared_env(environment, prefix, f"{suffix}_MODEL")
+        or shared_env(environment, prefix, "MODEL")
+        or ""
+    ).strip()
     if not model or any(ch.isspace() for ch in model):
-        raise ValueError(f"Configure a valid MFI_MODEL or MFI_{suffix}_MODEL identifier")
+        raise ValueError(f"Configure a valid {prefix}_MODEL or {prefix}_{suffix}_MODEL identifier")
 
     raw_temp = (
-        environment.get(f"MFI_{suffix}_TEMPERATURE")
-        or environment.get("MFI_TEMPERATURE")
+        shared_env(environment, prefix, f"{suffix}_TEMPERATURE")
+        or shared_env(environment, prefix, "TEMPERATURE")
         or str(default_temperature)
     ).strip()
     try:
@@ -108,8 +116,8 @@ def resolve_neutral_profile(
 
     raw_effort = (
         (
-            environment.get(f"MFI_{suffix}_REASONING_EFFORT")
-            or environment.get("MFI_REASONING_EFFORT")
+            shared_env(environment, prefix, f"{suffix}_REASONING_EFFORT")
+            or shared_env(environment, prefix, "REASONING_EFFORT")
             or ""
         )
         .strip()
@@ -123,8 +131,8 @@ def resolve_neutral_profile(
 
     structured_mode = (
         (
-            environment.get(f"MFI_{suffix}_STRUCTURED_OUTPUT_MODE")
-            or environment.get("MFI_STRUCTURED_OUTPUT_MODE")
+            shared_env(environment, prefix, f"{suffix}_STRUCTURED_OUTPUT_MODE")
+            or shared_env(environment, prefix, "STRUCTURED_OUTPUT_MODE")
             or default_structured_mode
         )
         .strip()
@@ -137,7 +145,9 @@ def resolve_neutral_profile(
         )
 
     token_count_mode = (
-        (environment.get("MFI_TOKEN_COUNT_MODE") or default_token_count_mode).strip().lower()
+        (shared_env(environment, prefix, "TOKEN_COUNT_MODE") or default_token_count_mode)
+        .strip()
+        .lower()
     )
     if token_count_mode not in allowed_token_count_modes:
         raise ValueError(
@@ -188,6 +198,9 @@ def _int_or_none(value: object) -> int | None:
     return value if type(value) is int and value >= 0 else None
 
 
+_SCHEMA_NAME_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
+
+
 class OpenAICompatibleTransport:
     """Low-level single-attempt Chat Completions transport over httpx."""
 
@@ -200,13 +213,17 @@ class OpenAICompatibleTransport:
         extra_headers: Mapping[str, str] | None = None,
         transport: httpx.BaseTransport | None = None,
         max_tokens_field: str = "max_tokens",
+        schema_name: str = "mfi_structured_output",
     ) -> None:
+        if not _SCHEMA_NAME_RE.fullmatch(schema_name):
+            raise ValueError(f"Invalid structured output schema_name: {schema_name!r}")
         self.base_url = validate_base_url(base_url)
         self.api_backend = api_backend
         self.token_provider = token_provider
         self.extra_headers = dict(extra_headers or {})
         self.transport = transport
         self.max_tokens_field = max_tokens_field
+        self.schema_name = schema_name
 
     def build_payload(
         self,
@@ -233,7 +250,7 @@ class OpenAICompatibleTransport:
             response_format = {
                 "type": "json_schema",
                 "json_schema": {
-                    "name": "mfi_structured_output",
+                    "name": self.schema_name,
                     "strict": True,
                     "schema": projected,
                 },
@@ -450,8 +467,11 @@ class OpenAICompatibleProvider:
         base_url: str | None = None,
         token_provider: Callable[[], str | None] | None = None,
         transport: httpx.BaseTransport | None = None,
+        env_prefix: str = "MFI",
+        schema_name: str = "mfi_structured_output",
     ) -> None:
         env = os.environ if environment is None else environment
+        self.env_prefix = validate_env_prefix(env_prefix)
         self.profiles = dict(profiles)
         self._resolved: dict[str, ProviderProfile] = {}
         overrides = dict(profile_overrides or {})
@@ -461,31 +481,41 @@ class OpenAICompatibleProvider:
             else:
                 self._resolved[logical] = self._resolve_profile(suffix, env)
 
-        resolved_url = base_url if base_url is not None else env.get("MFI_OPENAI_BASE_URL", "")
+        resolved_url = (
+            base_url
+            if base_url is not None
+            else shared_env(env, self.env_prefix, "OPENAI_BASE_URL", "")
+        )
         resolved_token_provider = (
-            token_provider if token_provider is not None else self._build_token_provider(env)
+            token_provider
+            if token_provider is not None
+            else self._build_token_provider(env, env_prefix=self.env_prefix)
         )
         self._transport = OpenAICompatibleTransport(
             base_url=resolved_url,
             api_backend=self.api_backend,
             token_provider=resolved_token_provider,
             transport=transport,
+            schema_name=schema_name,
         )
 
     def _resolve_profile(self, suffix: str, env: Mapping[str, str]) -> ProviderProfile:
-        return resolve_neutral_profile(suffix, env)
+        return resolve_neutral_profile(suffix, env, env_prefix=self.env_prefix)
 
     @staticmethod
-    def _build_token_provider(env: Mapping[str, str]) -> Callable[[], str | None]:
-        auth_mode = env.get("MFI_OPENAI_AUTH_MODE", "bearer").strip().lower()
+    def _build_token_provider(
+        env: Mapping[str, str], *, env_prefix: str = "MFI"
+    ) -> Callable[[], str | None]:
+        prefix = validate_env_prefix(env_prefix)
+        auth_mode = shared_env(env, prefix, "OPENAI_AUTH_MODE", "bearer").strip().lower()
         if auth_mode == "none":
             return lambda: None
         if auth_mode != "bearer":
-            raise ValueError("MFI_OPENAI_AUTH_MODE must be 'bearer' or 'none'")
-        key = env.get("MFI_OPENAI_API_KEY", "").strip()
+            raise ValueError(f"{prefix}_OPENAI_AUTH_MODE must be 'bearer' or 'none'")
+        key = shared_env(env, prefix, "OPENAI_API_KEY", "").strip()
         if not key:
             raise ValueError(
-                "Set MFI_OPENAI_API_KEY (or explicitly MFI_OPENAI_AUTH_MODE=none for local servers)"
+                f"Set {prefix}_OPENAI_API_KEY (or explicitly {prefix}_OPENAI_AUTH_MODE=none for local servers)"
             )
         return lambda: key
 
@@ -559,22 +589,24 @@ def inspect_openai_compatible(
     *,
     profiles: Mapping[str, str],
     environment: Mapping[str, str] | None = None,
+    env_prefix: str = "MFI",
 ) -> dict[str, Any]:
     """Offline configuration check for openai_compatible; zero network calls."""
     env = os.environ if environment is None else environment
+    prefix = validate_env_prefix(env_prefix)
     try:
-        validate_base_url(env.get("MFI_OPENAI_BASE_URL", ""))
+        validate_base_url(shared_env(env, prefix, "OPENAI_BASE_URL", ""))
         endpoint_ok = True
     except ValueError:
         endpoint_ok = False
     try:
-        OpenAICompatibleProvider._build_token_provider(env)
+        OpenAICompatibleProvider._build_token_provider(env, env_prefix=prefix)
         credentials_ok = True
     except ValueError:
         credentials_ok = False
     try:
         for suffix in profiles.values():
-            resolve_neutral_profile(suffix, env)
+            resolve_neutral_profile(suffix, env, env_prefix=prefix)
         profiles_ok = True
     except ValueError:
         profiles_ok = False

@@ -45,9 +45,10 @@ export default function GuidePage({
           </a>
         </div>
         <p>
-          Generates a monthly Market Price Bulletin for a country from cached
-          DataBridges price series, comparing current prices against 12-month
-          trends andretrieved humanitarian/economic context.
+          Turns cached DataBridges monthly price series and configured food
+          baskets into a verified, multilingual Market Price Bulletin through
+          two-step scope validation and sequential section-by-section analyst
+          review.
         </p>
         <ol>
           <li>
@@ -63,31 +64,38 @@ export default function GuidePage({
             <strong>Optionally configure a Second Basket:</strong> Maintains
             independent weights, scope, charts, and narrative statistics.
             Removing it archives the active version while preserving historical
-            runs.
+            sessions.
           </li>
           <li>
             <strong>
-              Choose run-level secondary inclusion &amp; Admin1 regions:
+              Choose bulletin scope, reportable month &amp; modules:
             </strong>{" "}
-            Selected-region baskets must overlap the chosen report regions.
+            Select secondary basket inclusion, Admin1 regions, a complete
+            reportable month (using <em>Refresh from DataBridges</em> when
+            needed), report language (<code>auto</code>, English, French, or
+            Spanish), currency, additional commodities, and optional modules
+            (Exchange Rate, Fuel &amp; Energy, Livestock, Labour Market).
           </li>
           <li>
-            <strong>Select a reportable month:</strong> Requires complete price
-            coverage across all included basket items. Use{" "}
-            <em>Refresh from DataBridges</em> to check for newly published rows.
+            <strong>Validate bulletin scope &amp; create session:</strong> Click{" "}
+            <strong>Validate bulletin scope</strong> to run the Price Data Hard
+            Gate, lock exact basket versions, and inspect module eligibility
+            before clicking <strong>Create session</strong>.
           </li>
           <li>
-            <strong>
-              Choose language, additional commodities &amp; optional modules:
-            </strong>{" "}
-            Supports English, French, and Spanish plus optional Exchange Rate,
-            Fuel &amp; Energy, Livestock, and Labour Market modules.
+            <strong>Review, rewrite, or confirm each section:</strong> After
+            zero-LLM preparation freezes localized charts and ReliefWeb/Seerist
+            context, review sections sequentially from{" "}
+            <em>Commodity Analysis</em> and <em>Regional Highlights</em> through
+            eligible modules to <em>Market Overview</em> and <em>Highlights</em>{" "}
+            with inline <code>[S#]</code> citations and dependency tracking.
           </li>
           <li>
-            <strong>Run &amp; download:</strong> Track live node progress and
-            retrieved tables/articles on the page, then download the{" "}
-            <code>.docx</code> bulletin or inspect the inline preview and
-            Red-Team QA flags.
+            <strong>Assemble snapshot &amp; export DOCX:</strong> Click{" "}
+            <strong>Assemble report</strong> to lock an immutable versioned
+            snapshot, preview the full bulletin (including the{" "}
+            <em>Basket Definitions</em> table and embedded charts), and download
+            the verified <code>.docx</code> file.
           </li>
         </ol>
       </section>

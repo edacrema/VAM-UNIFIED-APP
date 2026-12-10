@@ -1,0 +1,5 @@
+SECTION GUIDANCE — REGIONAL HIGHLIGHTS (`regional_highlights`):
+- Analyze sub-national Admin1 food basket cost variations, regional rankings, ties, and spreads (`basket_context` regional statistics and `regional_rankings`), about 150–260 words when warranted.
+- Cover the primary basket regional distribution first, then the secondary basket regional distribution separately when `secondary_included` is `true`, explicitly naming each basket and respecting `selected_regions` versus `national` scope.
+- Never compare absolute costs across primary and secondary baskets or imply that a `selected_regions` basket represents a national average.
+- Weave in supported sub-national contextual explanations (localized conflict/access, transport corridors, border trade, or regional supply conditions) with structured `Citation` AST atoms only when external sources support that specific geography; otherwise report the quantitative regional disparities without inventing local causes.

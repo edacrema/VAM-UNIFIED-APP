@@ -58,12 +58,14 @@ export default function HubPage({
           <article className="panel service-card">
             <div>
               <div className="panel-heading">
-                <span className="eyebrow">MARKET MONITOR</span>
+                <span className="eyebrow">HUMAN IN THE LOOP</span>
                 <span
                   className={`badge ${mmHealth ? "badge-ready" : mmError ? "badge-warn" : "badge-muted"}`}
                 >
                   {mmHealth
-                    ? "Available"
+                    ? mmHealth.runtime_mode
+                      ? `Ready · ${mmHealth.runtime_mode} mode`
+                      : "Available"
                     : mmError
                       ? "Unavailable"
                       : "Checking…"}
@@ -71,10 +73,11 @@ export default function HubPage({
               </div>
               <h2>Price Bulletin Drafter</h2>
               <p>
-                Configure country primary and secondary food baskets, verify
-                complete-component reportable months from DataBridges, run
-                multilingual price and market narrative generation with Red-Team
-                QA, and export branded Word bulletins.
+                Configure country primary and secondary food baskets, validate
+                reportable months and bulletin scope, freeze deterministic price
+                statistics, localized charts, and retrieved context, review
+                every section sequentially, and export snapshot-bound Word
+                bulletins.
               </p>
             </div>
             <div className="actions">

@@ -16,6 +16,7 @@
     "app/shared/llm/diagnostics.py",
     "app/bootstrap.py",
     "app/environment.py",
+    "app/hitl_runtime.py",
     "app/worker.py",
     "app/execution_http.py",
     "app/execution_server.py",

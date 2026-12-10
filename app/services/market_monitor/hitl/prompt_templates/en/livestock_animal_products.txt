@@ -1,0 +1,5 @@
+SECTION GUIDANCE — LIVESTOCK & ANIMAL PRODUCTS (`livestock_animal_products`):
+- Write one concise analytical paragraph (3–5 sentences, no heading, no bullet list) covering ONLY the livestock and animal-product items present in `quantitative_evidence` (never mention absent commodities).
+- Lead with observed animal-product price levels and MoM/YoY changes in native units, including live-animal series only when present in the module payload.
+- Explain price movements using supported full-text context with structured `Citation` AST atoms (pasture, water/feed conditions, seasonal/festive demand, animal health, or trade/access), hedging cautiously if no retrieved source addresses livestock.
+- Explain implications for animal-source protein affordability and dietary diversity—plus pastoralist income and livestock-to-cereal terms of trade when live-animal data is present—and note regional disparities if present. Obey `basket_relevance`: name a food basket ONLY when `basket_relevance.basket_links` records an exact commodity-ID match, without claiming basket membership caused the price move.

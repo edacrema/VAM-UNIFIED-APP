@@ -1,10 +1,11 @@
 import io
 
 from docx import Document
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import main
 from app.services.market_monitor.report_blocks import WORD_THEME, build_market_monitor_report_blocks
+from app.services.market_monitor.router import router as legacy_market_monitor_router
 from app.shared.documents.docx import render_docx
 
 
@@ -163,7 +164,9 @@ def test_docx_renders_basket_definition_table_without_missing_figure_placeholder
 
 
 def test_fastapi_service_info_documents_phase5_visualization_contract():
-    response = TestClient(main.app).get("/market-monitor/info")
+    host = FastAPI()
+    host.include_router(legacy_market_monitor_router, prefix="/market-monitor")
+    response = TestClient(host).get("/market-monitor/info")
 
     assert response.status_code == 200
     assert response.json()["basket_visualizations"]["canonical"] == [

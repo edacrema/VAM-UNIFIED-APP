@@ -25,6 +25,7 @@ ENV PATH=/opt/runtime/bin:$PATH \
     HOME=/tmp/vam \
     GEMINI_PYTHON=/opt/runtime/bin/python \
     MFI_ENABLED=false \
+    MB_ENABLED=false \
     PORT=8080
 USER 10001:10001
 EXPOSE 8080

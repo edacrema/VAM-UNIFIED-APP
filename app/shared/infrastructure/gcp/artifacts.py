@@ -2,6 +2,7 @@
 
 import concurrent.futures
 import hashlib
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -13,6 +14,8 @@ from uuid import NAMESPACE_URL, uuid5
 from app.shared.persistence.artifact_references import references
 from app.shared.persistence.ports import StorageError
 from app.shared.types import ArtifactRef
+
+_ID_PREFIX_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 
 
 @dataclass(frozen=True)
@@ -32,9 +35,19 @@ class GCSArtifacts:
     MIME is per-reference; identical bytes with another MIME retain the same ID.
     """
 
-    def __init__(self, transport, *, cache_ttl_seconds: float = 0.0, cache_max_bytes: int = 0):
+    def __init__(
+        self,
+        transport,
+        *,
+        cache_ttl_seconds: float = 0.0,
+        cache_max_bytes: int = 0,
+        id_prefix: str = "mfi",
+    ):
         if cache_ttl_seconds < 0 or cache_max_bytes < 0:
             raise ValueError("Invalid artifact cache bounds")
+        if not _ID_PREFIX_RE.fullmatch(id_prefix):
+            raise ValueError(f"Invalid artifact id_prefix: {id_prefix!r}")
+        self.id_prefix = id_prefix
         self.transport = transport
         self.cache_ttl_seconds = float(cache_ttl_seconds)
         self.cache_max_bytes = int(cache_max_bytes)
@@ -88,8 +101,11 @@ class GCSArtifacts:
             self._cache[key] = (content, now)
             self._cache_bytes += size
 
+    def _expected_id(self, digest: str):
+        return uuid5(NAMESPACE_URL, f"{self.id_prefix}:sha256:" + digest)
+
     def _validate(self, ref):
-        if ref.artifact_id != uuid5(NAMESPACE_URL, "mfi:sha256:" + ref.sha256):
+        if ref.artifact_id != self._expected_id(ref.sha256):
             raise StorageError("Artifact identity/hash mismatch")
         if not 0 <= ref.size <= 64 * 1024 * 1024:
             raise StorageError("Artifact exceeds prototype verification bound")
@@ -109,7 +125,7 @@ class GCSArtifacts:
             raise StorageError("Upload must precede the SQL transaction")
         digest = hashlib.sha256(content).hexdigest()
         ref = ArtifactRef(
-            artifact_id=uuid5(NAMESPACE_URL, "mfi:sha256:" + digest),
+            artifact_id=self._expected_id(digest),
             sha256=digest,
             size=len(content),
             mime_type=mime_type,

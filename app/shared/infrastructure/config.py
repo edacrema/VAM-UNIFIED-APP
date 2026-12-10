@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
 
+from app.shared.infrastructure.env import shared_env
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -15,7 +17,12 @@ class Settings:
     local_data_dir: Path
 
     @classmethod
-    def from_environment(cls, environment: Mapping[str, str] | None = None) -> "Settings":
+    def from_environment(
+        cls,
+        environment: Mapping[str, str] | None = None,
+        *,
+        env_prefix: str = "MFI",
+    ) -> "Settings":
         values = os.environ if environment is None else environment
         value = values.get("LOCAL_MODE")
         if value not in {"true", "false"}:
@@ -32,9 +39,9 @@ class Settings:
             or parsed.fragment
         ):
             raise ValueError("FRONTEND_ORIGIN must be one explicit HTTP(S) origin without a path")
-        cloud_mode = (values.get("MFI_CLOUD_RUNTIME") or "gcp").strip().lower()
+        cloud_mode = shared_env(values, env_prefix, "CLOUD_RUNTIME", "gcp").strip().lower()
         if cloud_mode not in {"gcp", "cloud"}:
-            raise ValueError("MFI_CLOUD_RUNTIME must be 'gcp' or 'cloud'")
+            raise ValueError(f"{env_prefix}_CLOUD_RUNTIME must be 'gcp' or 'cloud'")
         return cls(
             "local" if value == "true" else cloud_mode,
             origin,

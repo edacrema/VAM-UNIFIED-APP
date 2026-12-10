@@ -50,6 +50,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "section.MARKET_OVERVIEW": "Market Overview",
         "section.COMMODITY_ANALYSIS": "Commodity Analysis",
         "section.REGIONAL_HIGHLIGHTS": "Regional Highlights",
+        "section.METHODOLOGY_AND_LIMITATIONS": "Methodology and Limitations",
         "section.REFERENCES": "References",
         "module.exchange_rate": "Exchange Rate Analysis",
         "module.fuel_energy": "Fuel & Energy",
@@ -165,6 +166,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "fallback.labour.availability": " Labour availability was {availability}.",
         "fallback.labour.purchasing_power": " One day's wage bought about {kg} kg of {staple} in {month}, {mom} month-on-month.",
         "fallback.labour.driver": "The movement is consistent with seasonal labour demand, harvest-cycle effects, or broader economic conditions.",
+        "report.methodology_statement": "Monthly retail and wholesale price series are sourced from WFP DataBridges / PriceCache ({currency}). Food basket costs are calculated from locked country basket weights for {period} without cross-basket aggregation.",
+        "report.acknowledged_source_failure": "External context retrieval for {provider} failed ({diagnostic_code}) and was acknowledged by the analyst to continue with available evidence.",
     },
     "fr": {
         "report.title": "Suivi des marches",
@@ -173,6 +176,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "section.MARKET_OVERVIEW": "Apercu du marche",
         "section.COMMODITY_ANALYSIS": "Analyse des produits",
         "section.REGIONAL_HIGHLIGHTS": "Points saillants regionaux",
+        "section.METHODOLOGY_AND_LIMITATIONS": "Methodologie et limites",
         "section.REFERENCES": "References",
         "module.exchange_rate": "Analyse du taux de change",
         "module.fuel_energy": "Carburants et energie",
@@ -288,6 +292,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "fallback.labour.availability": " La disponibilite de la main-d'oeuvre etait {availability}.",
         "fallback.labour.purchasing_power": " Une journee de salaire permettait d'acheter environ {kg} kg de {staple} en {month}, soit {mom} en glissement mensuel.",
         "fallback.labour.driver": "L'evolution est coherente avec la demande saisonniere de main-d'oeuvre, le cycle des recoltes ou les conditions economiques generales.",
+        "report.methodology_statement": "Les series mensuelles de prix sont issues de WFP DataBridges / PriceCache ({currency}). Les couts des paniers alimentaires sont calcules selon les ponderations verrouillees pour {period}, sans agregation entre paniers.",
+        "report.acknowledged_source_failure": "La recuperation du contexte externe pour {provider} a echoue ({diagnostic_code}) et l'analyste a choisi de poursuivre avec les sources disponibles.",
     },
     "es": {
         "report.title": "Monitor de mercados",
@@ -296,6 +302,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "section.MARKET_OVERVIEW": "Panorama del mercado",
         "section.COMMODITY_ANALYSIS": "Analisis de productos",
         "section.REGIONAL_HIGHLIGHTS": "Aspectos regionales destacados",
+        "section.METHODOLOGY_AND_LIMITATIONS": "Metodologia y limitaciones",
         "section.REFERENCES": "Referencias",
         "module.exchange_rate": "Analisis del tipo de cambio",
         "module.fuel_energy": "Combustibles y energia",
@@ -411,6 +418,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "fallback.labour.availability": " La disponibilidad de mano de obra fue {availability}.",
         "fallback.labour.purchasing_power": " Un dia de salario permitio comprar aproximadamente {kg} kg de {staple} en {month}, {mom} intermensual.",
         "fallback.labour.driver": "El movimiento es coherente con demanda laboral estacional, ciclo de cosecha o condiciones economicas generales.",
+        "report.methodology_statement": "Las series mensuales de precios provienen de WFP DataBridges / PriceCache ({currency}). Los costos de las canastas alimentarias se calculan con ponderaciones bloqueadas para {period}, sin agregacion entre canastas.",
+        "report.acknowledged_source_failure": "La recuperacion de contexto externo para {provider} fallo ({diagnostic_code}) y fue aceptada por el analista para continuar con la evidencia disponible.",
     },
 }
 
@@ -717,7 +726,8 @@ def normalize_generated_text(
             parsed = _to_decimal(match.group("number"))
             if parsed is None:
                 return match.group(0)
-            return format_percent_value(parsed, lang, include_arrow=False)
+            protected.append(format_percent_value(parsed, lang, include_arrow=False))
+            return f"@@MM_PROTECTED_{len(protected) - 1}@@"
 
         work = re.sub(
             r"(?<![\w@])(?P<number>[+-]?\d+(?:[.,]\d+)?)\s*%",
@@ -730,7 +740,8 @@ def normalize_generated_text(
             code = match.group("code")
             if parsed is None:
                 return match.group(0)
-            return format_currency_value(parsed, code, lang, decimals=1)
+            protected.append(format_currency_value(parsed, code, lang, decimals=1))
+            return f"@@MM_PROTECTED_{len(protected) - 1}@@"
 
         work = re.sub(
             r"(?<![\w@])(?P<number>[+-]?\d[\d\s,\.]*\d|[+-]?\d)\s+(?P<code>[A-Z]{3})(?![A-Z])",
@@ -739,14 +750,23 @@ def normalize_generated_text(
         )
 
         def decimal_repl(match: re.Match[str]) -> str:
-            parsed = _to_decimal(match.group("number"))
+            raw_num = match.group("number")
+            parsed = _to_decimal(raw_num)
             if parsed is None:
                 return match.group(0)
-            decimals = 1 if "." in match.group("number") or "," in match.group("number") else 0
+            has_fraction = (
+                parsed != parsed.to_integral_value()
+                or ("." in raw_num and "," in raw_num)
+                or (
+                    ("," in raw_num or "." in raw_num)
+                    and len(re.split(r"[.,]", raw_num)[-1]) != 3
+                )
+            )
+            decimals = 1 if has_fraction else 0
             return format_decimal_value(parsed, lang, decimals=decimals)
 
         work = re.sub(
-            r"(?<![\w@])(?P<number>[+-]?(?:\d{1,3}(?:[,.]\d{3})+|\d+[,.]\d+))(?![\w@])",
+            r"(?<![\w@.,])(?P<number>[+-]?(?:\d{1,3}(?:[,.]\d{3})+(?:[,.]\d+)?|\d+[,.]\d+))(?![\w@.,])",
             decimal_repl,
             work,
         )

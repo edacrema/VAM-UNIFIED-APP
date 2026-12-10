@@ -1,0 +1,5 @@
+SECTION GUIDANCE — FUEL & ENERGY (`fuel_energy`):
+- Write one concise analytical paragraph (3–5 sentences, no heading, no bullet list) covering transport fuel dynamics in `quantitative_evidence`.
+- Lead with the current diesel retail price, unit, month-on-month change, and year-on-year change if available, including petrol/gasoline in the opening sentence when present.
+- Explain the movement using relevant usable full-text sources with structured `Citation` AST atoms (regulated/administered pricing, subsidies/taxes, import/refinery/port supply, or logistics bottlenecks), or use cautious hedged economic framing ("consistent with...", "amid...") when no direct source addresses fuel.
+- State the transmission to transport and distribution costs, staple prices, and household purchasing power, adding one brief clause on notable regional disparities if present in the module data. Obey `basket_relevance`: do NOT name, compare, or attribute movement to a specific food basket.

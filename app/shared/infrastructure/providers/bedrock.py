@@ -15,6 +15,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from app.shared.infrastructure.env import shared_env, validate_env_prefix
 from app.shared.infrastructure.providers.errors import (
     classify_http_failure,
     make_failure,
@@ -443,8 +444,10 @@ class BedrockConverseProvider:
         environment: Mapping[str, str] | None = None,
         profile_overrides: Mapping[str, ProviderProfile] | None = None,
         client_factory: Callable[[int], Any] | None = None,
+        env_prefix: str = "MFI",
     ) -> None:
         env = os.environ if environment is None else environment
+        self.env_prefix = validate_env_prefix(env_prefix)
         region = validate_aws_region(env.get("AWS_REGION") or env.get("AWS_DEFAULT_REGION") or "")
         self.profiles = dict(profiles)
         self._resolved: dict[str, ProviderProfile] = {}
@@ -463,12 +466,13 @@ class BedrockConverseProvider:
                     default_token_count_mode="utf8_upper_bound",
                     allowed_token_count_modes=BEDROCK_TOKEN_COUNT_MODES,
                     location=region,
+                    env_prefix=self.env_prefix,
                 )
         self._transport = BedrockConverseTransport(
             region=region,
             api_backend=self.api_backend,
             profile_name=env.get("AWS_PROFILE"),
-            prompt_cache=_truthy(env.get("MFI_BEDROCK_PROMPT_CACHE")),
+            prompt_cache=_truthy(shared_env(env, self.env_prefix, "BEDROCK_PROMPT_CACHE")),
             client_factory=client_factory,
         )
 
@@ -546,11 +550,13 @@ def inspect_aws_bedrock(
     *,
     profiles: Mapping[str, str],
     environment: Mapping[str, str] | None = None,
+    env_prefix: str = "MFI",
 ) -> dict[str, Any]:
     """Offline configuration check for aws_bedrock; zero network calls."""
     import importlib.util
 
     env = os.environ if environment is None else environment
+    prefix = validate_env_prefix(env_prefix)
     try:
         region = validate_aws_region(env.get("AWS_REGION") or env.get("AWS_DEFAULT_REGION") or "")
         region_ok = True
@@ -570,6 +576,7 @@ def inspect_aws_bedrock(
                 default_token_count_mode="utf8_upper_bound",
                 allowed_token_count_modes=BEDROCK_TOKEN_COUNT_MODES,
                 location=region,
+                env_prefix=prefix,
             )
         profiles_ok = True
     except ValueError:

@@ -1,0 +1,5 @@
+SECTION GUIDANCE — EXCHANGE RATE ANALYSIS (`exchange_rate`):
+- Write a concise analytical narrative (~100–150 words, 1–2 connected paragraphs, no section title heading) covering the exchange rate module data in `quantitative_evidence`.
+- State the current exchange rate (`local currency per 1 USD`, where higher values indicate local-currency depreciation), recent trend, month-on-month change, and year-on-year trajectory, respecting `currency_terminology` authorizations.
+- Integrate supported macroeconomic or FX drivers (central bank policy, parallel-market spread, foreign reserves, remittances, or trade/import balance) from usable full-text sources via structured `Citation` AST atoms; if current FX is stable, do not assert current depreciation even if historical articles mention past depreciation.
+- Discuss transmission to import costs, staple foods, fuel, and household purchasing power generally. Obey `basket_relevance`: do NOT name, compare, or attribute movement to any food basket.

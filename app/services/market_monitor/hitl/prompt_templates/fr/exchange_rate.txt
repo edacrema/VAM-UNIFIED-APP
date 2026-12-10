@@ -1,0 +1,5 @@
+CONSIGNES DE SECTION — ANALYSE DU TAUX DE CHANGE (`exchange_rate`) :
+- Redigez une analyse concise (~100 a 150 mots, en 1 ou 2 paragraphes lies, sans titre de section) couvrant les donnees du module de taux de change dans `quantitative_evidence`.
+- Presentez le taux de change actuel (`monnaie locale pour 1 USD`, ou une hausse traduit une depreciation de la monnaie locale), la tendance recente, la variation mensuelle et la trajectoire annuelle, dans le respect des autorisations `currency_terminology`.
+- Integrez les facteurs macroeconomiques ou cambistes etayes (politique de la banque centrale, ecart avec le marche parallele, reserves de change, transferts ou balance commerciale) issus des sources en texte integral au moyen d'atomes AST `Citation` ; si le taux de change courant est stable, n'affirmez pas de depreciation actuelle meme si des articles mentionnent une depreciation passee.
+- Expliquez la transmission generale aux couts d'importation, aux denrees de base, au carburant et au pouvoir d'achat des menages. Respectez `basket_relevance` : ne nommez, ne comparez et n'attribuez aucun mouvement a un panier alimentaire.

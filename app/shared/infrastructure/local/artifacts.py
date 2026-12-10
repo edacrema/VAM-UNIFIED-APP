@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import re
 import tempfile
 from pathlib import Path
 from uuid import NAMESPACE_URL, UUID, uuid5
@@ -9,11 +10,19 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from app.shared.persistence.ports import StorageError
 from app.shared.types import ArtifactRef
 
+_ID_PREFIX_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
+
 
 class LocalArtifacts:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, id_prefix: str = "mfi"):
+        if not _ID_PREFIX_RE.fullmatch(id_prefix):
+            raise ValueError(f"Invalid artifact id_prefix: {id_prefix!r}")
+        self.id_prefix = id_prefix
         self.root = root.resolve()
         self.root.mkdir(parents=True, exist_ok=True)
+
+    def _expected_id(self, digest: str) -> UUID:
+        return uuid5(NAMESPACE_URL, f"{self.id_prefix}:sha256:" + digest)
 
     def path(self, identity: UUID) -> Path:
         identity = UUID(str(identity))
@@ -25,7 +34,7 @@ class LocalArtifacts:
     def put_immutable(self, content: bytes, mime_type: str) -> ArtifactRef:
         digest = hashlib.sha256(content).hexdigest()
         ref = ArtifactRef(
-            artifact_id=uuid5(NAMESPACE_URL, "mfi:sha256:" + digest),
+            artifact_id=self._expected_id(digest),
             sha256=digest,
             size=len(content),
             mime_type=mime_type,
@@ -58,7 +67,7 @@ class LocalArtifacts:
                 temporary.unlink(missing_ok=True)
 
     def read_verified(self, artifact: ArtifactRef) -> bytes:
-        if artifact.artifact_id != uuid5(NAMESPACE_URL, "mfi:sha256:" + artifact.sha256):
+        if artifact.artifact_id != self._expected_id(artifact.sha256):
             raise StorageError("Artifact identity/hash mismatch")
         try:
             with self.path(artifact.artifact_id).open("rb") as source:

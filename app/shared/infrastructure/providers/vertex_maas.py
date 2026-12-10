@@ -17,6 +17,7 @@ from typing import Any
 
 import httpx
 
+from app.shared.infrastructure.env import shared_env, validate_env_prefix
 from app.shared.infrastructure.providers.errors import make_failure
 from app.shared.infrastructure.providers.openai_compatible import (
     OpenAICompatibleProvider,
@@ -118,8 +119,11 @@ class VertexMaaSProvider(OpenAICompatibleProvider):
         profile_overrides: Mapping[str, ProviderProfile] | None = None,
         token_provider: Callable[[], str | None] | None = None,
         transport: httpx.BaseTransport | None = None,
+        env_prefix: str = "MFI",
+        schema_name: str = "mfi_structured_output",
     ) -> None:
         env = os.environ if environment is None else environment
+        self.env_prefix = validate_env_prefix(env_prefix)
         project = (env.get("VERTEX_PROJECT_ID") or "").strip()
         location = (env.get("VERTEX_LOCATION") or "global").strip()
         self._location = location
@@ -134,19 +138,23 @@ class VertexMaaSProvider(OpenAICompatibleProvider):
             base_url=base_url,
             token_provider=resolved_token_provider,
             transport=transport,
+            env_prefix=self.env_prefix,
+            schema_name=schema_name,
         )
 
     def _resolve_profile(self, suffix: str, env: Mapping[str, str]) -> ProviderProfile:
-        return resolve_neutral_profile(suffix, env, location=self._location)
+        return resolve_neutral_profile(suffix, env, location=self._location, env_prefix=self.env_prefix)
 
 
 def inspect_vertex_maas(
     *,
     profiles: Mapping[str, str],
     environment: Mapping[str, str] | None = None,
+    env_prefix: str = "MFI",
 ) -> dict[str, Any]:
     """Offline configuration check for vertex_maas; zero network calls."""
     env = os.environ if environment is None else environment
+    prefix = validate_env_prefix(env_prefix)
     project = (env.get("VERTEX_PROJECT_ID") or "").strip()
     location = (env.get("VERTEX_LOCATION") or "global").strip()
     try:
@@ -155,10 +163,10 @@ def inspect_vertex_maas(
     except ValueError:
         endpoint_ok = False
 
-    if env.get("MFI_CREDENTIAL_PROVIDER") == "cloud-run-metadata":
+    if shared_env(env, prefix, "CREDENTIAL_PROVIDER") == "cloud-run-metadata":
         credentials_ok = bool(
-            env.get("MFI_RUNTIME_EMAIL", "").endswith(".iam.gserviceaccount.com")
-            and env.get("MFI_RUNTIME_PROJECT")
+            shared_env(env, prefix, "RUNTIME_EMAIL").endswith(".iam.gserviceaccount.com")
+            and shared_env(env, prefix, "RUNTIME_PROJECT")
         )
     else:
         try:
@@ -169,7 +177,7 @@ def inspect_vertex_maas(
 
     try:
         for suffix in profiles.values():
-            resolve_neutral_profile(suffix, env, location=location)
+            resolve_neutral_profile(suffix, env, location=location, env_prefix=prefix)
         profiles_ok = True
     except ValueError:
         profiles_ok = False

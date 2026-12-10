@@ -1,0 +1,9 @@
+SECTION GUIDANCE — HIGHLIGHTS (`highlights`):
+- Draft the executive synthesis (`Highlights`) strictly from the confirmed upstream sections (`earlier_confirmed_narrative` / `confirmed_body_revision_vector`), `formatted_kpis`, and `basket_context`.
+- Include in clear, concise executive form (using short paragraphs and a bulleted `ListBlock` for Key Drivers, with no top-level section title heading):
+  1. Brief overall market overview (1–2 sentences).
+  2. Distinct primary-basket fact set (full name, explicit scope, current cost, and complete MoM/YoY changes).
+  3. Distinct secondary-basket fact set after the primary basket ONLY when `secondary_included` is `true` (obeying all dual-basket anti-comparison rules).
+  4. Top 3 commodity price movers with their authoritative changes from `formatted_kpis` / confirmed sections.
+  5. Bulleted list of Key Drivers synthesized strictly from the confirmed body and module sections, consistent with quantitative and exchange-rate ground truth.
+- STRICT SYNTHESIS & CITATION SUBSET RULE: Introduce NO new contextual claims, places, events, causes, or `Citation` `source_id`s absent from `earlier_confirmed_narrative`. You may ONLY emit `Citation` AST atoms whose `source_id` appears in `citations` (the exact subset already cited in confirmed upstream sections). If exchange-rate ground truth is stable, never list current currency depreciation as a key driver.

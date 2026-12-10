@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   getHealth,
   getMarketMonitorHealth,
@@ -16,7 +16,7 @@ import OnboardingPage from "./OnboardingPage";
 import GuidePage from "./GuidePage";
 import { usePathname } from "./router";
 
-function resolveRoute(fullPath: string) {
+export function resolveRoute(fullPath: string) {
   const pathname = fullPath.split("?")[0] || "/";
   if (pathname === "/") return { kind: "hub" as const };
   if (pathname === "/onboarding") return { kind: "onboarding" as const };
@@ -29,8 +29,15 @@ function resolveRoute(fullPath: string) {
   ) {
     return { kind: "mfi" as const, isSession: pathname.includes("/sessions/") };
   }
-  if (pathname === "/price-bulletin") {
-    return { kind: "price-bulletin" as const };
+  if (
+    pathname === "/price-bulletin" ||
+    pathname.startsWith("/price-bulletin/sessions/")
+  ) {
+    const match = /^\/price-bulletin\/sessions\/([^/?#]+)/.exec(pathname);
+    return {
+      kind: "price-bulletin" as const,
+      sessionIdFromPath: match?.[1] ?? null,
+    };
   }
   if (
     pathname === "/seasonal-outlook" ||
@@ -46,8 +53,23 @@ function resolveRoute(fullPath: string) {
 }
 
 export default function App() {
-  const [fullPath, navigate] = usePathname();
+  const [fullPath, rawNavigate] = usePathname();
   const route = resolveRoute(fullPath);
+  const dirtySessionRef = useRef(false);
+
+  function navigate(to: string) {
+    if (
+      to !== fullPath &&
+      dirtySessionRef.current &&
+      !window.confirm(
+        "You have unsaved changes in this section. Leave without saving?",
+      )
+    ) {
+      return;
+    }
+    dirtySessionRef.current = false;
+    rawNavigate(to);
+  }
 
   const [mfiHealth, setMfiHealth] = useState<Health | null>(null);
   const [mfiConnection, setMfiConnection] = useState("Connecting to backend…");
@@ -123,10 +145,10 @@ export default function App() {
         };
       case "price-bulletin":
         return {
-          eyebrow: "MARKET MONITOR",
+          eyebrow: "MARKET MONITOR · HUMAN IN THE LOOP",
           title: "Price Bulletin Drafter",
           subtitle:
-            "Configure food baskets, verify reportable months, and generate multilingual market bulletins.",
+            "Configure food baskets, validate reportable scope, review each section sequentially, and export verified bulletins.",
         };
       case "seasonal-outlook":
         return {
@@ -262,6 +284,25 @@ export default function App() {
         </nav>
       )}
 
+      {route.kind === "price-bulletin" && route.sessionIdFromPath && (
+        <nav
+          className="app-navigation"
+          aria-label="Price Bulletin workspace navigation"
+        >
+          <a
+            href="/price-bulletin"
+            className="button-link primary"
+            title="Return to bulletin scope setup. Saved sessions remain available."
+            onClick={(e) => {
+              e.preventDefault();
+              navigate("/price-bulletin");
+            }}
+          >
+            Start a new bulletin
+          </a>
+        </nav>
+      )}
+
       {route.kind === "hub" && (
         <HubPage
           mfiHealth={mfiHealth}
@@ -276,8 +317,24 @@ export default function App() {
       {route.kind === "onboarding" && <OnboardingPage onNavigate={navigate} />}
       {route.kind === "guide" && <GuidePage onNavigate={navigate} />}
       {route.kind === "proof" && <EditorProof />}
-      {route.kind === "mfi" && <Workspace key={fullPath.split("?")[0]} />}
-      {route.kind === "price-bulletin" && <PriceBulletinWorkspace />}
+      {route.kind === "mfi" && (
+        <Workspace
+          key={fullPath.split("?")[0]}
+          onDirtyChange={(dirty) => {
+            dirtySessionRef.current = dirty;
+          }}
+        />
+      )}
+      {route.kind === "price-bulletin" && (
+        <PriceBulletinWorkspace
+          key={fullPath.split("?")[0]}
+          sessionIdFromPath={route.sessionIdFromPath}
+          onNavigate={navigate}
+          onDirtyChange={(dirty) => {
+            dirtySessionRef.current = dirty;
+          }}
+        />
+      )}
       {route.kind === "seasonal-outlook" && (
         <SeasonalWorkspace
           runIdFromPath={route.runIdFromPath}

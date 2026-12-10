@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "applied": false,
+  "service": "market_bulletin",
+  "env_prefix": "MB",
+  "postgres_schema": "mb_dedicated",
+  "checkpoint_namespaces": [
+    "mb-preparation-v1",
+    "mb-full-review-v1"
+  ],
+  "artifact_prefix": "market-bulletin/prod",
+  "worker": {
+    "processes": 1,
+    "concurrency": 1,
+    "application_budget_seconds": 280,
+    "local_lease_max_seconds": 300,
+    "host_request_timeout_seconds": 295,
+    "task_dispatch_deadline_seconds": 300
+  },
+  "shutdown": {
+    "uvicorn_graceful_seconds": 8,
+    "supervisor_process_group_kill_seconds": 9,
+    "reaping_budget_seconds": 0.5,
+    "cloud_run_documented_sigterm_to_sigkill_seconds": 10,
+    "historical_300_second_grace_is_not_a_platform_guarantee": true
+  },
+  "keep_alive_seconds": 5,
+  "api_host_timeout": "Explicit IaC parameter; preserve the selected VAM host contract",
+  "scheduler": {
+    "cron": "* * * * *",
+    "minimum_interval_seconds": 60,
+    "paused_until_future_acceptance": true,
+    "authenticated": true,
+    "audience": "Explicit reconciler URL, distinct from worker",
+    "body": {
+      "version": 1
+    }
+  },
+  "startup_probe": "TCP only",
+  "http_liveness": "Absent: synchronous graph can occupy the worker event loop",
+  "client_disconnect": "Does not promise cancellation of request-bound computation",
+  "cloud_acceptance": "not_run_user_deferred"
+}

@@ -1,66 +1,50 @@
 """Application composition, with explicit dependency injection for tests."""
 
 from dataclasses import dataclass, replace
+from typing import Any
 
 from app.environment import load_environment
-from app.services.mfi_drafter.model_contracts import MODEL_PROFILES
-from app.services.mfi_drafter.operation_runtime import MfiOperationQueue
+from app.hitl_runtime import HitlServiceSpec, compose_local_service, mfi_service_spec
 from app.services.mfi_drafter.runtime import MfiRuntime
-from app.services.mfi_drafter.source_policy import SOURCE_POLICY
-from app.services.mfi_drafter.storage_policy import CHECKPOINT_POLICY, STORAGE_POLICY
 from app.shared.infrastructure.config import Settings
-from app.shared.infrastructure.factory import compose_infrastructure, compose_prototype_persistence
+from app.shared.infrastructure.factory import compose_prototype_persistence
 from app.shared.infrastructure.local.executor import LocalExecutor
 
 
-def compose(settings: Settings) -> MfiRuntime:
-    infrastructure = compose_infrastructure(
-        settings,
-        storage_policy=STORAGE_POLICY,
-        source_policy=SOURCE_POLICY,
-        model_profiles=MODEL_PROFILES,
-        checkpoint_policy=CHECKPOINT_POLICY,
-    )
-    queue = MfiOperationQueue(infrastructure.repository)
-    executor = LocalExecutor(queue, queue.submit)
-    runtime = MfiRuntime(
-        repository=infrastructure.repository,
-        artifacts=infrastructure.artifacts,
-        checkpoints=infrastructure.checkpoints,
-        executor=executor,
-        sources=infrastructure.sources,
-        model=infrastructure.model,
-        telemetry=infrastructure.telemetry,
-    )
-    executor.recover_pending()
-    return runtime
+def compose(settings: Settings, *, spec: HitlServiceSpec | None = None) -> Any:
+    return compose_local_service(spec or mfi_service_spec(), settings)
 
 
-def compose_persistence_prototype(config, transport, *, model, sources, migrate=False):
+def compose_persistence_prototype(
+    config,
+    transport,
+    *,
+    model,
+    sources,
+    migrate=False,
+    spec: HitlServiceSpec | None = None,
+):
     """Explicit phase-5 wiring; caller owns resources and injected providers.
 
     No environment discovery, dispatch cloud, or simulated provider fallback.
     Returned persistence.close() is idempotent and must be called by the host.
     """
+    active_spec = spec or mfi_service_spec()
     persistence = compose_prototype_persistence(
         config,
         transport,
-        storage_policy=STORAGE_POLICY,
-        checkpoint_policy=CHECKPOINT_POLICY,
-        namespaces=(
-            "mfi-preparation-v1",
-            "mfi-preparation-v3",
-            "mfi-review-slice-v1",
-            "mfi-full-review-v1",
-        ),
+        storage_policy=active_spec.storage_policy,
+        checkpoint_policy=active_spec.checkpoint_policy,
+        namespaces=active_spec.namespaces,
         migrate=migrate,
+        artifact_id_prefix=active_spec.artifact_id_prefix,
     )
-    queue = MfiOperationQueue(persistence.repository)
-    runtime = MfiRuntime(
+    queue = active_spec.create_queue(persistence.repository)
+    runtime = active_spec.build_runtime(
         repository=persistence.repository,
         artifacts=persistence.artifacts,
         checkpoints=persistence.checkpoints,
-        executor=LocalExecutor(queue, queue.submit),
+        executor=LocalExecutor(queue, queue.submit, logger_name=active_spec.worker_logger_name),
         sources=sources,
         model=model,
     )
@@ -79,11 +63,15 @@ class Application:
 
 
 def bootstrap(
-    settings: Settings | None = None, dependencies: MfiRuntime | None = None
+    settings: Settings | None = None,
+    dependencies: Any | None = None,
+    *,
+    spec: HitlServiceSpec | None = None,
 ) -> Application:
+    active_spec = spec or mfi_service_spec()
     if settings is None:
         backend_directory = load_environment()
-        configured = Settings.from_environment()
+        configured = Settings.from_environment(env_prefix=active_spec.env_prefix)
         if not configured.local_data_dir.is_absolute():
             configured = replace(
                 configured,
@@ -93,5 +81,6 @@ def bootstrap(
         # Explicit settings/dependencies remain independent of private local files.
         configured = settings
     return Application(
-        configured, dependencies if dependencies is not None else compose(configured)
+        configured,
+        dependencies if dependencies is not None else compose(configured, spec=active_spec),
     )

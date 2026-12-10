@@ -5,6 +5,8 @@ from typing import Protocol
 
 from starlette.responses import JSONResponse
 
+from app.shared.infrastructure.env import service_env
+
 
 @dataclass(frozen=True)
 class AccessDecision:
@@ -33,17 +35,26 @@ class PublicShared:
         return AccessDecision(True, principal="public:shared-workspace")
 
 
-def configured_policy(environment):
+def configured_policy(environment, *, env_prefix: str = "MFI"):
     policies = {"deny-all-v1": DenyAll, "public-shared-v1": PublicShared}
-    name = environment.get("MFI_ACCESS_POLICY")
+    name = service_env(environment, env_prefix, "ACCESS_POLICY") or None
     if name not in policies:
-        raise ValueError("An explicit reviewed MFI access policy is required")
+        raise ValueError(f"An explicit reviewed {env_prefix} access policy is required")
     return policies[name]()
 
 
 class AccessBoundary:
-    def __init__(self, app, *, policy):
+    def __init__(
+        self,
+        app,
+        *,
+        policy,
+        service_label: str = "MFI",
+        scope_key: str = "mfi_principal",
+    ):
         self.app, self.policy = app, policy
+        self.service_label = service_label
+        self.scope_key = scope_key
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -58,7 +69,7 @@ class AccessBoundary:
                 {
                     "error": {
                         "code": "access_unavailable" if status == 503 else "access_denied",
-                        "message": "MFI access is not authorized",
+                        "message": f"{self.service_label} access is not authorized",
                         "retryable": status == 503,
                     }
                 },
@@ -66,5 +77,5 @@ class AccessBoundary:
             )
             return await response(scope, receive, send)
         # The selected policy supplies this label; public mode does not identify a human.
-        scope = dict(scope, mfi_principal=decision.principal)
+        scope = dict(scope, **{self.scope_key: decision.principal})
         return await self.app(scope, receive, send)

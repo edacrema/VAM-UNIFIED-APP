@@ -1058,3 +1058,54 @@ main:has(.split-inspector) {
     transition: none;
   }
 }
+
+/* Price Bulletin HITL Scope Validation & Saved Sessions */
+.scope-preview-card {
+  border: 1px solid #b7d6cf;
+  background: #f4faf8;
+  border-radius: 8px;
+  padding: 18px 20px;
+}
+.scope-preview-card h4 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  color: #134a4d;
+}
+.module-eval-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.module-eval-item {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #d3deda;
+  font-size: 14px;
+}
+.saved-session-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid #d3deda;
+  border-radius: 6px;
+  background: #f9fbfa;
+}
+.saved-session-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  color: #52666c;
+}

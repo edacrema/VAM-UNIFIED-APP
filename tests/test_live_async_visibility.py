@@ -1,18 +1,19 @@
-from app.shared.runs import report_runs
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app.services.market_monitor import data_loader as mm_data
+from app.services.market_monitor import router as mm_router
 from app.services.market_monitor.price_backfill import (
     BasketReferenceMonthMissing,
     CommodityGapStatus,
     PriceRequirement,
     ReportPriceGapReport,
 )
-from app.services.market_monitor import data_loader as mm_data
-from app.services.market_monitor import router as mm_router
-from fastapi.testclient import TestClient
-from app.api import app as vam_app
+from app.shared.runs import report_runs
 
-
-
-_CLIENT = TestClient(vam_app)
+_LEGACY_HOST = FastAPI()
+_LEGACY_HOST.include_router(mm_router.router, prefix="/market-monitor")
+_CLIENT = TestClient(_LEGACY_HOST)
 
 def _dispatch(method, path, *, json_body=None, params=None):
     return _CLIENT.request(method, path, json=json_body, params=params)

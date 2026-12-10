@@ -12,12 +12,9 @@ from dataclasses import dataclass
 from fastapi import FastAPI
 
 from app.execution_http import create_private_app
-from app.services.mfi_drafter.dispatch import MfiDelivery, MfiReconciler
-from app.services.mfi_drafter.http import MfiHttpConfig, create_mfi_app, mount_mfi
-from app.services.mfi_drafter.runtime import MfiRuntime
-from app.services.mfi_drafter.storage_policy import CHECKPOINT_POLICY, STORAGE_POLICY
-from app.services.mfi_drafter.worker import build_handlers
+from app.hitl_runtime import MFI_NAMESPACES, HitlServiceSpec, mfi_service_spec
 from app.shared.infrastructure.dispatch import https_url
+from app.shared.infrastructure.env import service_env, validate_env_prefix
 from app.shared.infrastructure.factory import (
     compose_prototype_persistence,
     execution_identity,
@@ -27,24 +24,31 @@ from app.shared.infrastructure.factory import (
 from app.shared.infrastructure.postgres.database import PostgresConfig
 from app.shared.infrastructure.postgres.outbox import PostgresOutbox
 
-NAMESPACES = (
-    "mfi-preparation-v1",
-    "mfi-preparation-v3",
-    "mfi-review-slice-v1",
-    "mfi-full-review-v1",
-)
+NAMESPACES = MFI_NAMESPACES
 
 
 class Execution:
-    def __init__(self, persistence, tasks, runtime, outbox):
+    def __init__(
+        self,
+        persistence,
+        tasks,
+        runtime,
+        outbox,
+        *,
+        spec: HitlServiceSpec | None = None,
+    ):
+        active_spec = spec or mfi_service_spec()
+        self.spec = active_spec
         self.persistence, self.tasks, self.runtime, self.outbox = (
             persistence,
             tasks,
             runtime,
             outbox,
         )
-        self.delivery = MfiDelivery(runtime, outbox, build_handlers(runtime))
-        self.reconciler = MfiReconciler(self.delivery, tasks)
+        self.delivery = active_spec.create_delivery(
+            runtime, outbox, active_spec.build_handlers(runtime)
+        )
+        self.reconciler = active_spec.create_reconciler(self.delivery, tasks)
         self.identities = []
         self.closed = False
 
@@ -73,23 +77,26 @@ def compose_execution(
     telemetry=None,
     cache_ttl_seconds: float = 0.0,
     cache_max_bytes: int = 0,
+    spec: HitlServiceSpec | None = None,
 ):
     if model is None or set(sources) != {"reliefweb", "seerist"}:
         raise ValueError("Explicit model and both source providers required")
+    active_spec = spec or mfi_service_spec()
     persistence = None
     try:
         persistence = compose_prototype_persistence(
             config,
             object_transport,
-            storage_policy=STORAGE_POLICY,
-            checkpoint_policy=CHECKPOINT_POLICY,
-            namespaces=NAMESPACES,
+            storage_policy=active_spec.storage_policy,
+            checkpoint_policy=active_spec.checkpoint_policy,
+            namespaces=active_spec.namespaces,
             migrate=migrate,
             cache_ttl_seconds=cache_ttl_seconds,
             cache_max_bytes=cache_max_bytes,
+            artifact_id_prefix=active_spec.artifact_id_prefix,
         )
         outbox = PostgresOutbox(persistence.repository, migrate=migrate)
-        runtime = MfiRuntime(
+        runtime = active_spec.build_runtime(
             repository=persistence.repository,
             artifacts=persistence.artifacts,
             checkpoints=persistence.checkpoints,
@@ -98,7 +105,7 @@ def compose_execution(
             sources=sources,
             telemetry=telemetry,
         )
-        return Execution(persistence, tasks, runtime, outbox)
+        return Execution(persistence, tasks, runtime, outbox, spec=active_spec)
     except BaseException:
         if persistence:
             persistence.close()
@@ -125,53 +132,58 @@ class ServerConfig:
     immediate_dispatch: bool = False
 
     @classmethod
-    def from_environment(cls, environment):
+    def from_environment(cls, environment, *, env_prefix: str = "MFI"):
         """Only the supplied server mapping; never load .env or select credentials."""
-        required = (
-            "MFI_POSTGRES_DSN",
-            "MFI_POSTGRES_SCHEMA",
-            "MFI_TASKS_PROJECT",
-            "MFI_TASKS_REGION",
-            "MFI_TASKS_QUEUE",
-            "MFI_WORKER_URL",
-            "MFI_WORKER_EMAIL",
-            "MFI_WORKER_AUDIENCE",
-            "MFI_WORKER_SUBJECT",
-            "MFI_RECONCILER_EMAIL",
-            "MFI_RECONCILER_SUBJECT",
-            "MFI_RECONCILER_AUDIENCE",
-            "MFI_ARTIFACT_BUCKET",
-            "MFI_ARTIFACT_PREFIX",
-            "FRONTEND_ORIGIN",
+        prefix = validate_env_prefix(env_prefix)
+        service_keys = (
+            "POSTGRES_DSN",
+            "POSTGRES_SCHEMA",
+            "TASKS_PROJECT",
+            "TASKS_REGION",
+            "TASKS_QUEUE",
+            "WORKER_URL",
+            "WORKER_EMAIL",
+            "WORKER_AUDIENCE",
+            "WORKER_SUBJECT",
+            "RECONCILER_EMAIL",
+            "RECONCILER_SUBJECT",
+            "RECONCILER_AUDIENCE",
+            "ARTIFACT_BUCKET",
+            "ARTIFACT_PREFIX",
         )
-        if any(not environment.get(key) for key in required):
+        if not environment.get("FRONTEND_ORIGIN") or any(
+            not service_env(environment, prefix, key) for key in service_keys
+        ):
             raise ValueError("Incomplete explicit execution server configuration")
-        raw_dispatch = environment.get("MFI_IMMEDIATE_DISPATCH", "false")
+        raw_dispatch = service_env(environment, prefix, "IMMEDIATE_DISPATCH", "false")
         if raw_dispatch not in {"true", "false"}:
-            raise ValueError("MFI_IMMEDIATE_DISPATCH must be true or false")
+            raise ValueError(f"{prefix}_IMMEDIATE_DISPATCH must be true or false")
         return cls(
             database=PostgresConfig(
-                environment["MFI_POSTGRES_DSN"], environment["MFI_POSTGRES_SCHEMA"]
+                service_env(environment, prefix, "POSTGRES_DSN"),
+                service_env(environment, prefix, "POSTGRES_SCHEMA"),
             ),
             tasks=execution_tasks_config(
-                environment["MFI_TASKS_PROJECT"],
-                environment["MFI_TASKS_REGION"],
-                environment["MFI_TASKS_QUEUE"],
-                environment["MFI_WORKER_URL"],
-                environment["MFI_WORKER_EMAIL"],
-                environment["MFI_WORKER_AUDIENCE"],
+                service_env(environment, prefix, "TASKS_PROJECT"),
+                service_env(environment, prefix, "TASKS_REGION"),
+                service_env(environment, prefix, "TASKS_QUEUE"),
+                service_env(environment, prefix, "WORKER_URL"),
+                service_env(environment, prefix, "WORKER_EMAIL"),
+                service_env(environment, prefix, "WORKER_AUDIENCE"),
             ),
-            bucket=environment["MFI_ARTIFACT_BUCKET"],
-            artifact_prefix=environment["MFI_ARTIFACT_PREFIX"],
-            worker_subject=environment["MFI_WORKER_SUBJECT"],
-            reconciler_email=environment["MFI_RECONCILER_EMAIL"],
-            reconciler_subject=environment["MFI_RECONCILER_SUBJECT"],
-            reconciler_audience=environment["MFI_RECONCILER_AUDIENCE"],
+            bucket=service_env(environment, prefix, "ARTIFACT_BUCKET"),
+            artifact_prefix=service_env(environment, prefix, "ARTIFACT_PREFIX"),
+            worker_subject=service_env(environment, prefix, "WORKER_SUBJECT"),
+            reconciler_email=service_env(environment, prefix, "RECONCILER_EMAIL"),
+            reconciler_subject=service_env(environment, prefix, "RECONCILER_SUBJECT"),
+            reconciler_audience=service_env(environment, prefix, "RECONCILER_AUDIENCE"),
             frontend_origin=environment["FRONTEND_ORIGIN"],
             artifact_cache_ttl_seconds=float(
-                environment.get("MFI_ARTIFACT_CACHE_TTL_SECONDS", "0")
+                service_env(environment, prefix, "ARTIFACT_CACHE_TTL_SECONDS", "0")
             ),
-            artifact_cache_max_bytes=int(environment.get("MFI_ARTIFACT_CACHE_MAX_BYTES", "0")),
+            artifact_cache_max_bytes=int(
+                service_env(environment, prefix, "ARTIFACT_CACHE_MAX_BYTES", "0")
+            ),
             immediate_dispatch=raw_dispatch == "true",
         )
 
@@ -197,10 +209,19 @@ class ServerConfig:
 
 
 def create_server(
-    config: ServerConfig, *, role, storage_token, tasks_token, model, sources, migrate=False
+    config: ServerConfig,
+    *,
+    role,
+    storage_token,
+    tasks_token,
+    model,
+    sources,
+    migrate=False,
+    spec: HitlServiceSpec | None = None,
 ):
     if role not in {"api", "worker", "reconciler"}:
         raise ValueError("Unknown server role")
+    active_spec = spec or mfi_service_spec()
     objects, tasks = execution_transports(config, storage_token, tasks_token)
     execution = compose_execution(
         config.database,
@@ -211,6 +232,7 @@ def create_server(
         migrate=migrate,
         cache_ttl_seconds=config.artifact_cache_ttl_seconds,
         cache_max_bytes=config.artifact_cache_max_bytes,
+        spec=active_spec,
     )
     try:
         if role == "api":
@@ -219,6 +241,7 @@ def create_server(
                 config.frontend_origin,
                 runtime_mode="gcp",
                 immediate_dispatch=config.immediate_dispatch,
+                spec=active_spec,
             )
         identity = execution_identity(
             config.tasks.audience if role == "worker" else config.reconciler_audience,
@@ -240,15 +263,26 @@ def create_server(
 class _PostCommitFlush:
     """Best-effort post-commit outbox flush; reconciler cron remains authoritative backup."""
 
-    def __init__(self, app, trigger):
+    def __init__(
+        self,
+        app,
+        trigger,
+        *,
+        path_prefixes: tuple[str, ...] = ("/mfi/", "/api/v1/mfi/"),
+        excluded_suffixes: tuple[str, ...] = ("/validate-csv",),
+    ):
         self.app = app
         self.trigger = trigger
+        self.path_prefixes = path_prefixes
+        self.excluded_suffixes = excluded_suffixes
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http" or scope.get("method") != "POST":
             return await self.app(scope, receive, send)
         path = scope.get("path", "")
-        if not path.startswith(("/mfi/", "/api/v1/mfi/")) or path.endswith("/validate-csv"):
+        if not path.startswith(self.path_prefixes) or (
+            self.excluded_suffixes and path.endswith(self.excluded_suffixes)
+        ):
             return await self.app(scope, receive, send)
         status_code = 0
 
@@ -263,7 +297,15 @@ class _PostCommitFlush:
             self.trigger()
 
 
-def public_app(execution, origin, *, runtime_mode="local", immediate_dispatch=False):
+def public_app(
+    execution,
+    origin,
+    *,
+    runtime_mode="local",
+    immediate_dispatch=False,
+    spec: HitlServiceSpec | None = None,
+):
+    active_spec = spec or getattr(execution, "spec", None) or mfi_service_spec()
     flush_pool: ThreadPoolExecutor | None = None
 
     def _flush():
@@ -284,7 +326,10 @@ def public_app(execution, origin, *, runtime_mode="local", immediate_dispatch=Fa
     async def lifespan(app):
         nonlocal flush_pool
         if immediate_dispatch:
-            flush_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="mfi-outbox-flush")
+            flush_pool = ThreadPoolExecutor(
+                max_workers=1,
+                thread_name_prefix=f"{active_spec.service_id}-outbox-flush",
+            )
         try:
             yield
         finally:
@@ -294,9 +339,14 @@ def public_app(execution, origin, *, runtime_mode="local", immediate_dispatch=Fa
             execution.close()
 
     host = FastAPI(lifespan=lifespan)
-    service = create_mfi_app(execution.runtime, MfiHttpConfig(runtime_mode, origin))
+    service = active_spec.create_http_service(execution.runtime, runtime_mode, origin)
     if immediate_dispatch:
-        service.add_middleware(_PostCommitFlush, trigger=_trigger)
-    mount_mfi(host, service)
-    host.state.mfi_http = service
+        service.add_middleware(
+            _PostCommitFlush,
+            trigger=_trigger,
+            path_prefixes=active_spec.flush_path_prefixes,
+            excluded_suffixes=active_spec.flush_excluded_suffixes,
+        )
+    active_spec.mount_http_service(host, service)
+    setattr(host.state, active_spec.state_attr, service)
     return host

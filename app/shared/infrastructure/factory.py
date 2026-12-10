@@ -38,6 +38,7 @@ def compose_prototype_persistence(
     migrate=False,
     cache_ttl_seconds: float = 0.0,
     cache_max_bytes: int = 0,
+    artifact_id_prefix: str = "mfi",
 ):
     from app.shared.infrastructure.gcp.prototype import PrototypePersistence
 
@@ -50,6 +51,7 @@ def compose_prototype_persistence(
         migrate=migrate,
         cache_ttl_seconds=cache_ttl_seconds,
         cache_max_bytes=cache_max_bytes,
+        artifact_id_prefix=artifact_id_prefix,
     )
 
 
@@ -58,9 +60,10 @@ def inspect_model_configuration(
     profiles: Mapping[str, str],
     backend: str = "developer",
     provider: str | None = None,
+    env_prefix: str = "MFI",
 ):
     selected = provider if provider is not None else backend
-    return inspect_model_provider(selected, profiles=profiles)
+    return inspect_model_provider(selected, profiles=profiles, env_prefix=env_prefix)
 
 
 def execution_tasks_config(*args, **kwargs):
@@ -87,16 +90,42 @@ def execution_identity(audience, email, subject):
     return GoogleIdentity(audience, email, subject)
 
 
-def packaged_providers(environment, *, profiles, source_policy):
+def packaged_providers(
+    environment,
+    *,
+    profiles,
+    source_policy,
+    env_prefix: str = "MFI",
+    schema_name: str = "mfi_structured_output",
+):
     from app.shared.infrastructure.gcp.runtime import ProductionProviders
 
-    return ProductionProviders(environment, profiles=profiles, source_policy=source_policy)
+    return ProductionProviders(
+        environment,
+        profiles=profiles,
+        source_policy=source_policy,
+        env_prefix=env_prefix,
+        schema_name=schema_name,
+    )
 
 
-def cloud_providers(environment, *, profiles, source_policy):
+def cloud_providers(
+    environment,
+    *,
+    profiles,
+    source_policy,
+    env_prefix: str = "MFI",
+    schema_name: str = "mfi_structured_output",
+):
     from app.shared.infrastructure.providers.cloud_runtime import CloudProviders
 
-    return CloudProviders(environment, profiles=profiles, source_policy=source_policy)
+    return CloudProviders(
+        environment,
+        profiles=profiles,
+        source_policy=source_policy,
+        env_prefix=env_prefix,
+        schema_name=schema_name,
+    )
 
 
 def compose_infrastructure(
@@ -106,6 +135,9 @@ def compose_infrastructure(
     checkpoint_policy: CheckpointPolicy,
     source_policy: SearchPolicy,
     model_profiles: Mapping[str, str],
+    artifact_id_prefix: str = "mfi",
+    env_prefix: str = "MFI",
+    schema_name: str = "mfi_structured_output",
 ) -> Infrastructure:
     if settings.mode == "gcp":
         from app.shared.infrastructure.gcp.factory import compose_gcp
@@ -123,8 +155,16 @@ def compose_infrastructure(
     from app.shared.infrastructure.local.checkpoints import SQLiteCheckpoints
     from app.shared.infrastructure.local.repository import SQLiteRepository
 
-    model = create_model_provider(None, profiles=model_profiles)
-    artifacts = LocalArtifacts(settings.local_data_dir / "artifacts")
+    model = create_model_provider(
+        None,
+        profiles=model_profiles,
+        env_prefix=env_prefix,
+        schema_name=schema_name,
+    )
+    artifacts = LocalArtifacts(
+        settings.local_data_dir / "artifacts",
+        id_prefix=artifact_id_prefix,
+    )
     repository = SQLiteRepository(
         settings.local_data_dir / "domain.sqlite", artifacts, policy=storage_policy
     )

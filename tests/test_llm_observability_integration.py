@@ -15,6 +15,12 @@ def background_work_runs_at_once(immediate_launch):
     return immediate_launch
 
 
+def _prefixed_market_app() -> FastAPI:
+    host = FastAPI()
+    host.include_router(market_router.router, prefix="/market-monitor")
+    return host
+
+
 def _trace(service, run_id, status, total_calls=0):
     return {
         "trace_schema_version": "1.0",
@@ -49,7 +55,8 @@ def test_market_http_uses_public_run_id_for_graph(monkeypatch):
         }
 
     monkeypatch.setattr(market_router, "run_report_generation", fake_generation)
-    response = TestClient(unified_app).post(
+    assert TestClient(unified_app).post("/market-monitor/generate-async", json={}).status_code == 410
+    response = TestClient(_prefixed_market_app()).post(
         "/market-monitor/generate-async",
         json={
             "country": "Testland",
@@ -126,7 +133,8 @@ def test_fastapi_async_market_public_and_graph_run_ids_match(monkeypatch):
 def test_market_info_and_health_expose_sanitized_configuration(monkeypatch):
     monkeypatch.setenv("LLM_TRACE_PAYLOADS", "true")
     monkeypatch.setenv("LLM_TRACE_GCS_URI", "gs://private-secret-bucket/traces")
-    client = TestClient(unified_app)
+    assert TestClient(unified_app).get("/market-monitor/info").status_code == 410
+    client = TestClient(_prefixed_market_app())
     for path in ("/market-monitor/info", "/market-monitor/health"):
         payload = client.get(path).json()
         config = payload["llm_observability"]

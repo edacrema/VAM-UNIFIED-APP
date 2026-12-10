@@ -6,6 +6,7 @@ import os
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from app.shared.infrastructure.env import shared_env, validate_env_prefix
 from app.shared.llm.structured_types import ModelProvider
 
 # Canonical provider selectors accepted by MFI_MODEL_PROVIDER and CLI flags.
@@ -49,11 +50,16 @@ def create_model_provider(
     profile_overrides: Mapping[str, Any] | None = None,
     token_provider: Callable[[], str | None] | None = None,
     managed_vertex: bool = False,
+    env_prefix: str = "MFI",
+    schema_name: str = "mfi_structured_output",
 ) -> ModelProvider | None:
     """Instantiate the explicitly selected provider, or None when unset."""
     env = os.environ if environment is None else environment
+    prefix = validate_env_prefix(env_prefix)
     raw = (
-        provider_name if provider_name is not None else env.get("MFI_MODEL_PROVIDER", "")
+        provider_name
+        if provider_name is not None
+        else shared_env(env, prefix, "MODEL_PROVIDER", "", explicit_empty_wins=True)
     ).strip()
     if not raw:
         return None
@@ -68,7 +74,7 @@ def create_model_provider(
         if managed_vertex:
             from app.shared.infrastructure.gcp.runtime import ManagedGeminiProvider
 
-            return ManagedGeminiProvider(profiles=profiles)
+            return ManagedGeminiProvider(profiles=profiles, env_prefix=prefix)
         from app.shared.infrastructure.gcp.llm import GeminiProvider
 
         return GeminiProvider(profiles=profiles)
@@ -81,6 +87,8 @@ def create_model_provider(
             environment=env,
             profile_overrides=profile_overrides,
             token_provider=token_provider,
+            env_prefix=prefix,
+            schema_name=schema_name,
         )
 
     if canonical == "vertex_maas":
@@ -91,6 +99,8 @@ def create_model_provider(
             environment=env,
             profile_overrides=profile_overrides,
             token_provider=token_provider,
+            env_prefix=prefix,
+            schema_name=schema_name,
         )
 
     if canonical == "aws_bedrock":
@@ -100,9 +110,10 @@ def create_model_provider(
             profiles=profiles,
             environment=env,
             profile_overrides=profile_overrides,
+            env_prefix=prefix,
         )
 
-    raise ValueError(f"Unsupported MFI_MODEL_PROVIDER {raw!r}")
+    raise ValueError(f"Unsupported {prefix}_MODEL_PROVIDER {raw!r}")
 
 
 def inspect_model_provider(
@@ -110,11 +121,15 @@ def inspect_model_provider(
     *,
     profiles: Mapping[str, str],
     environment: Mapping[str, str] | None = None,
+    env_prefix: str = "MFI",
 ) -> dict[str, Any]:
     """Run offline, zero-network configuration preflight for the selected provider."""
     env = os.environ if environment is None else environment
+    prefix = validate_env_prefix(env_prefix)
     raw = (
-        provider_name if provider_name is not None else env.get("MFI_MODEL_PROVIDER", "")
+        provider_name
+        if provider_name is not None
+        else shared_env(env, prefix, "MODEL_PROVIDER", "", explicit_empty_wins=True)
     ).strip()
     if not raw:
         return {
@@ -166,16 +181,16 @@ def inspect_model_provider(
     if canonical == "openai_compatible":
         from app.shared.infrastructure.providers.openai_compatible import inspect_openai_compatible
 
-        return inspect_openai_compatible(profiles=profiles, environment=env)
+        return inspect_openai_compatible(profiles=profiles, environment=env, env_prefix=prefix)
 
     if canonical == "vertex_maas":
         from app.shared.infrastructure.providers.vertex_maas import inspect_vertex_maas
 
-        return inspect_vertex_maas(profiles=profiles, environment=env)
+        return inspect_vertex_maas(profiles=profiles, environment=env, env_prefix=prefix)
 
     if canonical == "aws_bedrock":
         from app.shared.infrastructure.providers.bedrock import inspect_aws_bedrock
 
-        return inspect_aws_bedrock(profiles=profiles, environment=env)
+        return inspect_aws_bedrock(profiles=profiles, environment=env, env_prefix=prefix)
 
     raise ValueError(f"Unsupported preflight provider: {raw!r}")

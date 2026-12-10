@@ -1,24 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import DocxDeliveryCard from "../../shared-ui/DocxDeliveryCard";
-import LiveOutputsPanel from "../../shared-ui/LiveOutputsPanel";
-import LlmDiagnosticsPanel from "../../shared-ui/LlmDiagnosticsPanel";
-import ReportBlocksViewer from "../../shared-ui/ReportBlocksViewer";
+import { useEffect, useMemo, useState } from "react";
+import HitlSessionView from "../../shared-hitl/HitlSessionView";
 import {
-  exportMarketMonitorDocx,
+  createBulletinSession,
   getCacheStatus,
   getCountries,
   getCountryBaskets,
   getCountryMetadata,
-  getMarketMonitorResult,
-  getMarketMonitorStatus,
   getReportableMonths,
+  listBulletinSessions,
+  mbWorkspaceClient,
   refreshReportableMonths,
-  startMarketMonitorRun,
+  requestId,
+  validateBulletinScope,
 } from "./api";
 import BasketCard from "./BasketCard";
 import {
   additionalCommodityIds,
-  basketDefinitionTableDisplay,
   commodityCatalog,
   lockedCommodityIds,
   runCommodityNames,
@@ -26,42 +23,78 @@ import {
   scopeOverlapErrors,
 } from "./basketUi";
 import { LANGUAGE_NAMES, tUi } from "./i18n";
+import {
+  buildScopeDraftKey,
+  resolveCurrentScopePreview,
+  type ScopeDraftInputs,
+  type ValidatedScopeState,
+} from "./scopeValidation";
 import type {
   BasketConfiguration,
   CacheStatus,
   CountryMetadata,
   CountryOption,
-  MarketMonitorResult,
+  LockedBasketPreview,
+  OptionalModuleId,
+  ReportSession,
   ReportableMonthsResponse,
-  RunStatusResponse,
+  RequestedLanguage,
 } from "./types";
 
-const MODULE_OPTIONS = [
+const MODULE_OPTIONS: ReadonlyArray<{
+  id: OptionalModuleId;
+  label: string;
+}> = [
   { id: "exchange_rate", label: "Exchange rate" },
   { id: "fuel_energy", label: "Fuel & energy" },
   { id: "livestock_animal_products", label: "Livestock & animal products" },
   { id: "labour_market", label: "Labour market" },
 ];
 
-const RUN_ENDED = new Set(["completed", "failed", "interrupted"]);
+const MODULE_LABELS: Record<string, string> = Object.fromEntries(
+  MODULE_OPTIONS.map((m) => [m.id, m.label]),
+);
 
-function initialRunFromUrl(): string | null {
-  const params = new URLSearchParams(window.location.search);
-  return params.get("run") || params.get("mm_run") || null;
+const MB_REPORT_BLOCKING_REASONS: Record<string, string> = {
+  report_unit_not_current:
+    "Some sections need review. Confirm them and review the refreshed Highlights.",
+  report_summary_not_current:
+    "Review and confirm Highlights against the current report body.",
+  assembly_retry_required:
+    "A previous report assembly attempt failed. Retry report assembly above.",
+};
+
+const MB_PREPARATION_OPTIONS = {
+  stageLabels: { analysis: "Data & statistical analysis" } as const,
+  analysisActiveMessage:
+    "Analyzing monthly price series, food basket costs, and module coverage…",
+  analysisFailedMessage:
+    "Data & statistical analysis stopped due to an operation failure. Retry the failed operation below.",
+};
+
+function formatLockedBasketScope(basket: LockedBasketPreview): string {
+  if (basket.scope_type === "selected_regions") {
+    const regs =
+      basket.applicable_regions.length > 0
+        ? basket.applicable_regions
+        : basket.configured_regions;
+    return `Selected regions (${regs.join(", ") || "none"})`;
+  }
+  return "National";
 }
 
-function setUrlRunParam(runId: string | null) {
-  const url = new URL(window.location.href);
-  if (runId) url.searchParams.set("run", runId);
-  else url.searchParams.delete("run");
-  url.searchParams.delete("mm_run");
-  window.history.replaceState({}, "", url.pathname + url.search);
-}
-
-export default function PriceBulletinWorkspace() {
+export default function PriceBulletinWorkspace({
+  sessionIdFromPath = null,
+  onNavigate = (to: string) => location.assign(to),
+  onDirtyChange,
+}: {
+  sessionIdFromPath?: string | null;
+  onNavigate?: (to: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
+} = {}) {
   const [cacheStatus, setCacheStatus] = useState<CacheStatus | null>(null);
   const [countries, setCountries] = useState<CountryOption[]>([]);
-  const [loadingInit, setLoadingInit] = useState(true);
+  const [loadingInit, setLoadingInit] = useState(!sessionIdFromPath);
   const [initError, setInitError] = useState("");
 
   const [country, setCountry] = useState("");
@@ -81,25 +114,45 @@ export default function PriceBulletinWorkspace() {
   } | null>(null);
 
   const [timePeriod, setTimePeriod] = useState("");
-  const [language, setLanguage] = useState("auto");
+  const [language, setLanguage] = useState<RequestedLanguage>("auto");
   const [additionalIds, setAdditionalIds] = useState<number[]>([]);
   const [currencyCode, setCurrencyCode] = useState("USD");
-  const [enabledModules, setEnabledModules] = useState<string[]>([]);
-  const [previousReportText, setPreviousReportText] = useState("");
-  const [formErrors, setFormErrors] = useState<string[]>([]);
-  const [submitting, setSubmitting] = useState(false);
+  const [enabledModules, setEnabledModules] = useState<OptionalModuleId[]>([]);
+  const [reportTitle, setReportTitle] = useState("");
 
-  const [activeRunId, setActiveRunId] = useState<string | null>(() =>
-    initialRunFromUrl(),
-  );
-  const [runStatus, setRunStatus] = useState<RunStatusResponse | null>(null);
-  const [result, setResult] = useState<MarketMonitorResult | null>(null);
-  const [completedRunId, setCompletedRunId] = useState<string | null>(null);
+  const [validatedScope, setValidatedScope] =
+    useState<ValidatedScopeState | null>(null);
+  const [validatingScope, setValidatingScope] = useState(false);
+  const [creatingSession, setCreatingSession] = useState(false);
+  const [formErrors, setFormErrors] = useState<string[]>([]);
   const [reloadTick, setReloadTick] = useState(0);
 
-  const lastCacheVersion = useRef<string | null>(null);
+  const [savedSessions, setSavedSessions] = useState<ReportSession[]>([]);
+  const [sessionsCursor, setSessionsCursor] = useState<string | null>(null);
+  const [sessionsError, setSessionsError] = useState("");
+  const [loadingMoreSessions, setLoadingMoreSessions] = useState(false);
 
+  // Load saved bulletin sessions on setup view
   useEffect(() => {
+    if (sessionIdFromPath) return;
+    const controller = new AbortController();
+    listBulletinSessions(null, 20, controller.signal)
+      .then((res) => {
+        setSavedSessions(res.sessions ?? []);
+        setSessionsCursor(res.next_cursor ?? null);
+        setSessionsError("");
+      })
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) {
+          setSessionsError(String(err));
+        }
+      });
+    return () => controller.abort();
+  }, [sessionIdFromPath]);
+
+  // Load PriceCache status & supported countries on setup view
+  useEffect(() => {
+    if (sessionIdFromPath) return;
     const controller = new AbortController();
     setLoadingInit(true);
     setInitError("");
@@ -109,13 +162,12 @@ export default function PriceBulletinWorkspace() {
     ])
       .then(([statusResp, countriesResp]) => {
         setCacheStatus(statusResp);
-        lastCacheVersion.current = statusResp.active_version_id ?? null;
         const available = (countriesResp.countries ?? []).filter(
           (c) => c.has_data && typeof c.name === "string",
         );
         setCountries(available);
         if (available.length > 0) {
-          setCountry((prev) => prev || available[0].name);
+          setCountry((prev) => prev || available[0]!.name);
         }
         setLoadingInit(false);
       })
@@ -126,14 +178,15 @@ export default function PriceBulletinWorkspace() {
         }
       });
     return () => controller.abort();
-  }, [reloadTick]);
+  }, [sessionIdFromPath, reloadTick]);
 
   // Load country metadata and baskets whenever country or reloadTick changes
   useEffect(() => {
-    if (!country) return;
+    if (sessionIdFromPath || !country) return;
     const controller = new AbortController();
     setFormErrors([]);
     setRefreshFeedback(null);
+    setValidatedScope(null);
     Promise.all([
       getCountryMetadata(country, controller.signal),
       getCountryBaskets(country, controller.signal),
@@ -146,7 +199,9 @@ export default function PriceBulletinWorkspace() {
         );
         setSelectedRegions(allRegs);
         const countryInfo = countries.find((c) => c.name === country);
-        setCurrencyCode(countryInfo?.currency_code || "USD");
+        setCurrencyCode(
+          meta.currency?.code || countryInfo?.currency_code || "USD",
+        );
 
         const secondEnabled = basketCfg.second_basket_enabled ?? true;
         const hasSecond = secondEnabled && Boolean(basketCfg.secondary);
@@ -172,7 +227,7 @@ export default function PriceBulletinWorkspace() {
         if (!controller.signal.aborted) setFormErrors([String(err)]);
       });
     return () => controller.abort();
-  }, [country, reloadTick]);
+  }, [sessionIdFromPath, country, reloadTick]);
 
   const activePrimary = baskets?.primary ?? null;
   const secondBasketEnabled = baskets?.second_basket_enabled ?? true;
@@ -221,9 +276,9 @@ export default function PriceBulletinWorkspace() {
     [metadata, includedBaskets],
   );
 
-  // Fetch reportable months whenever basket selection or selectedRegions change
+  // Fetch reportable months via POST whenever basket selection or selectedRegions change
   useEffect(() => {
-    if (!country || !activePrimary) {
+    if (sessionIdFromPath || !country || !activePrimary) {
       setReportability(null);
       setTimePeriod("");
       return;
@@ -263,6 +318,7 @@ export default function PriceBulletinWorkspace() {
       });
     return () => controller.abort();
   }, [
+    sessionIdFromPath,
     country,
     activePrimary?.basket_version_id,
     activeSecondary?.basket_version_id,
@@ -270,55 +326,78 @@ export default function PriceBulletinWorkspace() {
     selectedRegions.join("|"),
   ]);
 
-  // Follow active run via 2s polling
-  useEffect(() => {
-    if (!activeRunId) return;
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const controller = new AbortController();
+  const currentScopeInputs = useMemo<ScopeDraftInputs>(
+    () => ({
+      country,
+      primaryBasketVersionId: activePrimary?.basket_version_id ?? null,
+      includeSecondaryBasket: effectiveIncludeSecondary,
+      secondaryBasketVersionId:
+        effectiveIncludeSecondary && activeSecondary
+          ? activeSecondary.basket_version_id
+          : null,
+      admin1List: selectedRegions,
+      timePeriod,
+      language,
+      currencyCode,
+      additionalCommodityIds: additionalIds,
+      enabledModules,
+    }),
+    [
+      country,
+      activePrimary?.basket_version_id,
+      effectiveIncludeSecondary,
+      activeSecondary?.basket_version_id,
+      selectedRegions,
+      timePeriod,
+      language,
+      currencyCode,
+      additionalIds,
+      enabledModules,
+    ],
+  );
 
-    async function poll() {
-      if (!activeRunId) return;
-      try {
-        const status = await getMarketMonitorStatus(
-          activeRunId,
-          controller.signal,
-        );
-        if (!alive) return;
-        setRunStatus(status);
-        if (!RUN_ENDED.has(status.status)) {
-          timer = setTimeout(() => void poll(), 2000);
-          return;
-        }
-        if (status.status === "completed") {
-          const finalResult = await getMarketMonitorResult(
-            activeRunId,
-            controller.signal,
-          );
-          if (!alive) return;
-          setResult(finalResult);
-          setCompletedRunId(activeRunId);
-        }
-        setActiveRunId(null);
-        // Next report iteration resets secondary inclusion to default true
-        if (activeSecondary) setIncludeSecondary(true);
-      } catch (err) {
-        if (!alive || controller.signal.aborted) return;
-        setFormErrors([String(err)]);
-        timer = setTimeout(() => void poll(), 3000);
-      }
-    }
+  // Synchronously invalidates the preview the instant any scope input changes
+  const scopePreview = useMemo(
+    () => resolveCurrentScopePreview(validatedScope, currentScopeInputs),
+    [validatedScope, currentScopeInputs],
+  );
 
-    void poll();
-    return () => {
-      alive = false;
-      controller.abort();
-      if (timer) clearTimeout(timer);
-    };
-  }, [activeRunId]);
+  if (sessionIdFromPath) {
+    return (
+      <HitlSessionView
+        sessionId={sessionIdFromPath}
+        client={mbWorkspaceClient}
+        startDraftPath="/drafting/start"
+        isFullReview={() => true}
+        supportsContinuePreparation={false}
+        supportsSliceContinue={false}
+        preparationHeaderTitle="Preparing market bulletin workspace"
+        preparationProgressOptions={MB_PREPARATION_OPTIONS}
+        draftingCardMessage="Drafting section prose from frozen price series, food basket statistics, charts, and cited external sources. Confirmed sections are safely saved."
+        coverageCaption="Data coverage"
+        figureAltFallback="market values"
+        reportBlockingReasonOverrides={MB_REPORT_BLOCKING_REASONS}
+        renderSessionMeta={(session) =>
+          session ? (
+            <p>
+              {session.country} ({session.iso3}) · {session.time_period} ·{" "}
+              <span className="badge badge-ready">
+                {LANGUAGE_NAMES[session.language] ??
+                  session.language.toUpperCase()}
+              </span>{" "}
+              · {session.currency_code} · Context window:{" "}
+              {session.retrieval_period.start} – {session.retrieval_period.end}
+            </p>
+          ) : null
+        }
+        onDirtyChange={onDirtyChange}
+      />
+    );
+  }
 
   async function handleBasketChanged(message: string) {
     setFlash(message);
+    setValidatedScope(null);
     const updated = await getCountryBaskets(country);
     setBaskets(updated);
     if (updated.secondary && (updated.second_basket_enabled ?? true)) {
@@ -330,6 +409,7 @@ export default function PriceBulletinWorkspace() {
     if (!country || !activePrimary) return;
     setRefreshBusy(true);
     setRefreshFeedback(null);
+    setValidatedScope(null);
     const selection = {
       primary_basket_version_id: activePrimary.basket_version_id,
       include_secondary_basket: effectiveIncludeSecondary,
@@ -376,58 +456,130 @@ export default function PriceBulletinWorkspace() {
     }
   }
 
-  async function handleRunSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!country || !activePrimary || !metadata) return;
+  async function handleValidateScope(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (!country || !activePrimary || !metadata || !timePeriod) return;
     setFlash("");
     const overlapErrs = scopeOverlapErrors(includedBaskets, {
       reportRegions: selectedRegions,
       availableRegions: metadata.regions ?? [],
     });
     if (overlapErrs.length > 0) {
+      setValidatedScope(null);
       setFormErrors(overlapErrs);
       return;
     }
     setFormErrors([]);
-    setSubmitting(true);
+    setValidatedScope(null);
+    setValidatingScope(true);
+    const keyAtSubmit = buildScopeDraftKey(currentScopeInputs);
     try {
       const commodityList = runCommodityNames(metadata.commodities, {
         includedBaskets,
         additionalIds,
       });
-      const started = await startMarketMonitorRun({
+      const preview = await validateBulletinScope({
+        request_id: requestId(),
         country,
         time_period: timePeriod,
         language,
-        commodity_list: commodityList,
-        admin1_list: selectedRegions,
-        currency_code: currencyCode,
-        enabled_modules: enabledModules,
-        previous_report_text: previousReportText,
-        use_mock_data: false,
+        currency_code: currencyCode.trim() || null,
         primary_basket_version_id: activePrimary.basket_version_id,
         include_secondary_basket: effectiveIncludeSecondary,
         secondary_basket_version_id:
           effectiveIncludeSecondary && activeSecondary
             ? activeSecondary.basket_version_id
             : null,
+        admin1_list: selectedRegions,
+        additional_commodity_ids: additionalIds,
+        commodity_list: commodityList,
+        enabled_modules: enabledModules,
       });
-      setResult(null);
-      setCompletedRunId(null);
-      setRunStatus({
-        run_id: started.run_id,
-        status: "pending",
-        progress_pct: 0,
-      });
-      setUrlRunParam(started.run_id);
-      setActiveRunId(started.run_id);
+      setValidatedScope({ key: keyAtSubmit, preview });
     } catch (err) {
-      // Rejected submission preserves current includeSecondary choice
       setFormErrors([String(err)]);
     } finally {
-      setSubmitting(false);
+      setValidatingScope(false);
     }
   }
+
+  async function handleCreateSession() {
+    if (!scopePreview?.valid) return;
+    setFormErrors([]);
+    setCreatingSession(true);
+    try {
+      const accepted = await createBulletinSession({
+        request_id: requestId(),
+        validated_scope_id: scopePreview.validation_id,
+        scope_sha256: scopePreview.scope_sha256,
+        report_title: reportTitle.trim() || null,
+      });
+      onNavigate(`/price-bulletin/sessions/${accepted.session_id}`);
+    } catch (err) {
+      setFormErrors([String(err)]);
+    } finally {
+      setCreatingSession(false);
+    }
+  }
+
+  async function handleLoadMoreSessions() {
+    if (!sessionsCursor || loadingMoreSessions) return;
+    setLoadingMoreSessions(true);
+    try {
+      const res = await listBulletinSessions(sessionsCursor, 20);
+      setSavedSessions((prev) => [...prev, ...(res.sessions ?? [])]);
+      setSessionsCursor(res.next_cursor ?? null);
+      setSessionsError("");
+    } catch (err) {
+      setSessionsError(String(err));
+    } finally {
+      setLoadingMoreSessions(false);
+    }
+  }
+
+  const savedSessionsSection = (
+    <section className="panel stack" aria-label="Saved bulletin sessions">
+      <h3>Saved bulletin sessions</h3>
+      {sessionsError && <p role="alert">{sessionsError}</p>}
+      {savedSessions.length === 0 ? (
+        <p>No saved bulletin sessions yet.</p>
+      ) : (
+        <div className="stack">
+          {savedSessions.map((s) => (
+            <div key={s.session_id} className="saved-session-row">
+              <a
+                href={`/price-bulletin/sessions/${s.session_id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate(`/price-bulletin/sessions/${s.session_id}`);
+                }}
+              >
+                {s.report_title ?? `${s.country} · ${s.time_period}`}
+              </a>
+              <div className="saved-session-meta">
+                <span className="badge">{s.language.toUpperCase()}</span>
+                <span>
+                  {s.country} ({s.iso3}) · {s.time_period}
+                </span>
+                <span>· {s.status.replaceAll("_", " ")}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {sessionsCursor && (
+        <div className="actions">
+          <button
+            type="button"
+            disabled={loadingMoreSessions}
+            onClick={() => void handleLoadMoreSessions()}
+          >
+            {loadingMoreSessions ? "Loading sessions…" : "Load more sessions"}
+          </button>
+        </div>
+      )}
+    </section>
+  );
 
   if (loadingInit) {
     return (
@@ -439,23 +591,32 @@ export default function PriceBulletinWorkspace() {
 
   if (initError) {
     return (
-      <section className="panel">
-        <p role="alert">Could not reach Market Monitor backend: {initError}</p>
-      </section>
+      <div className="stack">
+        <section className="panel">
+          <p role="alert">
+            Could not reach Market Bulletin backend: {initError}
+          </p>
+        </section>
+        {savedSessionsSection}
+      </div>
     );
   }
 
   if (!cacheStatus?.has_active_cache || countries.length === 0) {
     return (
-      <section className="panel">
-        <div className="warning-box">
-          No active Price Cache data is currently available. Populate or refresh
-          the Price Cache before generating a bulletin.
-        </div>
-      </section>
+      <div className="stack">
+        <section className="panel">
+          <div className="warning-box">
+            No active Price Cache data is currently available. Populate or
+            refresh the Price Cache before generating a bulletin.
+          </div>
+        </section>
+        {savedSessionsSection}
+      </div>
     );
   }
 
+  const busy = validatingScope || creatingSession || refreshBusy;
   const months = reportability?.reportable_months ?? [];
   const latestPrimary = reportability?.latest_primary_reportable_month;
   const latestJoint = reportability?.latest_joint_reportable_month;
@@ -467,8 +628,6 @@ export default function PriceBulletinWorkspace() {
     latestPrimary &&
     (!latestJoint || latestJoint < latestPrimary);
 
-  const resultLang = result?.language || "en";
-
   return (
     <div className="stack">
       <section className="panel stack" aria-label="Country selection">
@@ -477,7 +636,11 @@ export default function PriceBulletinWorkspace() {
           <select
             id="mm-country"
             value={country}
-            onChange={(e) => setCountry(e.target.value)}
+            disabled={busy}
+            onChange={(e) => {
+              setValidatedScope(null);
+              setCountry(e.target.value);
+            }}
           >
             {countries.map((c) => (
               <option key={c.name} value={c.name}>
@@ -516,15 +679,16 @@ export default function PriceBulletinWorkspace() {
           ) : (
             <div className="notice">
               Second-basket configuration and selection are temporarily
-              disabled. Primary-only reports remain available.
+              disabled. Primary-only bulletins remain available.
             </div>
           )}
 
           <section
             className="panel stack"
-            aria-label="Report scope and generation"
+            aria-label="Bulletin scope and session setup"
+            aria-busy={busy}
           >
-            <h3>Report scope &amp; reportable months</h3>
+            <h3>Bulletin scope &amp; reportable months</h3>
 
             {activeSecondary && (
               <div>
@@ -532,7 +696,11 @@ export default function PriceBulletinWorkspace() {
                   <input
                     type="checkbox"
                     checked={includeSecondary}
-                    onChange={(e) => setIncludeSecondary(e.target.checked)}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setValidatedScope(null);
+                      setIncludeSecondary(e.target.checked);
+                    }}
                   />
                   Include {activeSecondary.basket_name || "second basket"} in
                   this report
@@ -552,8 +720,8 @@ export default function PriceBulletinWorkspace() {
             <div className="field">
               <span className="field-label">Regions (Admin1)</span>
               <p className="field-hint">
-                Run regions are independent from each basket&apos;s configured
-                scope and affect regional-basket eligibility.
+                Bulletin regions are independent from each basket&apos;s
+                configured scope and affect regional-basket eligibility.
               </p>
               <div
                 className="chip-selector"
@@ -570,13 +738,15 @@ export default function PriceBulletinWorkspace() {
                       <input
                         type="checkbox"
                         checked={checked}
-                        onChange={(e) =>
+                        disabled={busy}
+                        onChange={(e) => {
+                          setValidatedScope(null);
                           setSelectedRegions((prev) =>
                             e.target.checked
                               ? [...prev, reg]
                               : prev.filter((item) => item !== reg),
-                          )
-                        }
+                          );
+                        }}
                       />
                       {reg}
                     </label>
@@ -607,7 +777,7 @@ export default function PriceBulletinWorkspace() {
             <div className="actions">
               <button
                 type="button"
-                disabled={!activePrimary || refreshBusy}
+                disabled={!activePrimary || busy}
                 onClick={() => void handleRefreshDatabridges()}
               >
                 {refreshBusy
@@ -637,7 +807,7 @@ export default function PriceBulletinWorkspace() {
 
             {!activePrimary ? (
               <div className="notice">
-                Report generation is disabled until the primary food basket is
+                Scope validation is disabled until the primary food basket is
                 published.
               </div>
             ) : months.length === 0 ? (
@@ -651,7 +821,10 @@ export default function PriceBulletinWorkspace() {
                 )}
               </div>
             ) : (
-              <form className="stack" onSubmit={(e) => void handleRunSubmit(e)}>
+              <form
+                className="stack"
+                onSubmit={(e) => void handleValidateScope(e)}
+              >
                 <div className="form-grid">
                   <div className="field">
                     <label htmlFor="mm-time-period">
@@ -660,7 +833,11 @@ export default function PriceBulletinWorkspace() {
                     <select
                       id="mm-time-period"
                       value={timePeriod}
-                      onChange={(e) => setTimePeriod(e.target.value)}
+                      disabled={busy}
+                      onChange={(e) => {
+                        setValidatedScope(null);
+                        setTimePeriod(e.target.value);
+                      }}
                     >
                       {months.map((m) => (
                         <option key={m} value={m}>
@@ -677,7 +854,11 @@ export default function PriceBulletinWorkspace() {
                     <select
                       id="mm-language"
                       value={language}
-                      onChange={(e) => setLanguage(e.target.value)}
+                      disabled={busy}
+                      onChange={(e) => {
+                        setValidatedScope(null);
+                        setLanguage(e.target.value as RequestedLanguage);
+                      }}
                     >
                       {(["auto", "en", "fr", "es"] as const).map((code) => (
                         <option key={code} value={code}>
@@ -692,14 +873,18 @@ export default function PriceBulletinWorkspace() {
                     <input
                       id="mm-currency"
                       value={currencyCode}
-                      onChange={(e) => setCurrencyCode(e.target.value)}
+                      disabled={busy}
+                      onChange={(e) => {
+                        setValidatedScope(null);
+                        setCurrencyCode(e.target.value);
+                      }}
                     />
                   </div>
                 </div>
 
                 {lockedNames.length > 0 && (
                   <p className="field-hint">
-                    Included basket commodities are locked into this run:{" "}
+                    Included basket commodities are locked into this bulletin:{" "}
                     {lockedNames.join(", ")}
                   </p>
                 )}
@@ -727,13 +912,15 @@ export default function PriceBulletinWorkspace() {
                           <input
                             type="checkbox"
                             checked={checked}
-                            onChange={(e) =>
+                            disabled={busy}
+                            onChange={(e) => {
+                              setValidatedScope(null);
                               setAdditionalIds((prev) =>
                                 e.target.checked
                                   ? [...prev, id]
                                   : prev.filter((x) => x !== id),
-                              )
-                            }
+                              );
+                            }}
                           />
                           {name}
                         </label>
@@ -759,13 +946,15 @@ export default function PriceBulletinWorkspace() {
                           <input
                             type="checkbox"
                             checked={checked}
-                            onChange={(e) =>
+                            disabled={busy}
+                            onChange={(e) => {
+                              setValidatedScope(null);
                               setEnabledModules((prev) =>
                                 e.target.checked
                                   ? [...prev, mod.id]
                                   : prev.filter((x) => x !== mod.id),
-                              )
-                            }
+                              );
+                            }}
                           />
                           {mod.label}
                         </label>
@@ -775,13 +964,14 @@ export default function PriceBulletinWorkspace() {
                 </div>
 
                 <div className="field">
-                  <label htmlFor="mm-prev-report">
-                    Previous Report Text (optional)
-                  </label>
-                  <textarea
-                    id="mm-prev-report"
-                    value={previousReportText}
-                    onChange={(e) => setPreviousReportText(e.target.value)}
+                  <label htmlFor="mb-report-title">Report title</label>
+                  <input
+                    id="mb-report-title"
+                    maxLength={200}
+                    value={reportTitle}
+                    disabled={busy}
+                    placeholder="Optional custom bulletin title"
+                    onChange={(e) => setReportTitle(e.target.value)}
                   />
                 </div>
 
@@ -791,13 +981,207 @@ export default function PriceBulletinWorkspace() {
                   </p>
                 ))}
 
+                {validatingScope ? (
+                  <div
+                    className="notice validation-notice"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <div className="validation-notice-header">
+                      <span className="spinner" aria-hidden="true" />
+                      <strong>
+                        Validating bulletin scope for {country} ({timePeriod})
+                      </strong>
+                    </div>
+                    <p>
+                      Verifying reference-month price coverage, locking basket
+                      versions, checking optional module eligibility, and
+                      freezing the market dataset.
+                    </p>
+                    <div className="progress-track" aria-hidden="true">
+                      <div className="progress-fill progress-indeterminate" />
+                    </div>
+                  </div>
+                ) : (
+                  <p role="status">
+                    {!scopePreview
+                      ? "Validate bulletin scope to verify price coverage and enable Create session."
+                      : scopePreview.valid
+                        ? "Bulletin scope validated. You can now create the session."
+                        : "Correct the bulletin scope and validate again to continue."}
+                  </p>
+                )}
+
+                {scopePreview && (
+                  <section
+                    className="scope-preview-card stack"
+                    aria-label="Validated bulletin scope"
+                  >
+                    <div>
+                      <h4>
+                        {scopePreview.valid
+                          ? "Validated bulletin scope"
+                          : "Bulletin scope needs correction"}
+                      </h4>
+                      <p>
+                        <strong>
+                          {scopePreview.country} ({scopePreview.iso3})
+                        </strong>{" "}
+                        · {scopePreview.time_period} ·{" "}
+                        <span>
+                          {LANGUAGE_NAMES[scopePreview.resolved_language] ??
+                            scopePreview.resolved_language}
+                          {scopePreview.requested_language === "auto"
+                            ? " (automatic country default)"
+                            : ""}
+                        </span>{" "}
+                        · {scopePreview.currency_code}
+                        {scopePreview.currency_name
+                          ? ` (${scopePreview.currency_name})`
+                          : ""}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="field-hint">
+                        <strong>Primary basket:</strong>{" "}
+                        {scopePreview.primary_basket.basket_name} · v
+                        {scopePreview.primary_basket.version_number} ·{" "}
+                        {formatLockedBasketScope(scopePreview.primary_basket)} —{" "}
+                        {scopePreview.primary_basket.component_names.join(", ")}
+                      </p>
+                      {scopePreview.secondary_basket_included &&
+                        scopePreview.secondary_basket && (
+                          <p className="field-hint">
+                            <strong>Second basket:</strong>{" "}
+                            {scopePreview.secondary_basket.basket_name} · v
+                            {scopePreview.secondary_basket.version_number} ·{" "}
+                            {formatLockedBasketScope(
+                              scopePreview.secondary_basket,
+                            )}{" "}
+                            —{" "}
+                            {scopePreview.secondary_basket.component_names.join(
+                              ", ",
+                            )}
+                          </p>
+                        )}
+                      {scopePreview.resolved_commodity_names.length > 0 && (
+                        <p className="field-hint">
+                          <strong>Resolved commodities:</strong>{" "}
+                          {scopePreview.resolved_commodity_names.join(", ")}
+                        </p>
+                      )}
+                      <p className="field-hint">
+                        <strong>Price coverage window:</strong>{" "}
+                        {scopePreview.price_gap_summary.window_start} –{" "}
+                        {scopePreview.price_gap_summary.window_end} (reference
+                        month {scopePreview.price_gap_summary.reference_month}
+                        {scopePreview.price_gap_summary.backfill_attempted
+                          ? ` · DataBridges backfill fetched ${scopePreview.price_gap_summary.backfill_rows_fetched} row(s)`
+                          : ""}
+                        )
+                        {scopePreview.price_gap_summary.soft_gap_commodities
+                          .length > 0
+                          ? ` · Soft historical gaps: ${scopePreview.price_gap_summary.soft_gap_commodities.join(", ")}`
+                          : ""}
+                      </p>
+                    </div>
+
+                    {scopePreview.module_evaluations.length > 0 && (
+                      <div>
+                        <span className="field-label">
+                          Optional module eligibility
+                        </span>
+                        <ul className="module-eval-list">
+                          {scopePreview.module_evaluations.map((ev) => (
+                            <li key={ev.module_id} className="module-eval-item">
+                              <strong>
+                                {MODULE_LABELS[ev.module_id] ?? ev.module_id}
+                              </strong>
+                              <span
+                                className={`badge ${
+                                  ev.status === "eligible"
+                                    ? "badge-ready"
+                                    : ev.status === "not_applicable"
+                                      ? "badge-warn"
+                                      : "badge-muted"
+                                }`}
+                              >
+                                {ev.status === "eligible"
+                                  ? "Eligible"
+                                  : ev.status === "not_applicable"
+                                    ? "Not applicable"
+                                    : "Disabled"}
+                              </span>
+                              {ev.source && (
+                                <span className="field-hint">
+                                  Source: {ev.source}
+                                </span>
+                              )}
+                              {(ev.limitation || ev.reason_code) && (
+                                <span className="field-hint">
+                                  {ev.limitation ?? ev.reason_code}
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {(() => {
+                      const shownInModules = new Set(
+                        scopePreview.module_evaluations
+                          .map((ev) => (ev.limitation ?? "").trim())
+                          .filter(Boolean),
+                      );
+                      const extraMessages: string[] = [];
+                      for (const msg of [
+                        ...scopePreview.warnings.map((w) => w.message),
+                        ...scopePreview.limitations,
+                      ]) {
+                        const trimmed = msg.trim();
+                        if (
+                          trimmed &&
+                          !shownInModules.has(trimmed) &&
+                          !extraMessages.includes(trimmed)
+                        ) {
+                          extraMessages.push(trimmed);
+                        }
+                      }
+                      return extraMessages.map((msg, idx) => (
+                        <p key={`extra-${idx}`} className="limitation">
+                          {msg}
+                        </p>
+                      ));
+                    })()}
+                  </section>
+                )}
+
                 <div className="actions">
                   <button
                     type="submit"
-                    className="primary"
-                    disabled={submitting || Boolean(activeRunId)}
+                    disabled={busy || !activePrimary || !timePeriod}
                   >
-                    {submitting ? "Starting…" : "Run"}
+                    Validate bulletin scope
+                  </button>
+                  <button
+                    type="button"
+                    className="primary button-with-spinner"
+                    disabled={busy || !scopePreview?.valid}
+                    onClick={() => void handleCreateSession()}
+                  >
+                    {creatingSession ? (
+                      <>
+                        <span
+                          className="spinner spinner-light"
+                          aria-hidden="true"
+                        />
+                        Creating session…
+                      </>
+                    ) : (
+                      "Create session"
+                    )}
                   </button>
                 </div>
               </form>
@@ -806,162 +1190,7 @@ export default function PriceBulletinWorkspace() {
         </>
       )}
 
-      {runStatus &&
-        (activeRunId || (runStatus.status !== "completed" && !result)) && (
-          <section className="panel stack" aria-label="Report run progress">
-            <div className="metrics-row">
-              <div className="metric-box">
-                <small>Status</small>
-                <strong>{runStatus.status}</strong>
-              </div>
-              <div className="metric-box">
-                <small>Node</small>
-                <strong>{runStatus.current_node || "—"}</strong>
-              </div>
-              <div className="metric-box">
-                <small>Progress</small>
-                <strong>
-                  {Math.min(Math.max(runStatus.progress_pct ?? 0, 0), 100)}%
-                </strong>
-              </div>
-            </div>
-            <div className="progress-track">
-              <div
-                className="progress-fill"
-                style={{
-                  width: `${Math.min(Math.max(runStatus.progress_pct ?? 0, 0), 100)}%`,
-                }}
-              />
-            </div>
-            {runStatus.error && <p role="alert">{runStatus.error}</p>}
-            {Array.isArray(runStatus.warnings) &&
-              runStatus.warnings.length > 0 && (
-                <details>
-                  <summary>Warnings ({runStatus.warnings.length})</summary>
-                  <ul>
-                    {runStatus.warnings.map((w, idx) => (
-                      <li key={idx}>{w}</li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-            <LlmDiagnosticsPanel
-              diagnostics={runStatus.metadata?.llm_diagnostics}
-              live={Boolean(activeRunId)}
-            />
-            <LiveOutputsPanel
-              liveOutputs={runStatus.metadata?.live_outputs}
-              enableDownloads={!activeRunId}
-            />
-          </section>
-        )}
-
-      {result && completedRunId && (
-        <DocxDeliveryCard
-          runId={completedRunId}
-          fileName={`market-monitor-${completedRunId}.docx`}
-          fetchDocx={() => exportMarketMonitorDocx(completedRunId)}
-          labels={{
-            ready: tUi(resultLang, "ui.report_ready"),
-            readyCaption: tUi(resultLang, "ui.report_ready_caption"),
-            preparing: tUi(resultLang, "ui.preparing_docx"),
-            download: tUi(resultLang, "ui.download_report"),
-            view: tUi(resultLang, "ui.view_report"),
-            hide: tUi(resultLang, "ui.hide_report"),
-            technical: tUi(resultLang, "ui.technical_details"),
-            exportError: tUi(resultLang, "ui.export_error"),
-            retry: tUi(resultLang, "ui.retry_export"),
-          }}
-          renderPreview={() => (
-            <ReportBlocksViewer
-              blocks={result.report_blocks}
-              visualizations={result.visualizations}
-              tableRenderers={{
-                basket_definitions: (meta) => {
-                  const table = basketDefinitionTableDisplay(meta);
-                  if (!table) return <pre>{JSON.stringify(meta, null, 2)}</pre>;
-                  return (
-                    <div className="data-table-wrap">
-                      <table className="data-table">
-                        <thead>
-                          <tr>
-                            {table.headers.map((h, i) => (
-                              <th key={i}>{h}</th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {table.rows.map((r, rIdx) => (
-                            <tr key={rIdx}>
-                              {r.map((c, cIdx) => (
-                                <td key={cIdx}>{c}</td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  );
-                },
-              }}
-            />
-          )}
-          renderTechnicalDetails={() => (
-            <div className="stack">
-              <div className="metrics-row">
-                <div className="metric-box">
-                  <small>Run ID</small>
-                  <strong>{completedRunId}</strong>
-                </div>
-                <div className="metric-box">
-                  <small>Country</small>
-                  <strong>{result.country}</strong>
-                </div>
-                <div className="metric-box">
-                  <small>Time period</small>
-                  <strong>{result.time_period}</strong>
-                </div>
-                <div className="metric-box">
-                  <small>Language</small>
-                  <strong>{LANGUAGE_NAMES[resultLang] || resultLang}</strong>
-                </div>
-              </div>
-              <LlmDiagnosticsPanel diagnostics={result.llm_diagnostics} />
-              {Array.isArray(result.warnings) && result.warnings.length > 0 && (
-                <div>
-                  <h4>{tUi(resultLang, "ui.warnings")}</h4>
-                  {result.warnings.map((w, idx) => (
-                    <div key={idx} className="warning-box">
-                      {w}
-                    </div>
-                  ))}
-                </div>
-              )}
-              {result.qa_review?.flags && result.qa_review.flags.length > 0 && (
-                <div>
-                  <h4>{tUi(resultLang, "ui.qa_review")}</h4>
-                  <p className="field-hint">
-                    Status: {result.qa_review.status || "recorded"} · Correction
-                    attempts: {result.qa_review.correction_attempts ?? 0}
-                  </p>
-                  {result.qa_review.flags.map((flag, idx) => (
-                    <div key={idx} className="warning-box">
-                      [{flag.section || "GLOBAL"} · {flag.severity || "medium"}]{" "}
-                      {flag.details || flag.claim || ""}
-                    </div>
-                  ))}
-                </div>
-              )}
-              {result.data_statistics && (
-                <details>
-                  <summary>{tUi(resultLang, "ui.data_statistics")}</summary>
-                  <pre>{JSON.stringify(result.data_statistics, null, 2)}</pre>
-                </details>
-              )}
-            </div>
-          )}
-        />
-      )}
+      {savedSessionsSection}
     </div>
   );
 }

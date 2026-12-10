@@ -33,7 +33,10 @@ def preflight():
     load_environment()
     settings = Settings.from_environment()
     selected = os.environ.get("MFI_MODEL_PROVIDER", "").strip()
+    mb_selected = os.environ.get("MB_MODEL_PROVIDER", "").strip() or selected
     valid_provider = selected in REGISTERED_PROVIDERS
+    mb_enabled = os.environ.get("MB_ENABLED", "true").strip().lower() == "true"
+    mb_valid_provider = (not mb_enabled) or (mb_selected in REGISTERED_PROVIDERS)
     checks = {
         "mode": settings.mode,
         "source_credentials_present": {
@@ -41,6 +44,7 @@ def preflight():
             for name in ("SEERIST_API_KEY", "RELIEFWEB_APPNAME")
         },
         "model_provider": selected or None,
+        "mb_model_provider": mb_selected or None,
         "real_model_selected": valid_provider,
         "model_selection_error": (
             None
@@ -71,6 +75,7 @@ def preflight():
         settings.mode == "local"
         and all(checks["source_credentials_present"].values())
         and checks["real_model_selected"]
+        and mb_valid_provider
         and checks["frontend_dependencies_present"]
         and bool(checks["provider"].get("ready"))
     )
@@ -118,11 +123,14 @@ def main():
             "Existing data requires explicit --resume; nothing was overwritten"
         )
     data.mkdir(parents=True, exist_ok=args.resume)
+    mfi_enabled = os.environ.get("MFI_ENABLED", "true").strip().lower() or "true"
+    mb_enabled = os.environ.get("MB_ENABLED", "true").strip().lower() or "true"
     environment = {
         **os.environ,
         "PYTHONPATH": str(BACKEND),
         "PYTHONUTF8": "1",
-        "MFI_ENABLED": "true",
+        "MFI_ENABLED": mfi_enabled,
+        "MB_ENABLED": mb_enabled,
         "LOCAL_MODE": "true",
         "LOCAL_DATA_DIR": str(data),
         "FRONTEND_ORIGIN": f"http://127.0.0.1:{args.frontend_port}",
@@ -186,12 +194,19 @@ def main():
             "frontend": args.frontend_port,
         }
         write_json(root / "processes.json", receipt)
+        readiness_urls = [
+            f"http://127.0.0.1:{args.api_port}/api/v1/health"
+            if mfi_enabled == "true"
+            else f"http://127.0.0.1:{args.api_port}/health"
+        ]
+        if mb_enabled == "true":
+            readiness_urls.append(
+                f"http://127.0.0.1:{args.api_port}/api/v1/market-bulletin/health"
+            )
+        readiness_urls.append(f"http://127.0.0.1:{args.frontend_port}")
         wait_ready(
             processes,
-            [
-                f"http://127.0.0.1:{args.api_port}/api/v1/health",
-                f"http://127.0.0.1:{args.frontend_port}",
-            ],
+            readiness_urls,
             ready,
         )
         write_json(root / "ready.json", {**receipt, "status": "ready"})

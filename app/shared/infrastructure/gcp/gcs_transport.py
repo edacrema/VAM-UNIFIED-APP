@@ -11,12 +11,18 @@ import httpx
 
 from app.shared.persistence.ports import StorageError
 
+_ALLOWED_PREFIX_RE = re.compile(
+    r"(?:phase5|mfi|market-bulletin|seasonal-outlook)/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)?"
+)
+
 
 class GCSJsonTransport:
     def __init__(self, bucket, prefix, token_provider, *, client=None):
         if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]", bucket):
             raise ValueError("Explicit GCS bucket required")
-        if not re.fullmatch(r"phase5/[a-zA-Z0-9_-]+", prefix) or not callable(token_provider):
+        if not isinstance(prefix, str) or not _ALLOWED_PREFIX_RE.fullmatch(prefix) or not callable(
+            token_provider
+        ):
             raise ValueError("Explicit synthetic prefix and token provider required")
         self.bucket, self.prefix, self.token_provider = bucket, prefix, token_provider
         self.client = client or httpx.Client(

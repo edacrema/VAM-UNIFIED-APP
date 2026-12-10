@@ -1,0 +1,5 @@
+SECTION GUIDANCE — LABOUR MARKET (`labour_market`):
+- Write one concise analytical paragraph (3–4 sentences, no heading, no bullet list) covering ONLY the wage, availability, and purchasing-power series present in `quantitative_evidence`.
+- Lead with the casual/unskilled daily wage where available (otherwise the primary daily wage), including unit and MoM/YoY changes, and mention skilled wage only if present. Mention labour availability ONLY when it is non-null in the module payload.
+- When `purchasing_power` is present, state how many `kg` of the linked primary-basket staple one day's wage can buy and whether purchasing power improved or eroded. Purchasing power is tied strictly to the linked primary-basket staple in `basket_relevance.primary_staple_link`; NEVER infer, calculate, or mention secondary-basket purchasing power.
+- Explain wage and purchasing-power movements using supported full-text sources with structured `Citation` AST atoms (agricultural/harvest cycle, seasonal labour demand, displacement, or macroeconomic conditions), hedging cautiously when no direct source evidence exists.

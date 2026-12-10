@@ -1,0 +1,5 @@
+CONSIGNES DE SECTION — POINTS SAILLANTS REGIONAUX (`regional_highlights`) :
+- Analysez les disparites infranationales (Admin1) de cout des paniers alimentaires, les classements regionaux, les ex aequo et les ecarts (`regional_statistics` et `regional_rankings` dans `basket_context`), en environ 150 a 260 mots lorsque les donnees le justifient.
+- Presentez d'abord la distribution regionale du panier principal, puis separement celle du panier secondaire lorsque `secondary_included` vaut `true`, en nommant explicitement chaque panier et en respectant la portee `selected_regions` par rapport a `national`.
+- Ne comparez jamais les couts absolus entre le panier principal et le panier secondaire et ne laissez jamais entendre qu'un panier `selected_regions` represente une moyenne nationale.
+- Integrez les explications contextuelles infranationales etayees (acces/securite locale, axes de transport, commerce transfrontalier ou offre regionale) avec des atomes AST `Citation` uniquement lorsque les sources couvrent cette geographie precise ; sinon, exposez les ecarts quantitatifs sans inventer de causes locales.

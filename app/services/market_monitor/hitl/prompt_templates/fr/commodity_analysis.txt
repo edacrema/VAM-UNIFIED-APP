@@ -1,0 +1,5 @@
+CONSIGNES DE SECTION — ANALYSE DES PRODUITS (`commodity_analysis`) :
+- Analysez les evolutions des prix des produits regroupees de maniere coherente par categorie (`categories` et `commodities` dans `quantitative_evidence`), en environ 200 a 350 mots selon le nombre de produits.
+- Indiquez avec exactitude les prix actuels, les unites, les variations mensuelles (`mom_change_pct`), annuelles (`yoy_change_pct`) et les comparaisons historiques sur 5 ans (`five_year`) lorsqu'elles sont disponibles.
+- Signalez avec precision l'appartenance aux paniers principal et secondaire via `is_primary_basket_component` et `is_secondary_basket_component` ; traitez les parts de cout strictement comme une composition du cout du mois cible et jamais comme la preuve causale d'une variation mensuelle ou annuelle.
+- Integrez les facteurs contextuels etayes (saisonnalite des recoltes/soudure, importations/flux commerciaux, transport, aleas climatiques ou acces aux marches) issus des sources en texte integral au moyen d'atomes AST `Citation`. Ne repetez pas les avertissements methodologiques globaux et n'emettez aucun marqueur de graphique.

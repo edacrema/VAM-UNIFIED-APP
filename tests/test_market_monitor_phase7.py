@@ -80,6 +80,12 @@ def _api_client() -> TestClient:
     return TestClient(app)
 
 
+def _prefixed_api_client() -> TestClient:
+    app = FastAPI()
+    app.include_router(router.router, prefix="/market-monitor")
+    return TestClient(app)
+
+
 def _generation_result(**kwargs):
     return {
         "run_id": "phase7-run",
@@ -184,7 +190,8 @@ def test_configuration_exposes_flag_and_secondary_mutations_are_gated(monkeypatc
 def test_fastapi_and_unified_host_return_matching_disabled_errors_and_service_info(monkeypatch):
     monkeypatch.setenv(SECOND_BASKET_FEATURE_ENV, "false")
     client = _api_client()
-    host = TestClient(main.app)
+    host = _prefixed_api_client()
+    assert TestClient(main.app).get("/market-monitor/info").status_code == 410
 
     api = client.post(
         "/generate",
@@ -230,7 +237,7 @@ def test_fastapi_and_unified_host_return_matching_disabled_errors_and_service_in
 def test_primary_only_generation_and_reportability_remain_available_when_disabled(monkeypatch):
     monkeypatch.setenv(SECOND_BASKET_FEATURE_ENV, "false")
     captured = []
-    host = TestClient(main.app)
+    host = _prefixed_api_client()
 
     def fake_resolve(_country, **kwargs):
         captured.append(kwargs)
@@ -279,7 +286,7 @@ def test_accepted_async_run_continues_after_gate_is_disabled(monkeypatch):
 
     monkeypatch.setattr(router, "resolve_baskets_for_report", fake_resolve)
     monkeypatch.setattr(router, "run_report_generation", _generation_result)
-    response = TestClient(main.app).post(
+    response = _prefixed_api_client().post(
         "/market-monitor/generate-async", json={"country": "South Sudan", "time_period": "2025-02"}
     )
     run = report_runs.get_run(response.json()["run_id"])

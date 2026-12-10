@@ -1,0 +1,5 @@
+STRUCTURAL AND VALIDATION REPAIR POLICY:
+- The previous generation attempt failed deterministic structural, placeholder, or citation validation.
+- Return complete valid JSON matching `DraftOutput` with the exact `unit_id`, unchanged `analytical_constraints_sha256`, and non-empty `CanonicalDocument` prose.
+- Ensure ZERO `[INSERT GRAPH: ...]` markers and ZERO textual citation brackets (`[S1]`, `[S2]`, `[@source:...]`) appear anywhere in `Text.text`.
+- Represent every citation strictly as an inline AST object `{{"type": "citation", "source_id": "<uuid>"}}` whose `source_id` appears in `citations`. All quantitative, terminology, basket, and rewrite rules remain mandatory.

@@ -1,4 +1,4 @@
-# Unified CI/CD pipeline for VAM-UNIFIED-APP (Market Monitor + Seasonal Outlook + MFI Drafter 2.0 HITL).
+# Unified CI/CD pipeline for VAM-UNIFIED-APP (Market Bulletin 2.0 HITL + Seasonal Outlook + MFI Drafter 2.0 HITL).
 # Triggered on push to branch main_hitl in edacrema/VAM-UNIFIED-APP.
 steps:
   - id: build-backend
@@ -20,7 +20,7 @@ steps:
       - |
         docker run --rm --network=none \
           '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/backend:$COMMIT_SHA-$BUILD_ID' \
-          /opt/runtime/bin/python -c "import os, pathlib, app.api, app.mfi_supervisor, app.mfi_migrate, google.genai, psycopg, docx; assert os.getuid() == 10001; assert pathlib.Path(os.environ['GEMINI_PYTHON']).is_file(); assert hasattr(app.api.app.state, 'mfi_gateway'); print('{\"status\":\"passed\",\"role\":\"unified-backend\"}')"
+          /opt/runtime/bin/python -c "import os, pathlib, app.api, app.hitl_runtime, app.mfi_supervisor, app.mfi_migrate, google.genai, psycopg, docx; assert os.getuid() == 10001; assert pathlib.Path(os.environ['GEMINI_PYTHON']).is_file(); assert hasattr(app.api.app.state, 'mfi_gateway'); assert hasattr(app.api.app.state, 'mb_gateway'); print('{\"status\":\"passed\",\"role\":\"unified-backend\"}')"
 
   - id: build-frontend
     name: gcr.io/cloud-builders/docker
@@ -81,12 +81,31 @@ steps:
             --region="${_REGION}" \
             --image="$$BACKEND_IMAGE"
         done
+        if [ "${_MB_DEPLOY_ENABLED}" = "true" ]; then
+          gcloud run jobs update "${_MB_NAME_PREFIX}-migration" \
+            --project="$PROJECT_ID" \
+            --region="${_REGION}" \
+            --image="$$BACKEND_IMAGE"
+          gcloud run jobs execute "${_MB_NAME_PREFIX}-migration" \
+            --project="$PROJECT_ID" \
+            --region="${_REGION}" \
+            --wait
+          for mb_svc in "${_MB_NAME_PREFIX}-worker" "${_MB_NAME_PREFIX}-reconciler"; do
+            gcloud run services update "$$mb_svc" \
+              --project="$PROJECT_ID" \
+              --region="${_REGION}" \
+              --image="$$BACKEND_IMAGE"
+          done
+        fi
         gcloud run services update "${_NAME_PREFIX}-web" \
           --project="$PROJECT_ID" \
           --region="${_REGION}" \
           --image="$$FRONTEND_IMAGE"
         curl -fsS --retry 6 --retry-delay 5 "${_API_BASE_URL}/health" >/dev/null
         curl -fsS --retry 6 --retry-delay 5 "${_API_BASE_URL}/api/v1/health" >/dev/null
+        if [ "${_MB_DEPLOY_ENABLED}" = "true" ]; then
+          curl -fsS --retry 6 --retry-delay 5 "${_API_BASE_URL}/api/v1/market-bulletin/health" >/dev/null
+        fi
         curl -fsS --retry 6 --retry-delay 5 "${_WEB_BASE_URL}/" | grep -q 'id="root"'
         echo "Deployed backend=$$BACKEND_IMAGE frontend=$$FRONTEND_IMAGE"
 
@@ -94,6 +113,8 @@ substitutions:
   _REGION: europe-west3
   _REPOSITORY: vam-unified-v2
   _NAME_PREFIX: vam-unified-v2
+  _MB_DEPLOY_ENABLED: "false"
+  _MB_NAME_PREFIX: vam-mb-v2
   _API_BASE_URL: https://vam-unified-v2-api-700809585638.europe-west3.run.app
   _WEB_BASE_URL: https://vam-unified-v2-web-700809585638.europe-west3.run.app
 

@@ -1,0 +1,9 @@
+GUIA DE SECCION — ASPECTOS DESTACADOS (`highlights`):
+- Redacte la sintesis ejecutiva (`Highlights`) exclusivamente a partir de las secciones confirmadas aguas arriba (`earlier_confirmed_narrative` / `confirmed_body_revision_vector`), `formatted_kpis` y `basket_context`.
+- Incluya en formato ejecutivo claro y conciso (parrafos breves y una lista con vinetas `ListBlock` para los Factores clave, sin encabezado principal de titulo de seccion):
+  1. Panorama general breve del mercado (1 a 2 oraciones).
+  2. Conjunto diferenciado de datos de la canasta primaria (nombre completo, ambito explicito, costo actual y variaciones intermensual/interanual completas).
+  3. Conjunto diferenciado de datos de la canasta secundaria despues de la primaria UNICAMENTE cuando `secondary_included` sea `true` (respetando todas las reglas anticomparacion entre canastas).
+  4. Los 3 principales productos con mayores cambios y sus variaciones autorizadas de `formatted_kpis` y secciones confirmadas.
+  5. Lista con vinetas de Factores clave sintetizados estrictamente desde las secciones confirmadas del cuerpo y de los modulos, coherentes con las metricas cuantitativas y cambiarias.
+- REGLA ESTRICTA DE SINTESIS Y SUBCONJUNTO DE CITAS: NO introduzca nuevas afirmaciones contextuales, lugares, eventos, causas ni `source_id` de `Citation` ausentes de `earlier_confirmed_narrative`. Solo puede emitir atomos AST `Citation` cuyo `source_id` aparezca en `citations` (el subconjunto exacto ya citado en las secciones confirmadas aguas arriba). Si el tipo de cambio es estable, nunca incluya depreciacion cambiaria actual como factor clave.

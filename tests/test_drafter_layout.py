@@ -60,6 +60,41 @@ def test_no_node_module_imports_the_graph(drafter):
 
 @pytest.mark.parametrize("drafter", DRAFTERS)
 def test_only_graph_py_builds_the_graph(drafter):
-    builders = sorted(path.relative_to(package(drafter)).as_posix() for path in package(drafter).rglob("*.py")
-                      if "__pycache__" not in path.parts and "StateGraph(" in path.read_text(encoding="utf-8"))
-    assert builders == ["graph.py"]
+    builders = sorted(
+        path.relative_to(package(drafter)).as_posix()
+        for path in package(drafter).rglob("*.py")
+        if "__pycache__" not in path.parts and "StateGraph(" in path.read_text(encoding="utf-8")
+    )
+    expected = ["graph.py", "hitl/graph.py"] if drafter == "market_monitor" else ["graph.py"]
+    assert builders == expected
+
+
+def test_market_bulletin_hitl_package_follows_graph_and_nodes_layout():
+    hitl_pkg = package("market_monitor") / "hitl"
+    assert (hitl_pkg / "graph.py").is_file()
+    assert (hitl_pkg / "nodes" / "__init__.py").is_file()
+    assert [p for p in (hitl_pkg / "nodes").glob("*.py") if p.name != "__init__.py"]
+
+    forbidden_graphs = (
+        "app.services.market_monitor.hitl.graph",
+        "app.services.market_monitor.graph",
+    )
+    offenders = []
+    for path in sorted((hitl_pkg / "nodes").glob("*.py")):
+        stem = "" if path.name == "__init__.py" else f".{path.stem}"
+        module = f"app.services.market_monitor.hitl.nodes{stem}"
+        imported = imported_modules(path, module)
+        if any(
+            name == fg or name.startswith(fg + ".")
+            for fg in forbidden_graphs
+            for name in imported
+        ):
+            offenders.append(path.relative_to(ROOT).as_posix())
+    assert offenders == []
+
+    hitl_builders = sorted(
+        path.relative_to(hitl_pkg).as_posix()
+        for path in hitl_pkg.rglob("*.py")
+        if "__pycache__" not in path.parts and "StateGraph(" in path.read_text(encoding="utf-8")
+    )
+    assert hitl_builders == ["graph.py"]

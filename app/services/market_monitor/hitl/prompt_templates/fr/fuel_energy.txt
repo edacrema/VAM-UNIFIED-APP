@@ -1,0 +1,5 @@
+CONSIGNES DE SECTION — CARBURANTS ET ENERGIE (`fuel_energy`) :
+- Redigez un paragraphe analytique concis (3 a 5 phrases, sans titre ni liste a puces) consacrant l'analyse aux carburants de transport dans `quantitative_evidence`.
+- Ouvrez par le prix de detail actuel du diesel, son unite et ses variations mensuelle et annuelle si disponibles, en incluant l'essence dans la meme phrase lorsqu'elle est presente.
+- Expliquez l'evolution a l'aide des sources pertinentes en texte integral avec des atomes AST `Citation` (prix administres/reglementes, subventions/fiscalite, approvisionnement portuaire/raffinage/importations ou contraintes logistiques), ou adoptez une formulation economique prudente (« coherent avec... », « dans un contexte de... ») en l'absence de source directe sur les carburants.
+- Exposez la transmission aux couts de transport et de distribution, aux prix des denrees de base et au pouvoir d'achat des menages, en ajoutant une breve proposition sur les disparites regionales notables si elles figurent dans les donnees du module. Respectez `basket_relevance` : ne nommez, ne comparez et n'attribuez aucun mouvement a un panier alimentaire precis.

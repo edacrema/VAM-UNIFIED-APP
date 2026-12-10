@@ -5,9 +5,9 @@ import threading
 from datetime import datetime
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import main
 from app.services.market_monitor import router as market_monitor_router
 from app.shared.runs import report_runs
 from app.shared.runs.executor import Superseded, expire_overdue, fenced, launch
@@ -138,8 +138,10 @@ _MOCK_REPORT_REQUEST = {
 
 def test_report_request_gets_503_when_run_storage_is_unavailable(monkeypatch):
     monkeypatch.setattr(market_monitor_router, "create_run", _unavailable)
+    isolated_host = FastAPI()
+    isolated_host.include_router(market_monitor_router.router, prefix="/market-monitor")
 
-    api = TestClient(main.app).post("/market-monitor/generate-async", json=_MOCK_REPORT_REQUEST)
+    api = TestClient(isolated_host).post("/market-monitor/generate-async", json=_MOCK_REPORT_REQUEST)
 
     assert api.status_code == 503
     assert "Run storage is unavailable" in api.json()["detail"]

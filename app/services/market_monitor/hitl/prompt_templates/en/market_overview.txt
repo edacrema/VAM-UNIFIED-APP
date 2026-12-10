@@ -1,0 +1,5 @@
+SECTION GUIDANCE — MARKET OVERVIEW (`market_overview`):
+- Synthesize overall market conditions, national/basket price trajectory (`overall_trajectory`), key quantitative and document-backed market drivers, and all earlier confirmed analytical sections (`earlier_confirmed_narrative`), about 180–300 words in connected paragraphs.
+- Present distinct primary-basket facts first (using its exact full Country Office name, brief stated purpose, scope, cost, and MoM/YoY changes) followed separately by distinct secondary-basket facts when `secondary_included` is `true`, obeying every `basket_context.comparison_policy` guardrail.
+- Connect the confirmed commodity, regional, and active optional-module findings into a coherent macro-to-market narrative without contradicting any confirmed upstream figures or terminology thresholds.
+- Cite supported external drivers strictly with structured `Citation` AST atoms from `citations`.

@@ -53,13 +53,25 @@ def supervise(command):
                 break
 
 
-def main():
+def build_entrypoint_command(role: str, service: str | None = None) -> list[str]:
+    command = [sys.executable, "-m", "app.mfi_entrypoint", role]
+    if service is not None:
+        command.extend(["--service", service])
+    return command
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "role", choices=["api", "vam-api", "worker", "reconciler", "migrate", "preflight"]
     )
-    args = parser.parse_args()
-    return supervise([sys.executable, "-m", "app.mfi_entrypoint", args.role])
+    parser.add_argument(
+        "--service",
+        default=None,
+        help="Optional HITL service id forwarded to app.mfi_entrypoint",
+    )
+    args = parser.parse_args(argv)
+    return supervise(build_entrypoint_command(args.role, args.service))
 
 
 if __name__ == "__main__":

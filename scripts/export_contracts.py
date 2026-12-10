@@ -10,14 +10,32 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 # Standalone root command resolves the independently runnable backend first.
-from app.services.mfi_drafter.storage_policy import SessionRepository
+from app.services.market_monitor.hitl.http import (
+    MarketBulletinHttpConfig,
+    create_market_bulletin_app,
+)
+from app.services.market_monitor.hitl.http import (
+    canonical_openapi as canonical_market_bulletin_openapi,
+)
+from app.services.market_monitor.hitl.ports import (
+    BasketStorePort,
+    FxFallbackPort,
+    PriceDataPort,
+)
+from app.services.market_monitor.hitl.runtime import (
+    MarketBulletinRuntime,
+)
+from app.services.market_monitor.hitl.storage_policy import (
+    SessionRepository as MarketBulletinSessionRepository,
+)
 from app.services.mfi_drafter.http import (
     MfiHttpConfig,
     canonical_openapi,
     create_mfi_app,
 )
-from app.shared.infrastructure.execution import OperationExecutor
 from app.services.mfi_drafter.runtime import MfiRuntime
+from app.services.mfi_drafter.storage_policy import SessionRepository
+from app.shared.infrastructure.execution import OperationExecutor
 from app.shared.persistence.ports import (
     ArtifactStore,
     CheckpointFactory,
@@ -38,7 +56,8 @@ def schema_only(port):
 parser = argparse.ArgumentParser()
 parser.add_argument("--check", action="store_true")
 args = parser.parse_args()
-schema = canonical_openapi(
+
+mfi_schema = canonical_openapi(
     create_mfi_app(
         MfiRuntime(
             sources={},
@@ -55,12 +74,44 @@ schema = canonical_openapi(
         MfiHttpConfig(runtime_mode="local", frontend_origin=None),
     )
 )
-payload = json.dumps(schema, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
-path = ROOT / "contracts/openapi-v1.json"
+mfi_payload = json.dumps(mfi_schema, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+mfi_path = ROOT / "contracts/openapi-v1.json"
+
+mb_schema = canonical_market_bulletin_openapi(
+    create_market_bulletin_app(
+        MarketBulletinRuntime(
+            sources={},
+            **{
+                name: schema_only(port)
+                for name, port in {
+                    "repository": MarketBulletinSessionRepository,
+                    "artifacts": ArtifactStore,
+                    "checkpoints": CheckpointFactory,
+                    "executor": OperationExecutor,
+                    "price_data": PriceDataPort,
+                    "baskets": BasketStorePort,
+                    "fx_fallback": FxFallbackPort,
+                }.items()
+            },
+        ),
+        MarketBulletinHttpConfig(runtime_mode="local", frontend_origin=None),
+    )
+)
+mb_payload = json.dumps(mb_schema, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+mb_path = ROOT / "contracts/market-bulletin-openapi-v1.json"
+
+contracts = (
+    (mfi_path, mfi_payload),
+    (mb_path, mb_payload),
+)
+
 if args.check:
-    if not path.exists() or path.read_text(encoding="utf-8") != payload:
-        raise SystemExit("OpenAPI drift: run scripts/export_contracts.py")
+    for path, payload in contracts:
+        if not path.exists() or path.read_text(encoding="utf-8") != payload:
+            raise SystemExit(f"OpenAPI drift in {path.name}: run scripts/export_contracts.py")
     print("OpenAPI matches the application and domain catalog")
 else:
-    path.write_text(payload, encoding="utf-8", newline="\n")
-    print(path)
+    for path, payload in contracts:
+        if not path.exists() or path.read_text(encoding="utf-8") != payload:
+            path.write_text(payload, encoding="utf-8", newline="\n")
+        print(path)

@@ -8,14 +8,25 @@ import runpy
 from pathlib import Path
 
 from docx import Document
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+
+
+def _legacy_market_host() -> FastAPI:
+    from app.services.market_monitor.router import router as market_monitor_router
+
+    host = FastAPI()
+    host.include_router(market_monitor_router, prefix="/market-monitor")
+    return host
 
 
 def test_market_docx_transports(monkeypatch):
     from app.api import app
     from app.shared.runs import report_runs
     from app.shared.runs.store import MemoryStore
-    
+
+    assert TestClient(app).get("/market-monitor/info").status_code == 410
+
     monkeypatch.setattr(report_runs, "_STORE", MemoryStore("runs", missing="Run not found"))
     report_runs.create_run("export-run", service="market-monitor")
     report_runs.set_run_completed(
@@ -28,8 +39,9 @@ def test_market_docx_transports(monkeypatch):
             "visualizations": {},
         },
     )
-    http = TestClient(app).post("/market-monitor/export-docx/export-run", json={})
-    local = TestClient(app).post("/market-monitor/export-docx/export-run", json={})
+    isolated = _legacy_market_host()
+    http = TestClient(isolated).post("/market-monitor/export-docx/export-run", json={})
+    local = TestClient(isolated).post("/market-monitor/export-docx/export-run", json={})
     # Exact preserved assertions from the mixed legacy test.
     assert http.status_code == local.status_code == 200
     assert local.headers["Content-Type"] == http.headers["content-type"]
@@ -40,12 +52,14 @@ def test_market_docx_transports(monkeypatch):
 
 
 def test_market_observability(monkeypatch):
-    
+    from app.api import app
+
+    assert TestClient(app).get("/market-monitor/info").status_code == 410
     monkeypatch.setenv("LLM_TRACE_PAYLOADS", "true")
     monkeypatch.setenv("LLM_TRACE_GCS_URI", "gs://private-secret-bucket/traces")
+    isolated = _legacy_market_host()
     for path in ("/market-monitor/info", "/market-monitor/health"):
-        from app.api import app
-        payload = TestClient(app).get(path).json()
+        payload = TestClient(isolated).get(path).json()
         config = payload["llm_observability"]
         assert config["payload_capture_enabled"] is True
         assert config["payload_storage_configured"] is True
@@ -70,12 +84,17 @@ def test_preserved_model_boundaries():
     # The combined interpreter may contain Google SDKs for existing VAM
     # services. HITL domain still cannot import or choose them.
     forbidden = ("google", "vertexai", "langchain_google_vertexai")
-    for path in (root / "app/services/mfi_drafter").rglob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Import):
-                assert all(not n.name.startswith(forbidden) for n in node.names), path
-            if isinstance(node, ast.ImportFrom):
-                assert not (node.module or "").startswith(forbidden), path
+    hitl_packages = [root / "app/services/mfi_drafter"]
+    mb_hitl = root / "app/services/market_monitor/hitl"
+    if mb_hitl.is_dir():
+        hitl_packages.append(mb_hitl)
+    for pkg_dir in hitl_packages:
+        for path in pkg_dir.rglob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.Import):
+                    assert all(not n.name.startswith(forbidden) for n in node.names), path
+                if isinstance(node, ast.ImportFrom):
+                    assert not (node.module or "").startswith(forbidden), path
     permitted = {
         "app/shared/infrastructure/gcp/sdk_runner.py",
         "app/shared/infrastructure/gcp/managed_sdk_runner.py",

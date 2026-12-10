@@ -1,21 +1,17 @@
 import type { components } from "./generated";
-import { mfiApiBase, vamApiBase } from "./config";
+import type { components as MbComponents } from "./marketBulletinGenerated";
+import { mbApiBase, mfiApiBase, vamApiBase } from "./config";
 
 export type Health = components["schemas"]["Health"];
+export type MarketMonitorHealth = MbComponents["schemas"]["Health"];
 
 export const apiBase = mfiApiBase;
-export { mfiApiBase, vamApiBase };
+export { mbApiBase, mfiApiBase, vamApiBase };
 
 export async function getHealth(signal?: AbortSignal): Promise<Health> {
   const response = await fetch(`${mfiApiBase}/api/v1/health`, { signal });
   if (!response.ok) throw new Error(`Backend returned HTTP ${response.status}`);
   return response.json() as Promise<Health>;
-}
-
-export interface MarketMonitorHealth {
-  status: string;
-  service: string;
-  llm_runtime?: { configuration_status?: string };
 }
 
 export interface SeasonalServiceSummary {
@@ -28,7 +24,7 @@ export interface SeasonalServiceSummary {
 export async function getMarketMonitorHealth(
   signal?: AbortSignal,
 ): Promise<MarketMonitorHealth> {
-  const response = await fetch(`${vamApiBase}/market-monitor/health`, {
+  const response = await fetch(`${mbApiBase}/api/v1/market-bulletin/health`, {
     signal,
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);

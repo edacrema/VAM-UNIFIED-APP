@@ -2,16 +2,22 @@
 import io
 
 from docx import Document
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import main
 from app.services.market_monitor import router as mm_router
 from app.services.market_monitor.i18n import t
 from app.shared.runs import report_runs
 
 
+def _legacy_market_client() -> TestClient:
+    host = FastAPI()
+    host.include_router(mm_router.router, prefix="/market-monitor")
+    return TestClient(host)
+
+
 def test_info_advertises_language():
-    api = TestClient(main.app).get("/market-monitor/info").json()
+    api = _legacy_market_client().get("/market-monitor/info").json()
     assert "language" in [item["name"] for item in api["inputs"]]
 
 
@@ -22,7 +28,7 @@ def test_async_run_records_the_language_and_translates_live_titles(monkeypatch, 
         return {"country": country, "time_period": time_period, "report_draft_sections": {}, "warnings": []}
 
     monkeypatch.setattr(mm_router, "run_report_generation", fake_run_report_generation)
-    response = TestClient(main.app).post(
+    response = _legacy_market_client().post(
         "/market-monitor/generate-async",
         json={
             "country": "South Sudan",
@@ -83,7 +89,7 @@ def test_docx_export_uses_the_report_language():
         },
     )
 
-    response = TestClient(main.app).post("/market-monitor/export-docx/run_es", json={})
+    response = _legacy_market_client().post("/market-monitor/export-docx/run_es", json={})
 
     assert response.status_code == 200
     paragraphs = [p.text for p in Document(io.BytesIO(response.content)).paragraphs]

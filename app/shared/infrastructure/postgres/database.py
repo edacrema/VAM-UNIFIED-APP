@@ -21,8 +21,10 @@ class PostgresConfig:
     timeout_seconds: int = 10
 
     def __post_init__(self):
-        if not self.dsn or not re.fullmatch(r"mfi_[a-z0-9_]{1,35}", self.schema):
-            raise ValueError("Explicit DSN and dedicated mfi_ schema are required")
+        if not self.dsn or not re.fullmatch(r"(?:mfi|mb|so)_[a-z0-9_]{1,35}", self.schema):
+            raise ValueError(
+                "Explicit DSN and dedicated service schema (mfi_*, mb_*, or so_*) are required"
+            )
         if not 1 <= self.max_connections <= 8 or not 1 <= self.timeout_seconds <= 30:
             raise ValueError("Invalid PostgreSQL connection bounds")
 

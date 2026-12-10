@@ -35,8 +35,11 @@ def snapshot(source, destination, *, services_stopped):
         raise ValueError(
             "Stop every API/worker using this store before taking an offline bundle"
         )
-    if not (source / "domain.sqlite").is_file():
-        raise ValueError("Source is not a local MFI store")
+    if not (
+        (source / "domain.sqlite").is_file()
+        or (source / "market_bulletin" / "domain.sqlite").is_file()
+    ):
+        raise ValueError("Source is not a local HITL store")
     if destination.is_relative_to(source) or source.is_relative_to(destination):
         raise ValueError("Source and destination must be separate trees")
     destination.mkdir(parents=True, exist_ok=False)

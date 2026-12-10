@@ -1,2 +1,3 @@
 src/api/generated.ts
+src/api/marketBulletinGenerated.ts
 tests/contract-fixtures.ts

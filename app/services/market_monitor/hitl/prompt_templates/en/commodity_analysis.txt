@@ -1,0 +1,5 @@
+SECTION GUIDANCE — COMMODITY ANALYSIS (`commodity_analysis`):
+- Analyze commodity-level price movements grouped coherently by food/commodity category (`categories` and `commodities` in `quantitative_evidence`), about 200–350 words when warranted by commodity count.
+- Report exact current prices, units, month-on-month (`mom_change_pct`), year-on-year (`yoy_change_pct`), and 5-year historical benchmark comparisons (`five_year`) where available.
+- Note primary and secondary basket component membership accurately using `is_primary_basket_component` and `is_secondary_basket_component`; treat basket cost shares strictly as target-month cost composition, never as proof of what caused MoM or YoY price changes.
+- Integrate supported contextual drivers (seasonal harvest/lean-season supply, import/trade costs, transport, weather, or market access) from usable full-text sources using structured `Citation` AST atoms. Do not repeat global methodology disclaimers or emit chart placeholders.

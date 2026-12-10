@@ -1,0 +1,5 @@
+CONSIGNES DE SECTION — APERCU DU MARCHE (`market_overview`) :
+- Synthetisez la situation generale des marches, la trajectoire globale et celle des paniers (`overall_trajectory`), les principaux facteurs quantitatifs et documentaires, ainsi que l'ensemble des sections analytiques deja confirmees (`earlier_confirmed_narrative`), en environ 180 a 300 mots sous forme de paragraphes articules.
+- Presentez d'abord les faits distincts du panier principal (nom complet exact du bureau pays, objectif succinctement rappele, portee, cout et variations mensuelle/annuelle), suivis separement des faits distincts du panier secondaire lorsque `secondary_included` vaut `true`, dans le respect absolu de `basket_context.comparison_policy`.
+- Reliez de maniere coherente les constats confirmes sur les produits, les regions et les modules optionnels actifs sans contredire aucun chiffre confirme en amont ni aucun seuil terminologique.
+- Citez les facteurs externes etayes exclusivement au moyen d'atomes AST `Citation` issus de `citations`.

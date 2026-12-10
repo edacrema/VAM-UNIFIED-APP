@@ -4,8 +4,8 @@ import re
 
 from psycopg import sql
 
-from app.execution_server import NAMESPACES
-from app.services.mfi_drafter.storage_policy import CHECKPOINT_POLICY, STORAGE_POLICY
+from app.hitl_runtime import HitlServiceSpec, mfi_service_spec
+from app.shared.infrastructure.env import service_env
 from app.shared.infrastructure.postgres.checkpoints import PostgresCheckpoints, physical_schema
 from app.shared.infrastructure.postgres.database import PostgresConfig
 from app.shared.infrastructure.postgres.outbox import PostgresOutbox
@@ -41,22 +41,31 @@ def _grant_runtime_role(
             )
 
 
-def database_command(environment, *, migrate):
-    key = "MFI_MIGRATION_DSN" if migrate else "MFI_POSTGRES_DSN"
-    if not environment.get(key) or not environment.get("MFI_POSTGRES_SCHEMA"):
+def database_command(environment, *, migrate, spec: HitlServiceSpec | None = None):
+    active_spec = spec or mfi_service_spec()
+    prefix = active_spec.env_prefix
+    dsn_key = "MIGRATION_DSN" if migrate else "POSTGRES_DSN"
+    dsn = service_env(environment, prefix, dsn_key)
+    schema = service_env(environment, prefix, "POSTGRES_SCHEMA")
+    if not dsn or not schema:
         raise ValueError("Explicit database role DSN and schema required")
-    config = PostgresConfig(environment[key], environment["MFI_POSTGRES_SCHEMA"])
-    repository = PostgresRepository(config, NoArtifactIO(), policy=STORAGE_POLICY, migrate=migrate)
+    config = PostgresConfig(dsn, schema)
+    repository = PostgresRepository(
+        config, NoArtifactIO(), policy=active_spec.storage_policy, migrate=migrate
+    )
     try:
         PostgresCheckpoints(
-            repository, policy=CHECKPOINT_POLICY, namespaces=NAMESPACES, migrate=migrate
+            repository,
+            policy=active_spec.checkpoint_policy,
+            namespaces=active_spec.namespaces,
+            migrate=migrate,
         )
         PostgresOutbox(repository, migrate=migrate)
-        runtime_role = (environment.get("MFI_RUNTIME_DB_USER") or "").strip()
+        runtime_role = service_env(environment, prefix, "RUNTIME_DB_USER").strip()
         if migrate and runtime_role:
             all_schemas = (
                 config.schema,
-                *(physical_schema(config.schema, ns) for ns in NAMESPACES),
+                *(physical_schema(config.schema, ns) for ns in active_spec.namespaces),
             )
             _grant_runtime_role(repository, all_schemas, runtime_role)
     finally:

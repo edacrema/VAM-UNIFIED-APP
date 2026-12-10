@@ -35,8 +35,48 @@ ALLOWED_FASTAPI_ROUTERS = {
     "app/services/mfi_drafter/router.py",
     "app/services/mfi_drafter/http.py",
     "app/services/market_monitor/router.py",
+    "app/services/market_monitor/hitl/http.py",
     "app/services/seasonal_outlook/router.py",
 }
+HITL_MARKET_BULLETIN_PREFIX = "app/services/market_monitor/hitl/"
+HITL_PURE_MARKET_MONITOR_FILES = {
+    "app/services/market_monitor/i18n.py",
+    "app/services/market_monitor/basket_calculation.py",
+    "app/services/market_monitor/features.py",
+    "app/services/market_monitor/price_backfill.py",
+    "app/services/market_monitor/basket_ui.py",
+}
+HITL_PURE_MARKET_MONITOR_MODULES = (
+    "app.services.market_monitor.i18n",
+    "app.services.market_monitor.basket_calculation",
+    "app.services.market_monitor.features",
+    "app.services.market_monitor.price_backfill",
+    "app.services.market_monitor.basket_ui",
+)
+MARKET_DATA_ADAPTER_PREFIX = "app/shared/infrastructure/market_data/"
+HITL_DIRECT_IO_LIBRARIES = (
+    "requests",
+    "httpx",
+    "sqlalchemy",
+    "data_bridges_client",
+)
+
+
+def _is_price_cache_module(name: str) -> bool:
+    return name == "app.services.price_cache" or name.startswith(
+        "app.services.price_cache."
+    )
+
+
+def _is_allowed_hitl_market_monitor_import(name: str) -> bool:
+    if name == "app.services.market_monitor.hitl" or name.startswith(
+        "app.services.market_monitor.hitl."
+    ):
+        return True
+    return any(
+        name == mod or name.startswith(mod + ".")
+        for mod in HITL_PURE_MARKET_MONITOR_MODULES
+    )
 
 
 def _normalize_rel(path: str) -> str:
@@ -56,6 +96,11 @@ def inspect_python(path: str, source: str) -> list[str]:
     )
     shared = "/shared/" in f"/{rel}"
     node_area = "/nodes/" in f"/{rel}"
+    hitl_market_bulletin = (
+        rel.startswith(HITL_MARKET_BULLETIN_PREFIX)
+        or rel in HITL_PURE_MARKET_MONITOR_FILES
+    )
+    market_data_adapter = rel.startswith(MARKET_DATA_ADAPTER_PREFIX)
     module_parts = rel.removesuffix(".py").split("/")
     module_parts = (
         module_parts[module_parts.index("app") :]
@@ -92,11 +137,16 @@ def inspect_python(path: str, source: str) -> list[str]:
                     and isinstance(node.args[0].value, str)
                 ):
                     imports = [node.args[0].value]
-                elif rel.startswith("app/services/mfi_drafter/") or rel.startswith("app/shared/"):
+                elif hitl_market_bulletin or rel.startswith(
+                    ("app/services/mfi_drafter/", "app/shared/")
+                ):
                     errors.append("computed dynamic import cannot be boundary-checked")
             if (
                 node_area
-                and rel.startswith("app/services/mfi_drafter/")
+                and (
+                    rel.startswith("app/services/mfi_drafter/")
+                    or hitl_market_bulletin
+                )
                 and isinstance(func, ast.Attribute)
                 and func.attr
                 in {"generate", "generate_content", "count_tokens", "invoke_model"}
@@ -106,28 +156,81 @@ def inspect_python(path: str, source: str) -> list[str]:
             if name == "streamlit" or name.startswith("streamlit."):
                 errors.append("Streamlit is forbidden")
             if (
-                rel.startswith("app/services/mfi_drafter/")
-                or rel.startswith("app/shared/infrastructure/")
-                or rel.startswith("app/shared/persistence/")
-            ) and any(
-                name == forbidden or name.startswith(forbidden + ".")
-                for forbidden in (
-                    "app.shared.llm.client",
-                    "app.shared.llm.errors",
-                    "app.shared.llm.profiles",
-                    "app.shared.llm.protocol",
-                    "app.shared.llm.schema",
-                    "app.shared.llm.settings",
-                    "app.shared.llm.tracing",
-                    "app.shared.llm.vertex",
-                    "app.shared.cloud",
-                    "app.shared.runs",
-                    "app.services.market_monitor",
-                    "app.services.price_cache",
-                    "app.services.seasonal_outlook",
+                rel.startswith(
+                    (
+                        "app/services/mfi_drafter/",
+                        "app/shared/infrastructure/",
+                        "app/shared/persistence/",
+                    )
+                )
+                and not (market_data_adapter and _is_price_cache_module(name))
+                and any(
+                    name == forbidden or name.startswith(forbidden + ".")
+                    for forbidden in (
+                        "app.shared.llm.client",
+                        "app.shared.llm.errors",
+                        "app.shared.llm.profiles",
+                        "app.shared.llm.protocol",
+                        "app.shared.llm.schema",
+                        "app.shared.llm.settings",
+                        "app.shared.llm.tracing",
+                        "app.shared.llm.vertex",
+                        "app.shared.cloud",
+                        "app.shared.runs",
+                        "app.services.market_monitor",
+                        "app.services.price_cache",
+                        "app.services.seasonal_outlook",
+                    )
                 )
             ):
                 errors.append("MFI HITL boundary imports legacy VAM module or sibling drafter")
+            if hitl_market_bulletin:
+                if any(
+                    name == forbidden or name.startswith(forbidden + ".")
+                    for forbidden in (
+                        "app.shared.llm.client",
+                        "app.shared.llm.errors",
+                        "app.shared.llm.profiles",
+                        "app.shared.llm.protocol",
+                        "app.shared.llm.schema",
+                        "app.shared.llm.settings",
+                        "app.shared.llm.tracing",
+                        "app.shared.llm.vertex",
+                        "app.shared.cloud",
+                        "app.shared.runs",
+                        "app.services.mfi_drafter",
+                        "app.services.price_cache",
+                        "app.services.seasonal_outlook",
+                    )
+                ):
+                    errors.append(
+                        "HITL Market Bulletin boundary imports legacy VAM module or sibling service"
+                    )
+                if any(
+                    name == lib or name.startswith(lib + ".")
+                    for lib in HITL_DIRECT_IO_LIBRARIES
+                ):
+                    errors.append(
+                        "HITL Market Bulletin boundary imports direct HTTP, SQL, or external data client"
+                    )
+                if name == "app.services.market_monitor":
+                    if not (
+                        isinstance(node, ast.ImportFrom)
+                        and len(imports) > 1
+                        and all(
+                            _is_allowed_hitl_market_monitor_import(item)
+                            for item in imports[1:]
+                        )
+                    ):
+                        errors.append(
+                            "HITL Market Bulletin boundary imports legacy market_monitor module"
+                        )
+                elif name.startswith(
+                    "app.services.market_monitor."
+                ) and not _is_allowed_hitl_market_monitor_import(name):
+                    errors.append(
+                        "HITL Market Bulletin boundary imports legacy market_monitor module"
+                    )
             if (
                 rel.startswith(
                     (
@@ -146,9 +249,19 @@ def inspect_python(path: str, source: str) -> list[str]:
                 name == prefix or name.startswith(prefix + ".") for prefix in VENDOR
             ):
                 errors.append("Vendor SDK outside model adapter boundary")
-            if shared and (name == "app.services" or name.startswith("app.services.")):
+            if (
+                shared
+                and (name == "app.services" or name.startswith("app.services."))
+                and not (market_data_adapter and _is_price_cache_module(name))
+            ):
                 errors.append("shared imports product service")
-            if shared and name in {"app.api", "app.bootstrap", "app.worker", "app.preflight"}:
+            if shared and name in {
+                "app.api",
+                "app.bootstrap",
+                "app.hitl_runtime",
+                "app.worker",
+                "app.preflight",
+            }:
                 errors.append("shared imports application composition")
             if (
                 node_area
@@ -165,6 +278,7 @@ def inspect_python(path: str, source: str) -> list[str]:
             if rel.startswith("app/services/") and name in {
                 "app.api",
                 "app.bootstrap",
+                "app.hitl_runtime",
                 "app.shared.infrastructure.factory",
             }:
                 errors.append("service imports application composition or adapter selection")
@@ -191,6 +305,12 @@ def inspect_python(path: str, source: str) -> list[str]:
                     "OPENAI_",
                     "MFI_OPENAI_",
                     "MFI_BEDROCK_",
+                    "HITL_OPENAI_",
+                    "HITL_BEDROCK_",
+                    "MB_OPENAI_",
+                    "MB_BEDROCK_",
+                    "SO_OPENAI_",
+                    "SO_BEDROCK_",
                     "ANTHROPIC_",
                 )
             )
@@ -201,6 +321,7 @@ def inspect_python(path: str, source: str) -> list[str]:
             and isinstance(node, ast.Constant)
             and isinstance(node.value, str)
             and node.value.startswith("app.services")
+            and not (market_data_adapter and _is_price_cache_module(node.value))
         ):
             errors.append("shared contains a product module reference")
     return sorted(set(errors))

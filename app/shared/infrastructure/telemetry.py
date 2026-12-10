@@ -13,9 +13,10 @@ class Telemetry(Protocol):
         ...
 
 
-def emit(exporter, event, *, level=logging.INFO, **fields):
+def emit(exporter, event, *, level=logging.INFO, logger_name: str = "mfi.execution", **fields):
     """Best effort, metadata allowlist; telemetry never changes command outcomes."""
     allowed = {
+        "service",
         "operation_id",
         "session_id",
         "status",
@@ -27,7 +28,7 @@ def emit(exporter, event, *, level=logging.INFO, **fields):
     }
     safe = {k: v for k, v in fields.items() if k in allowed}
     try:
-        logging.getLogger("mfi.execution").log(level, json.dumps({"event": event, **safe}))
+        logging.getLogger(logger_name).log(level, json.dumps({"event": event, **safe}))
         if exporter is not None:
             exporter.emit(event, safe)
     except Exception:

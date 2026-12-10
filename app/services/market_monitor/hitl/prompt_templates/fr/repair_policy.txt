@@ -1,0 +1,5 @@
+POLITIQUE DE REPARATION STRUCTURELLE ET DE VALIDATION :
+- La tentative precedente a echoue lors de la validation deterministe de structure, de balises ou de citations.
+- Retournez un JSON complet et valide conforme a `DraftOutput` avec `unit_id` exact, `analytical_constraints_sha256` inchange et une prose `CanonicalDocument` non vide.
+- Verifiez qu'AUCUN marqueur `[INSERT GRAPH: ...]` et qu'AUCUNE citation textuelle entre crochets (`[S1]`, `[S2]`, `[@source:...]`) n'apparaissent dans `Text.text`.
+- Representez chaque citation exclusivement par un atome AST en ligne `{{"type": "citation", "source_id": "<uuid>"}}` dont le `source_id` figure dans `citations`. Toutes les regles quantitatives, terminologiques, de paniers et de reecriture demeurent obligatoires.

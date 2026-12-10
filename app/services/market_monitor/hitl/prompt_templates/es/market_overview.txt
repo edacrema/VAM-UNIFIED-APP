@@ -1,0 +1,5 @@
+GUIA DE SECCION — PANORAMA DEL MERCADO (`market_overview`):
+- Sintetice las condiciones generales del mercado, la trayectoria global y de las canastas (`overall_trajectory`), los principales factores cuantitativos y documentales, y todas las secciones analiticas previamente confirmadas (`earlier_confirmed_narrative`), en unas 180 a 300 palabras en parrafos articulados.
+- Presente primero los datos diferenciados de la canasta primaria (nombre completo exacto de la oficina de pais, proposito breve declarado, ambito, costo y variaciones intermensual/interanual), seguidos por separado de los datos diferenciados de la canasta secundaria cuando `secondary_included` sea `true`, cumpliendo cada regla de `basket_context.comparison_policy`.
+- Articule los hallazgos confirmados de productos, regiones y modulos opcionales activos en una narrativa coherente sin contradecir ninguna cifra confirmada aguas arriba ni ningun umbral terminologico.
+- Cite los factores externos respaldados exclusivamente mediante atomos AST `Citation` presentes en `citations`.

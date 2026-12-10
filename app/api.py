@@ -10,8 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.bootstrap import bootstrap
-from app.mfi_host import configure_optional_mfi
-from app.services.market_monitor.router import router as market_monitor_router
+from app.mfi_host import configure_optional_market_bulletin, configure_optional_mfi
 from app.services.mfi_drafter.http import (
     DESCRIPTION,
     TITLE,
@@ -82,7 +81,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(market_monitor_router, prefix="/market-monitor", tags=["Market Monitor"])
 app.include_router(seasonal_outlook_router, prefix="/seasonal-outlook", tags=["Seasonal Outlook"])
 
 
@@ -91,9 +89,21 @@ def root():
     return {
         "status": "ok",
         "services": [
-            {"id": "market-monitor", "name": "Market Monitor Generator", "endpoint": "/market-monitor/generate"},
-            {"id": "mfi-drafter", "name": "MFI Human Review", "endpoint": "/api/v1/mfi/sessions"},
-            {"id": "seasonal-outlook", "name": "Seasonal Outlook Drafter", "endpoint": "/seasonal-outlook/info"},
+            {
+                "id": "market-monitor",
+                "name": "Market Bulletin Human Review",
+                "endpoint": "/api/v1/market-bulletin/sessions",
+            },
+            {
+                "id": "mfi-drafter",
+                "name": "MFI Human Review",
+                "endpoint": "/api/v1/mfi/sessions",
+            },
+            {
+                "id": "seasonal-outlook",
+                "name": "Seasonal Outlook Drafter",
+                "endpoint": "/seasonal-outlook/info",
+            },
         ],
     }
 
@@ -104,3 +114,4 @@ def health():
 
 
 configure_optional_mfi(app, None)
+configure_optional_market_bulletin(app, None)
