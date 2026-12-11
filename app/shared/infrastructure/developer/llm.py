@@ -15,8 +15,12 @@ class GeminiDeveloperProvider(GeminiProcessProvider):
     runner = Path(__file__).with_name("sdk_runner.py")
     resolve_profile = staticmethod(profile)
 
-    def __init__(self, *, profiles):
-        super().__init__(profiles=profiles)
+    def __init__(self, *, profiles, profile_defaults=None, env_prefix: str = "MFI"):
+        super().__init__(
+            profiles=profiles,
+            profile_defaults=profile_defaults,
+            env_prefix=env_prefix,
+        )
         api_key()
         for name in self.profiles:
             self.profile(name)

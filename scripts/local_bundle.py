@@ -38,6 +38,7 @@ def snapshot(source, destination, *, services_stopped):
     if not (
         (source / "domain.sqlite").is_file()
         or (source / "market_bulletin" / "domain.sqlite").is_file()
+        or (source / "seasonal_outlook" / "domain.sqlite").is_file()
     ):
         raise ValueError("Source is not a local HITL store")
     if destination.is_relative_to(source) or source.is_relative_to(destination):

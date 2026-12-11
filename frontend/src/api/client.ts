@@ -34,7 +34,7 @@ export async function getMarketMonitorHealth(
 export async function getSeasonalSummary(
   signal?: AbortSignal,
 ): Promise<SeasonalServiceSummary> {
-  const response = await fetch(`${vamApiBase}/seasonal-outlook/info`, {
+  const response = await fetch(`${vamApiBase}/api/v1/seasonal-outlook/info`, {
     signal,
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);

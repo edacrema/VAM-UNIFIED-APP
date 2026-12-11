@@ -61,7 +61,14 @@ export interface ReportDocumentLike {
 
 export interface ReportExportLike {
   export_id: string;
+  format?: string;
   filename?: string;
+}
+
+export interface ExportFormatOption {
+  format: string;
+  createLabel: string;
+  downloadLabel?: string;
 }
 
 export interface ReportOutputLike {
@@ -118,6 +125,7 @@ export type ReportPanelProps = {
   artifactUrl: (sessionId: string, artifactId: string) => string;
   read: (path: string, signal?: AbortSignal) => Promise<unknown>;
   blockingReasonOverrides?: Record<string, string>;
+  exportFormats?: ReadonlyArray<ExportFormatOption>;
 };
 
 function Inlines({
@@ -282,6 +290,7 @@ export default function ReportPanel({
   artifactUrl,
   read,
   blockingReasonOverrides,
+  exportFormats,
 }: ReportPanelProps) {
   const [status, setStatus] = useState<ReportStatusLike | null>(null);
   const [selected, setSelected] = useState("");
@@ -383,7 +392,12 @@ export default function ReportPanel({
               )
             }
           >
-            Retry {op.kind === "assemble" ? "report assembly" : "DOCX creation"}
+            Retry{" "}
+            {op.kind === "assemble"
+              ? "report assembly"
+              : exportFormats && exportFormats.length > 1
+                ? "export creation"
+                : "DOCX creation"}
           </button>
         ))}
       <p role="status">
@@ -413,7 +427,9 @@ export default function ReportPanel({
           <p role="status">
             {status.active_operation.kind === "assemble"
               ? "Assembling report"
-              : "Creating DOCX"}{" "}
+              : exportFormats && exportFormats.length > 1
+                ? "Creating export"
+                : "Creating DOCX"}{" "}
             · {status.active_operation.status}
           </p>
         )}
@@ -469,32 +485,61 @@ export default function ReportPanel({
             </p>
           )}
           <div className="actions">
-            {!session.active_unit_id && (
-              <button
-                disabled={busy || !!session.active_operation_id}
-                onClick={() =>
-                  void runAction(base + "/exports", {
-                    request_id: requestId(),
-                    expected_session_revision: session.revision,
-                    report_snapshot_id: preview.output.inputs.snapshot_id,
-                    format: "docx",
-                  })
-                }
-              >
-                Create DOCX for version {preview.output.inputs.report_version}
-              </button>
-            )}
-            {preview.output.exports.map((value) => (
-              <a
-                key={value.export_id}
-                href={
-                  apiBase + base + "/exports/" + value.export_id + "/download"
-                }
-              >
-                Download DOCX · version {preview.output.inputs.report_version}
-                {preview.output.current ? "" : " (historical)"}
-              </a>
-            ))}
+            {!session.active_unit_id &&
+              (exportFormats && exportFormats.length > 0 ? (
+                exportFormats.map((fmt) => (
+                  <button
+                    key={fmt.format}
+                    disabled={busy || !!session.active_operation_id}
+                    onClick={() =>
+                      void runAction(base + "/exports", {
+                        request_id: requestId(),
+                        expected_session_revision: session.revision,
+                        report_snapshot_id: preview.output.inputs.snapshot_id,
+                        format: fmt.format,
+                      })
+                    }
+                  >
+                    {fmt.createLabel} · v{preview.output.inputs.report_version}
+                  </button>
+                ))
+              ) : (
+                <button
+                  disabled={busy || !!session.active_operation_id}
+                  onClick={() =>
+                    void runAction(base + "/exports", {
+                      request_id: requestId(),
+                      expected_session_revision: session.revision,
+                      report_snapshot_id: preview.output.inputs.snapshot_id,
+                      format: "docx",
+                    })
+                  }
+                >
+                  Create DOCX for version {preview.output.inputs.report_version}
+                </button>
+              ))}
+            {preview.output.exports.map((value) => {
+              const matchedFmt = exportFormats?.find(
+                (f) => f.format === value.format,
+              );
+              const dlPrefix = exportFormats
+                ? (matchedFmt?.downloadLabel ??
+                  (value.filename
+                    ? `Download ${value.filename}`
+                    : "Download DOCX"))
+                : "Download DOCX";
+              return (
+                <a
+                  key={value.export_id}
+                  href={
+                    apiBase + base + "/exports/" + value.export_id + "/download"
+                  }
+                >
+                  {dlPrefix} · version {preview.output.inputs.report_version}
+                  {preview.output.current ? "" : " (historical)"}
+                </a>
+              );
+            })}
           </div>
           <article
             className="report-preview"

@@ -15,11 +15,13 @@ class LocalExecutor[Context]:
         submit: Callable[[UUID, UUID], None],
         *,
         logger_name: str = "mfi.worker",
+        default_lease_seconds: int = 300,
     ):
         self.queue, self.dispatch = queue, submit
         self.handlers: dict[str, OperationHandler[Context]] = {}
         self.stopping = threading.Event()
         self._logger = logging.getLogger(logger_name)
+        self.default_lease_seconds = default_lease_seconds
 
     def submit(self, session_id, operation_id):
         self.dispatch(session_id, operation_id)
@@ -29,9 +31,10 @@ class LocalExecutor[Context]:
         if recovered:
             self._logger.info("recovered operations=%s", recovered)
 
-    def run_once(self, *, lease_seconds: int = 300) -> bool:
+    def run_once(self, *, lease_seconds: int | None = None) -> bool:
         self.recover_pending()
-        return self.queue.run_once(self.handlers, lease_seconds)
+        effective = self.default_lease_seconds if lease_seconds is None else lease_seconds
+        return self.queue.run_once(self.handlers, effective)
 
     def run(self) -> None:
         self._logger.info("worker started")
@@ -66,12 +69,17 @@ class MultiServiceLocalWorker:
         for executor in self.executors:
             executor.recover_pending()
 
-    def run_once(self, *, lease_seconds: int = 300) -> bool:
+    def run_once(self, *, lease_seconds: int | None = None) -> bool:
         count = len(self.executors)
         start = self._cursor
         for offset in range(count):
             index = (start + offset) % count
-            if self.executors[index].run_once(lease_seconds=lease_seconds):
+            ran = (
+                self.executors[index].run_once()
+                if lease_seconds is None
+                else self.executors[index].run_once(lease_seconds=lease_seconds)
+            )
+            if ran:
                 self._cursor = (index + 1) % count
                 return True
         return False

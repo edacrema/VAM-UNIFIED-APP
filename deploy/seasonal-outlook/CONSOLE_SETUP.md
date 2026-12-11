@@ -1,3 +1,9 @@
+> **DEPRECATED — LEGACY WORKFLOW RETIRED (`410 Gone`)**
+>
+> The legacy Firestore + threaded `/seasonal-outlook/*` workflow documented below has been retired (`HTTP 410 {"code": "legacy_seasonal_outlook_retired"}`) and replaced by **Seasonal Outlook HITL 2.0** (`/api/v1/seasonal-outlook/*`) backed by isolated PostgreSQL (`so_dedicated`), GCS content-addressed artifacts, Cloud Tasks, and dedicated Cloud Run `worker`/`reconciler`/`migration` roles.
+>
+> See [`deploy/seasonal-outlook-hitl/`](../seasonal-outlook-hitl/README.md) and [`deploy/vam-unified-v2/cloudbuild.yaml`](../vam-unified-v2/cloudbuild.yaml) for the current deployment specification and rollout procedure.
+
 # Attivare Seasonal Outlook dalla console GCP
 
 Procedura manuale per il progetto aziendale, aggiornata il 25 settembre 2026. Non richiede Terraform né Cloud Shell. Il codice abilita Seasonal per impostazione predefinita, ma il solo aggiornamento dell'immagine dell'app non crea le risorse necessarie.

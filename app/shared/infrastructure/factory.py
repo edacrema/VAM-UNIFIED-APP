@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from app.shared.context.articles.models import SearchPolicy
 from app.shared.infrastructure.config import Settings
@@ -73,16 +73,44 @@ class ServerConfig(GcpServerConfig):
     """Execution server configuration boundary dispatching GCP vs. cloud-neutral mode."""
 
     @classmethod
-    def from_environment(cls, environment, *, env_prefix: str = "MFI"):
+    def from_environment(
+        cls,
+        environment,
+        *,
+        env_prefix: str = "MFI",
+        host_timeout: int = 295,
+        dispatch_deadline: int = 300,
+    ):
         if cloud_runtime_mode(environment, env_prefix=env_prefix) == "cloud":
             from app.shared.infrastructure.providers.cloud_runtime import CloudServerConfig
 
-            return CloudServerConfig.from_environment(environment, env_prefix=env_prefix)
-        return super().from_environment(environment, env_prefix=env_prefix)
+            return CloudServerConfig.from_environment(
+                environment,
+                env_prefix=env_prefix,
+                host_timeout=host_timeout,
+                dispatch_deadline=dispatch_deadline,
+            )
+        return super().from_environment(
+            environment,
+            env_prefix=env_prefix,
+            host_timeout=host_timeout,
+            dispatch_deadline=dispatch_deadline,
+        )
 
 
-def execution_server_config(environment, *, env_prefix: str = "MFI"):
-    return ServerConfig.from_environment(environment, env_prefix=env_prefix)
+def execution_server_config(
+    environment,
+    *,
+    env_prefix: str = "MFI",
+    host_timeout: int = 295,
+    dispatch_deadline: int = 300,
+):
+    return ServerConfig.from_environment(
+        environment,
+        env_prefix=env_prefix,
+        host_timeout=host_timeout,
+        dispatch_deadline=dispatch_deadline,
+    )
 
 
 def inspect_model_configuration(
@@ -92,6 +120,7 @@ def inspect_model_configuration(
     provider: str | None = None,
     environment: Mapping[str, str] | None = None,
     env_prefix: str = "MFI",
+    profile_defaults: Mapping[str, Any] | None = None,
 ):
     selected = provider if provider is not None else backend
     return inspect_model_provider(
@@ -99,6 +128,7 @@ def inspect_model_configuration(
         profiles=profiles,
         environment=environment,
         env_prefix=env_prefix,
+        profile_defaults=profile_defaults,
     )
 
 
@@ -136,6 +166,7 @@ def packaged_providers(
     *,
     profiles,
     source_policy,
+    profile_defaults: Mapping[str, Any] | None = None,
     env_prefix: str = "MFI",
     schema_name: str = "mfi_structured_output",
 ):
@@ -145,6 +176,7 @@ def packaged_providers(
         environment,
         profiles=profiles,
         source_policy=source_policy,
+        profile_defaults=profile_defaults,
         env_prefix=env_prefix,
         schema_name=schema_name,
     )
@@ -155,6 +187,7 @@ def cloud_providers(
     *,
     profiles,
     source_policy,
+    profile_defaults: Mapping[str, Any] | None = None,
     env_prefix: str = "MFI",
     schema_name: str = "mfi_structured_output",
 ):
@@ -164,6 +197,7 @@ def cloud_providers(
         environment,
         profiles=profiles,
         source_policy=source_policy,
+        profile_defaults=profile_defaults,
         env_prefix=env_prefix,
         schema_name=schema_name,
     )
@@ -174,6 +208,7 @@ def runtime_providers(
     *,
     profiles,
     source_policy,
+    profile_defaults: Mapping[str, Any] | None = None,
     env_prefix: str = "MFI",
     schema_name: str = "mfi_structured_output",
 ):
@@ -182,6 +217,7 @@ def runtime_providers(
             environment,
             profiles=profiles,
             source_policy=source_policy,
+            profile_defaults=profile_defaults,
             env_prefix=env_prefix,
             schema_name=schema_name,
         )
@@ -189,6 +225,7 @@ def runtime_providers(
         environment,
         profiles=profiles,
         source_policy=source_policy,
+        profile_defaults=profile_defaults,
         env_prefix=env_prefix,
         schema_name=schema_name,
     )
@@ -199,8 +236,9 @@ def compose_infrastructure(
     *,
     storage_policy: RepositoryPolicy,
     checkpoint_policy: CheckpointPolicy,
-    source_policy: SearchPolicy,
+    source_policy: SearchPolicy | None,
     model_profiles: Mapping[str, str],
+    model_profile_defaults: Mapping[str, Any] | None = None,
     artifact_id_prefix: str = "mfi",
     env_prefix: str = "MFI",
     schema_name: str = "mfi_structured_output",
@@ -224,6 +262,7 @@ def compose_infrastructure(
     model = create_model_provider(
         None,
         profiles=model_profiles,
+        profile_defaults=model_profile_defaults,
         env_prefix=env_prefix,
         schema_name=schema_name,
     )
@@ -234,6 +273,18 @@ def compose_infrastructure(
     repository = SQLiteRepository(
         settings.local_data_dir / "domain.sqlite", artifacts, policy=storage_policy
     )
+    sources = (
+        {
+            "reliefweb": ReliefWebRetriever(
+                os.environ.get("RELIEFWEB_APPNAME", ""), policy=source_policy
+            ),
+            "seerist": SeeristRetriever(
+                os.environ.get("SEERIST_API_KEY", ""), policy=source_policy
+            ),
+        }
+        if source_policy is not None
+        else {}
+    )
     return Infrastructure(
         model=model,
         repository=repository,
@@ -241,12 +292,5 @@ def compose_infrastructure(
         checkpoints=SQLiteCheckpoints(
             settings.local_data_dir / "checkpoints", policy=checkpoint_policy
         ),
-        sources={
-            "reliefweb": ReliefWebRetriever(
-                os.environ.get("RELIEFWEB_APPNAME", ""), policy=source_policy
-            ),
-            "seerist": SeeristRetriever(
-                os.environ.get("SEERIST_API_KEY", ""), policy=source_policy
-            ),
-        },
+        sources=sources,
     )

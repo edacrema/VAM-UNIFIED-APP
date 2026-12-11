@@ -12,7 +12,12 @@ from starlette._utils import get_route_path
 from starlette.responses import JSONResponse, Response
 
 from app.execution_server import ServerConfig, create_server
-from app.hitl_runtime import HitlServiceSpec, market_bulletin_service_spec, mfi_service_spec
+from app.hitl_runtime import (
+    HitlServiceSpec,
+    market_bulletin_service_spec,
+    mfi_service_spec,
+    seasonal_outlook_service_spec,
+)
 from app.mfi_access import AccessBoundary, configured_policy
 from app.shared.infrastructure.env import service_env
 from app.shared.infrastructure.factory import runtime_providers
@@ -96,7 +101,14 @@ def build_packaged_app(
     spec: HitlServiceSpec | None = None,
 ):
     active_spec = spec or mfi_service_spec()
-    config = ServerConfig.from_environment(environment, env_prefix=active_spec.env_prefix)
+    config_kwargs: dict = {"env_prefix": active_spec.env_prefix}
+    if (
+        active_spec.host_timeout_seconds != 295
+        or active_spec.task_dispatch_deadline_seconds != 300
+    ):
+        config_kwargs["host_timeout"] = active_spec.host_timeout_seconds
+        config_kwargs["dispatch_deadline"] = active_spec.task_dispatch_deadline_seconds
+    config = ServerConfig.from_environment(environment, **config_kwargs)
     if role == "api":
         policy = (
             policy_factory(environment)
@@ -105,10 +117,12 @@ def build_packaged_app(
         )
     else:
         policy = None
-    provider_kwargs = {
+    provider_kwargs: dict = {
         "profiles": active_spec.model_profiles,
         "source_policy": active_spec.source_policy,
     }
+    if active_spec.model_profile_defaults:
+        provider_kwargs["profile_defaults"] = active_spec.model_profile_defaults
     if active_spec.env_prefix != "MFI" or active_spec.schema_name != "mfi_structured_output":
         provider_kwargs["env_prefix"] = active_spec.env_prefix
         provider_kwargs["schema_name"] = active_spec.schema_name
@@ -383,6 +397,57 @@ def configure_optional_market_bulletin(
     return gateway
 
 
+def _retired_seasonal_outlook_response() -> JSONResponse:
+    return JSONResponse(
+        {
+            "code": "legacy_seasonal_outlook_retired",
+            "message": (
+                "The legacy Seasonal Outlook HTTP workflow (/seasonal-outlook/*) "
+                "is retired; use /api/v1/seasonal-outlook/*"
+            ),
+        },
+        status_code=410,
+    )
+
+
+def configure_optional_seasonal_outlook(
+    host,
+    environment=None,
+    *,
+    builder=None,
+    local_builder=None,
+    is_default: bool = False,
+):
+    """Seasonal Outlook HITL host registration plus legacy /seasonal-outlook/* retirement."""
+    gateway = configure_optional_hitl_service(
+        host,
+        seasonal_outlook_service_spec(),
+        environment,
+        builder=builder,
+        local_builder=local_builder,
+        is_default=is_default,
+    )
+
+    @host.api_route(
+        "/seasonal-outlook",
+        methods=["GET", "POST", "PUT", "DELETE"],
+        include_in_schema=False,
+    )
+    async def retired_seasonal_outlook_root():
+        return _retired_seasonal_outlook_response()
+
+    @host.api_route(
+        "/seasonal-outlook/{legacy_path:path}",
+        methods=["GET", "POST", "PUT", "DELETE"],
+        include_in_schema=False,
+    )
+    async def retired_seasonal_outlook(legacy_path: str):
+        _ = legacy_path
+        return _retired_seasonal_outlook_response()
+
+    return gateway
+
+
 def create_api(environment, *, spec: HitlServiceSpec | None = None):
     active_spec = spec or mfi_service_spec()
     host = FastAPI()
@@ -391,6 +456,8 @@ def create_api(environment, *, spec: HitlServiceSpec | None = None):
         configure_optional_mfi(host, enabled_env)
     elif active_spec.service_id == "market_bulletin":
         configure_optional_market_bulletin(host, enabled_env, is_default=True)
+    elif active_spec.service_id == "seasonal_outlook":
+        configure_optional_seasonal_outlook(host, enabled_env, is_default=True)
     else:
         configure_optional_hitl_service(host, active_spec, enabled_env, is_default=True)
     return host

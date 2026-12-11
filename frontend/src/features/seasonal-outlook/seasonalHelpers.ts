@@ -6,12 +6,15 @@ import type {
   CalendarSeason,
   EvidenceChange,
   PendingMapItem,
+  PublicOperation,
   SeasonMode,
   SeasonalEvidenceDocument,
   SeasonalLimits,
   SeasonalMapRecord,
   SeasonalOperation,
   SeasonalRegion,
+  SeasonalServiceInfo,
+  StagedMap,
 } from "./types";
 
 export const PRODUCTS: Record<string, string> = {
@@ -29,6 +32,19 @@ export const DEFAULT_LIMITS: SeasonalLimits = {
   total_bytes: 50_000_000,
   pixels: 45_000_000,
 };
+
+export function resolveLimits(
+  info?: SeasonalServiceInfo | null,
+): SeasonalLimits {
+  if (!info) return DEFAULT_LIMITS;
+  if (info.limits) return info.limits;
+  return {
+    maps: info.max_maps ?? DEFAULT_LIMITS.maps,
+    file_bytes: info.max_image_bytes ?? DEFAULT_LIMITS.file_bytes,
+    total_bytes: info.max_total_bytes ?? DEFAULT_LIMITS.total_bytes,
+    pixels: info.max_image_pixels ?? DEFAULT_LIMITS.pixels,
+  };
+}
 
 const METADATA_FIELDS = [
   "title_as_read",
@@ -72,6 +88,7 @@ export function suggestedProduct(filename: string): string {
 }
 
 export function regionOption(region: SeasonalRegion): string {
+  if (region.option_label) return region.option_label;
   const code =
     region.region_id === "eastern_africa_yemen"
       ? "AFY"
@@ -142,8 +159,8 @@ export function evidenceDiff(
   v2: SeasonalEvidenceDocument,
 ): EvidenceChange[] {
   const changes: EvidenceChange[] = [];
-  const beforeById = new Map(v1.maps.map((m) => [m.figure_id, m]));
-  for (const current of v2.maps) {
+  const beforeById = new Map((v1.maps ?? []).map((m) => [m.figure_id, m]));
+  for (const current of v2.maps ?? []) {
     const old = beforeById.get(current.figure_id);
     if (!old) continue;
     for (const field of [...METADATA_FIELDS, "limitations"] as const) {
@@ -157,8 +174,12 @@ export function evidenceDiff(
         });
       }
     }
-    const oldSignals = new Map(old.signals.map((s) => [s.evidence_id, s]));
-    const newSignals = new Map(current.signals.map((s) => [s.evidence_id, s]));
+    const oldSignals = new Map(
+      (old.signals ?? []).map((s) => [s.evidence_id, s]),
+    );
+    const newSignals = new Map(
+      (current.signals ?? []).map((s) => [s.evidence_id, s]),
+    );
     const allIds = Array.from(
       new Set([...oldSignals.keys(), ...newSignals.keys()]),
     ).sort();
@@ -181,16 +202,31 @@ export function evidenceDiff(
 }
 
 export function orderedOperations(
-  operations: Record<string, SeasonalOperation> | undefined | null,
-): SeasonalOperation[] {
+  operations:
+    | Record<string, SeasonalOperation>
+    | ReadonlyArray<SeasonalOperation | PublicOperation>
+    | undefined
+    | null,
+): Array<SeasonalOperation | PublicOperation> {
   if (!operations) return [];
-  return Object.values(operations).sort(
-    (a, b) => (a.created_at ?? 0) - (b.created_at ?? 0),
-  );
+  const items = Array.isArray(operations)
+    ? [...operations]
+    : Object.values(operations);
+  return items.sort((a, b) => {
+    const ta =
+      typeof a.created_at === "number"
+        ? a.created_at
+        : Date.parse(String(a.created_at || "")) || 0;
+    const tb =
+      typeof b.created_at === "number"
+        ? b.created_at
+        : Date.parse(String(b.created_at || "")) || 0;
+    return ta - tb;
+  });
 }
 
 export function seasonalLlmDiagnostics(
-  operations: SeasonalOperation[],
+  operations: ReadonlyArray<SeasonalOperation | PublicOperation>,
 ): LlmDiagnosticsData | null {
   const calls: LlmCallRecord[] = [];
   let succeeded = 0;
@@ -199,6 +235,8 @@ export function seasonalLlmDiagnostics(
   let currentCallId: string | null = null;
 
   for (const op of operations) {
+    const nodeLabel = "kind" in op && op.kind ? op.kind : ("phase" in op ? op.phase : undefined);
+    const actionLabel = "action" in op && op.action ? op.action : nodeLabel;
     for (const raw of op.calls ?? []) {
       const status =
         raw.status === "validated" || raw.status === "response_saved"
@@ -220,19 +258,26 @@ export function seasonalLlmDiagnostics(
         typeof raw.started_at === "number"
           ? new Date(raw.started_at * 1000).toISOString()
           : raw.started_at;
+      const durationMs =
+        "latency_ms" in raw && typeof raw.latency_ms === "number"
+          ? raw.latency_ms
+          : "duration_seconds" in raw && typeof raw.duration_seconds === "number"
+            ? Math.round(raw.duration_seconds * 1000)
+            : null;
+      const modelName =
+        ("model" in raw && raw.model) ||
+        ("requested_model" in raw && raw.requested_model) ||
+        ("profile" in raw ? raw.profile : undefined);
       calls.push({
         call_id: raw.call_id,
-        node: op.phase,
-        operation: raw.stage || op.action,
-        artifact_type: raw.prompt_version,
+        node: nodeLabel,
+        operation: raw.stage || actionLabel,
+        artifact_type: "prompt_version" in raw ? raw.prompt_version : undefined,
         correction_attempt: raw.attempt,
         status,
         started_at: startedIso,
-        duration_ms:
-          typeof raw.duration_seconds === "number"
-            ? Math.round(raw.duration_seconds * 1000)
-            : null,
-        model: raw.model || raw.requested_model,
+        duration_ms: durationMs,
+        model: modelName,
         failure_code: raw.failure_code || null,
         disposition: raw.finish_reason || null,
       });
@@ -284,14 +329,22 @@ export interface PendingValidationResult {
   errors: string[];
 }
 
+function savedMapHash(m: SeasonalMapRecord | StagedMap): string {
+  return "sha256" in m ? m.sha256 : m.object.sha256;
+}
+
+function savedMapSize(m: SeasonalMapRecord | StagedMap): number {
+  return "byte_length" in m ? m.byte_length : m.object.size || 0;
+}
+
 export function validatePendingMaps(
   pending: PendingMapItem[],
-  savedMaps: SeasonalMapRecord[],
+  savedMaps: ReadonlyArray<SeasonalMapRecord | StagedMap>,
   reportDate: string,
   limits: SeasonalLimits = DEFAULT_LIMITS,
 ): PendingValidationResult {
   const errors: string[] = [];
-  const savedHashes = new Set(savedMaps.map((m) => m.object.sha256));
+  const savedHashes = new Set(savedMaps.map(savedMapHash));
   const readyToUpload: PendingMapItem[] = [];
   const skippedAlreadySaved: PendingMapItem[] = [];
   const seenPending = new Set<string>();
@@ -355,10 +408,7 @@ export function validatePendingMaps(
       `At most ${limits.maps} maps are allowed per analysis (${totalCount} selected/saved).`,
     );
   }
-  const savedBytes = savedMaps.reduce(
-    (acc, m) => acc + (m.object.size || 0),
-    0,
-  );
+  const savedBytes = savedMaps.reduce((acc, m) => acc + savedMapSize(m), 0);
   const newBytes = readyToUpload.reduce((acc, m) => acc + m.file.size, 0);
   if (savedBytes + newBytes > limits.total_bytes) {
     errors.push(

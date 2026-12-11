@@ -177,39 +177,46 @@ export default function GuidePage({
           </a>
         </div>
         <p>
-          Extracts structured evidence from uploaded seasonal climate forecast
-          maps, pauses for side-by-side analyst verification, and drafts a
-          traceable Seasonal Outlook report only from your confirmed evidence
-          version.
+          Two-stage HITL 2.0 workflow that extracts structured evidence from
+          uploaded seasonal climate forecast maps, freezes confirmed map signals
+          into an immutable workspace, and provides full rich-text prose review,
+          manual editing, AI rewrites, and three-format report export.
         </p>
         <ol>
           <li>
             <strong>Prepare an input package:</strong> Choose a region and
-            report cutoff date. Inspect the expected seasonal calendar and
-            product checklist.
+            report cutoff date. Inspect the live seasonal calendar modes and
+            expected forecast map checklist.
           </li>
           <li>
             <strong>Upload forecast maps (1–12 images):</strong> Static PNG,
             JPEG, or WebP files (up to 30 MB each, 50 MB combined). Optional
-            product categories are suggested from filename prefixes; save all
-            selected maps before starting extraction.
+            product categories are auto-suggested from filename prefixes; save
+            all selected maps before starting extraction.
           </li>
           <li>
-            <strong>Extract &amp; inspect evidence side by side:</strong>{" "}
-            Compare each original map against the extracted legend, coverage,
-            signals, and limitations. Compare versions mechanically whenever
-            revisions exist.
+            <strong>Review &amp; refine map evidence (`V1..Vk`):</strong>{" "}
+            Inspect extracted coverage, legends, signals, visual critique
+            resolutions, and mechanical version diffs alongside each map. Submit
+            iterative analyst feedback via <em>Revise evidence</em> until ready.
           </li>
           <li>
-            <strong>Revise or confirm:</strong> Submit analyst comments via{" "}
-            <em>Revise evidence</em> to generate a new version, or check the
+            <strong>Freeze the confirmed evidence workspace:</strong> Check the
             confirmation box and click{" "}
-            <strong>Confirm evidence and draft report</strong>.
+            <strong>Confirm &amp; freeze evidence workspace</strong> to seal
+            verified map signals as clickable <code>[S1..Sn]</code> citations.
           </li>
           <li>
-            <strong>Download Word &amp; audit ZIP:</strong> Collect the Word
-            report (with or without map appendix) and the complete audit ZIP
-            from the <em>Report and downloads</em> tab.
+            <strong>Draft, edit &amp; rewrite report prose:</strong> Generate
+            the initial report draft, then manually edit rich text and inline{" "}
+            <code>[S#]</code> citations, request isolated AI rewrites, confirm,
+            or reopen the section in the shared review workspace.
+          </li>
+          <li>
+            <strong>Assemble &amp; export deliverables:</strong> Assemble the
+            verified report snapshot to preview/copy Markdown (<code>.md</code>)
+            and export <code>report.docx</code>,{" "}
+            <code>report-with-maps.docx</code>, and <code>artifacts.zip</code>.
           </li>
         </ol>
       </section>

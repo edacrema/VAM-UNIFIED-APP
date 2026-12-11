@@ -1,3 +1,4 @@
 src/api/generated.ts
 src/api/marketBulletinGenerated.ts
+src/api/seasonalOutlookGenerated.ts
 tests/contract-fixtures.ts

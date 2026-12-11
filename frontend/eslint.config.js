@@ -8,6 +8,7 @@ export default tseslint.config(
       'dist',
       'src/api/generated.ts',
       'src/api/marketBulletinGenerated.ts',
+      'src/api/seasonalOutlookGenerated.ts',
     ],
   },
   js.configs.recommended,

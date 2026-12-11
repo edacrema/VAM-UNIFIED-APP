@@ -32,7 +32,14 @@ class GcpServerConfig:
     runtime_mode: Literal["gcp"] = "gcp"
 
     @classmethod
-    def from_environment(cls, environment, *, env_prefix: str = "MFI"):
+    def from_environment(
+        cls,
+        environment,
+        *,
+        env_prefix: str = "MFI",
+        host_timeout: int = 295,
+        dispatch_deadline: int = 300,
+    ):
         """Only the supplied server mapping; never load .env or select credentials."""
         prefix = validate_env_prefix(env_prefix)
         service_keys = (
@@ -70,6 +77,7 @@ class GcpServerConfig:
                 service_env(environment, prefix, "WORKER_URL"),
                 service_env(environment, prefix, "WORKER_EMAIL"),
                 service_env(environment, prefix, "WORKER_AUDIENCE"),
+                dispatch_deadline=dispatch_deadline,
             ),
             bucket=service_env(environment, prefix, "ARTIFACT_BUCKET"),
             artifact_prefix=service_env(environment, prefix, "ARTIFACT_PREFIX"),
@@ -78,6 +86,7 @@ class GcpServerConfig:
             reconciler_subject=service_env(environment, prefix, "RECONCILER_SUBJECT"),
             reconciler_audience=service_env(environment, prefix, "RECONCILER_AUDIENCE"),
             frontend_origin=environment["FRONTEND_ORIGIN"],
+            host_timeout=host_timeout,
             artifact_cache_ttl_seconds=float(
                 service_env(environment, prefix, "ARTIFACT_CACHE_TTL_SECONDS", "0")
             ),
@@ -88,7 +97,16 @@ class GcpServerConfig:
         )
 
     def __post_init__(self) -> None:
-        if (self.host_timeout, self.shutdown_grace, self.concurrency) != (295, 8, 1):
+        task_deadline = getattr(self.tasks, "dispatch_deadline", None)
+        if (
+            type(self.host_timeout) is not int
+            or self.shutdown_grace != 8
+            or self.concurrency != 1
+            or not (295 <= self.host_timeout <= 1795)
+            or type(task_deadline) is not int
+            or not (self.host_timeout < task_deadline <= 1800)
+            or (task_deadline - self.host_timeout < 5)
+        ):
             raise ValueError("Unsupported worker time/concurrency contract")
         if self.artifact_cache_ttl_seconds < 0 or self.artifact_cache_max_bytes < 0:
             raise ValueError("Invalid artifact cache bounds")

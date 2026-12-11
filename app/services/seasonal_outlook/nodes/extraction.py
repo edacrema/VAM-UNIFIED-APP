@@ -27,3 +27,37 @@ def accept(state, response, namespace):
     result['evidence_v1'] = evidence
     result['allocations'] = allocations
     return result
+
+
+def extraction_node(deps, context, state):
+    from ..artifacts_io import put_json_artifact
+    from ..preparation_service import (
+        publish_immutable_evidence_version,
+        run_cached_or_live_vision_stage,
+    )
+
+    payload = run_cached_or_live_vision_stage(
+        deps,
+        context,
+        stage=STAGE,
+        round_key='init',
+        namespace='v1',
+        request_builder=request,
+        accept_fn=accept,
+        extract_receipt_payload=lambda accepted: accepted['evidence_v1'],
+    )
+    bundle_ref = put_json_artifact(deps.artifacts, payload)
+
+    def _publish_v1(tx, _op, _session):
+        publish_immutable_evidence_version(
+            tx,
+            deps,
+            session_id=str(context.session_id),
+            version_number=1,
+            stage=STAGE,
+            bundle=payload,
+            bundle_ref=bundle_ref,
+        )
+
+    context.publish(_publish_v1)
+    return {'session_id': str(context.session_id), 'latest_version': 1}

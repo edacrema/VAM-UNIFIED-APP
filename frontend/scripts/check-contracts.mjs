@@ -11,6 +11,11 @@ const pairs = [
     '../src/api/marketBulletinGenerated.ts',
     'npm run contracts:generate:mb',
   ],
+  [
+    '../../contracts/seasonal-outlook-openapi-v1.json',
+    '../src/api/seasonalOutlookGenerated.ts',
+    'npm run contracts:generate:so',
+  ],
 ];
 
 for (const [schemaPath, targetPath, command] of pairs) {

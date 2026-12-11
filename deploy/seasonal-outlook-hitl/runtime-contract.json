@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "applied": false,
+  "service": "seasonal_outlook",
+  "env_prefix": "SO",
+  "postgres_schema": "so_dedicated",
+  "checkpoint_namespaces": [
+    "so-preparation-v1",
+    "so-full-review-v1"
+  ],
+  "artifact_prefix": "seasonal-outlook/prod",
+  "source_policy": null,
+  "worker": {
+    "processes": 1,
+    "concurrency": 1,
+    "application_budget_seconds": 1750,
+    "local_lease_max_seconds": 1860,
+    "host_request_timeout_seconds": 1785,
+    "task_dispatch_deadline_seconds": 1800,
+    "memory": "4Gi",
+    "cpu": "2"
+  },
+  "reconciler": {
+    "processes": 1,
+    "concurrency": 1,
+    "host_request_timeout_seconds": 300,
+    "memory": "2Gi",
+    "cpu": "1"
+  },
+  "tasks_queue": {
+    "max_dispatches_per_second": 2,
+    "max_concurrent_dispatches": 2,
+    "max_attempts": 5,
+    "min_backoff_seconds": 1,
+    "max_backoff_seconds": 60,
+    "max_doublings": 6,
+    "max_retry_duration_seconds": 7200
+  },
+  "shutdown": {
+    "uvicorn_graceful_seconds": 8,
+    "supervisor_process_group_kill_seconds": 9,
+    "reaping_budget_seconds": 0.5,
+    "cloud_run_documented_sigterm_to_sigkill_seconds": 10,
+    "historical_300_second_grace_is_not_a_platform_guarantee": true
+  },
+  "keep_alive_seconds": 5,
+  "api_host_timeout": "Explicit IaC parameter; preserve the selected VAM host contract",
+  "scheduler": {
+    "cron": "* * * * *",
+    "minimum_interval_seconds": 60,
+    "attempt_deadline_seconds": 300,
+    "paused_until_future_acceptance": true,
+    "authenticated": true,
+    "audience": "Explicit reconciler URL, distinct from worker",
+    "body": {
+      "version": 1
+    }
+  },
+  "startup_probe": "TCP only",
+  "http_liveness": "Absent: synchronous multimodal graph can occupy the worker event loop",
+  "client_disconnect": "Does not promise cancellation of request-bound computation",
+  "cloud_acceptance": "not_run_user_deferred"
+}

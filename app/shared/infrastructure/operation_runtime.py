@@ -312,10 +312,12 @@ class HitlOperationQueue:
         *,
         clock: Callable[[], datetime] | None = None,
         logger_name: str = "mfi.worker",
+        default_lease_seconds: int = 300,
     ):
         self.repository = repository
         self._clock = clock
         self._logger = logging.getLogger(logger_name)
+        self.default_lease_seconds = default_lease_seconds
 
     def recover(self) -> list[str]:
         return recover(self.repository, clock=self._clock)
@@ -327,8 +329,13 @@ class HitlOperationQueue:
             raise StorageConflict("missing_durable_intent")
 
     def run_once(
-        self, handlers: dict[str, OperationHandler[OperationContext]], lease_seconds: int
+        self,
+        handlers: dict[str, OperationHandler[OperationContext]],
+        lease_seconds: int | None = None,
     ) -> bool:
+        effective_lease = (
+            self.default_lease_seconds if lease_seconds is None else lease_seconds
+        )
         op_col, _ = _collections(self.repository)
         after = ""
         while True:
@@ -337,7 +344,7 @@ class HitlOperationQueue:
             for operation in batch:
                 if operation["status"] != "pending" or operation["kind"] not in handlers:
                     continue
-                if self.run_operation(operation["operation_id"], handlers, lease_seconds):
+                if self.run_operation(operation["operation_id"], handlers, effective_lease):
                     return True
             if len(batch) < 100:
                 return False
@@ -347,7 +354,7 @@ class HitlOperationQueue:
         self,
         operation_id,
         handlers,
-        lease_seconds=300,
+        lease_seconds: int | None = None,
         *,
         budget_deadline=None,
         defer_storage_errors=False,
@@ -361,13 +368,23 @@ class HitlOperationQueue:
             or operation["kind"] not in handlers
         ):
             return False
+        effective_lease = (
+            self.default_lease_seconds if lease_seconds is None else lease_seconds
+        )
+        op_lease = operation.get("lease_seconds")
+        if (
+            isinstance(op_lease, int)
+            and op_lease > effective_lease
+            and (lease_seconds is None or lease_seconds == self.default_lease_seconds)
+        ):
+            effective_lease = op_lease
         context = (
-            claim(self.repository, operation_id, lease_seconds, clock=self._clock)
+            claim(self.repository, operation_id, effective_lease, clock=self._clock)
             if budget_deadline is None
             else claim(
                 self.repository,
                 operation_id,
-                lease_seconds,
+                effective_lease,
                 budget_deadline=budget_deadline,
                 clock=self._clock,
             )

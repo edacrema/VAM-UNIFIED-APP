@@ -6,7 +6,8 @@ from pathlib import Path
 from app.shared.infrastructure.gcp.model_profiles import profile, project
 
 
-def inspect(*, profiles):
+def inspect(*, profiles, profile_defaults=None, env_prefix: str = "MFI"):
+    defaults_map = dict(profile_defaults or {})
     runtime = Path(os.environ.get("GEMINI_PYTHON", ""))
     credential = Path(
         os.environ.get(
@@ -26,7 +27,12 @@ def inspect(*, profiles):
             and item.location
             and 0 <= item.temperature <= 2
             and item.reasoning_effort in {"low", "medium", "high"}
-            for item in (profile(name) for name in profiles.values())
+            for item in (
+                profile(suffix, defaults=defaults_map.get(logical), env_prefix=env_prefix)
+                if logical in defaults_map
+                else profile(suffix, env_prefix=env_prefix)
+                for logical, suffix in profiles.items()
+            )
         )
     except ValueError:
         valid_profiles = False

@@ -30,13 +30,21 @@ class HitlDelivery:
         clock: Callable[[], datetime] | None = None,
         service_id: str | None = None,
         logger_name: str = "mfi.execution",
+        default_lease_seconds: int = 300,
+        delivery_budget_seconds: int = 280,
     ):
         self.runtime, self.repository = runtime, runtime.repository
         self.outbox, self.handlers = outbox, handlers
         self._clock = clock
         self.service_id = service_id
         self.logger_name = logger_name
-        self.queue = queue or HitlOperationQueue(self.repository, clock=clock)
+        self.default_lease_seconds = default_lease_seconds
+        self.delivery_budget_seconds = delivery_budget_seconds
+        self.queue = queue or HitlOperationQueue(
+            self.repository,
+            clock=clock,
+            default_lease_seconds=default_lease_seconds,
+        )
 
     def _emit_fields(self, **fields):
         if self.service_id is not None:
@@ -65,7 +73,7 @@ class HitlDelivery:
     def deliver(self, message, *, budget_deadline=None):
         op_col, _ = _collections(self.repository)
         if budget_deadline is None:
-            budget_deadline = time.monotonic() + 280
+            budget_deadline = time.monotonic() + self.delivery_budget_seconds
         op = self.inspect(message.operation_id, message.session_id)
         intent = self.outbox.read(message.operation_id)
         if not intent or intent["session_id"] != message.session_id:
@@ -91,6 +99,7 @@ class HitlDelivery:
         self.queue.run_operation(
             message.operation_id,
             self.handlers,
+            self.default_lease_seconds,
             budget_deadline=budget_deadline,
             defer_storage_errors=True,
         )

@@ -1,307 +1,328 @@
-"""Shared application service for Streamlit and FastAPI; phases run in a background thread."""
-import hashlib
-import logging
-import time
-import uuid
-from functools import lru_cache
-from pathlib import Path
-from app.shared.runs.executor import expire_overdue, launch
-from .config import Settings
-from .storage import CloudStore, Conflict, Missing, encode
-from .inputs import prepare, inspect_image, PRODUCTS, regions
-from .engine import initial_state, CHAINS
-from .commands import Create, Upload, ACTIONS
+"""Read/query facade and session-authorized artifact streaming for HITL 2.0 Seasonal Outlook."""
 
-logger = logging.getLogger(__name__)
+from __future__ import annotations
 
-WORKFLOW_REVISION = 'seasonal-graph-v1'
-# Time a phase may need beyond its model calls: object writes and the Word and ZIP exports.
-DEADLINE_MARGIN_SECONDS = 600
+from datetime import date
+from typing import Any
+from uuid import UUID
+
+from app.services.seasonal_outlook import inputs
+from app.services.seasonal_outlook import schemas as s
+from app.services.seasonal_outlook.contracts import not_found, unprocessable
+from app.services.seasonal_outlook.preparation_service import scan_session_records
+from app.services.seasonal_outlook.runtime import SeasonalRuntime
+from app.shared.persistence.ports import ArtifactScope
+from app.shared.types import ArtifactRef
 
 
-class Unavailable(ValueError):
-    pass
+def get_service_info() -> s.ServiceInfo:
+    region_views = tuple(
+        s.RegionOptionView(
+            region_id=reg["region_id"],
+            label=reg["label"],
+            option_label=inputs.region_option(reg),
+            map_codes=tuple(reg.get("map_codes", ())),
+            seasons=tuple(reg.get("seasons", ())),
+        )
+        for reg in inputs.regions()
+    )
+    return s.ServiceInfo(
+        regions=region_views,
+        products=dict(inputs.PRODUCTS),
+    )
 
 
-class Gone(ValueError):
-    """An analysis stored by the previous Seasonal workflow, which this version does not read."""
+def preview_calendar(region_id: str, report_date: str) -> dict[str, Any]:
+    reg = next((r for r in inputs.regions() if r["region_id"] == region_id), None)
+    if reg is None:
+        unprocessable("invalid_region", "Select a supported region.", field="region_id")
+    try:
+        parsed_date = date.fromisoformat(report_date)
+    except ValueError:
+        unprocessable("invalid_report_date", "report_date must be YYYY-MM-DD.", field="report_date")
+    cal = inputs.calendar_for(reg, parsed_date)
+    wanted_keys = inputs.checklist(cal)
+    return {
+        "region_id": region_id,
+        "region_label": reg["label"],
+        "report_date": report_date,
+        "report_month": report_date[:7],
+        "calendar": cal,
+        "checklist_products": [
+            {"product": k, "label": inputs.PRODUCTS[k]} for k in wanted_keys
+        ],
+        "all_excluded": all(item["mode"] == "excluded" for item in cal),
+    }
 
 
-def key(value):
-    if not isinstance(value, str) or not 8 <= len(value) <= 128 or not all(c.isalnum() or c in '-_' for c in value):
-        raise ValueError('Use an 8–128 character request/run identifier containing letters, digits, hyphens or underscores')
-    return value
+def list_sessions(
+    deps: SeasonalRuntime,
+    *,
+    cursor: str | None = None,
+    limit: int = 50,
+) -> s.SessionList:
+    raw_items, next_cursor = deps.repository.list_sessions(cursor, min(max(1, limit), 100))
+    sessions = [s.ReportSession.model_validate(item) for item in raw_items]
+    sessions.sort(key=lambda item: item.updated_at, reverse=True)
+    return s.SessionList(sessions=tuple(sessions), next_cursor=next_cursor)
 
 
-def ordered(operations):
-    """Operations oldest first. Firestore does not keep the insertion order of a map."""
-    return sorted(operations.values(), key=lambda operation: operation['created_at'])
+def get_session(deps: SeasonalRuntime, session_id: UUID) -> s.ReportSession:
+    raw = deps.repository.read("sessions", session_id)
+    if raw is None:
+        not_found("session_not_found", f"Session {session_id} was not found.")
+    return s.ReportSession.model_validate(raw)
 
 
-class Service:
-    def __init__(self, settings, store, launch=None, clock=time.time):
-        self.settings, self.store, self.clock = settings, store, clock
-        self.launch = launch or self._launch_thread
+def get_preparation(deps: SeasonalRuntime, session_id: UUID) -> s.AnalyticalPreparation:
+    raw_sess = deps.repository.read("sessions", session_id)
+    if raw_sess is None:
+        not_found("session_not_found", f"Session {session_id} was not found.")
+    raw_prep = deps.repository.read("preparation", session_id)
+    if raw_prep is None:
+        not_found("preparation_not_found", f"Preparation for {session_id} was not found.")
+    prep = s.AnalyticalPreparation.model_validate(raw_prep)
 
-    def enabled(self):
-        if not self.settings.enabled:
-            raise Unavailable('Seasonal processing is disabled. History and downloads remain available.')
-        errors = self.settings.errors()
-        if errors:
-            raise Unavailable('; '.join(errors))
-
-    def info(self):
-        errors = self.settings.errors()
-        return dict(service='seasonal-outlook', enabled=self.settings.enabled and not errors,
-                    configuration_errors=errors, model=self.settings.model, location=self.settings.location,
-                    regions=regions(), products=PRODUCTS, limits=dict(maps=12, file_bytes=30_000_000, total_bytes=50_000_000, pixels=45_000_000))
-
-    def get(self, run_id):
-        key(run_id)
-        run = self.store.get(run_id)
-        if run.get('workflow_revision') != WORKFLOW_REVISION:
-            raise Gone('This analysis was created by a previous version of the Seasonal Outlook Drafter and '
-                       'can no longer be opened. Create a new analysis.')
-
-        # The phase's thread is gone, e.g. because the server restarted, or it is late.
-        def overdue(current):
-            return bool(current.get('active')) and current['operations'][current['active']]['deadline'] <= self.clock()
-
-        def interrupt(current):
-            current['operations'][current['active']].update(status='interrupted', finished_at=self.clock(),
-                error='The phase did not finish before its deadline, for example because the server restarted. Retry it.')
-            current.update(active=None, status='interrupted')
-        return expire_overdue(self.store, run_id, run, overdue=overdue, interrupt=interrupt, clock=self.clock)
-
-    def list(self, **filters):
-        limit = min(max(int(filters.pop('limit', 30)), 1), 100)
-        before = filters.pop('before', None)
-        if before:
-            before = float(before)
-        if set(filters) - {'region_id', 'report_date', 'status'}:
-            raise ValueError('Unknown history filter')
-        # Analyses of the previous workflow stay listed, but opening one explains that it is gone.
-        return [self.get(r['id']) if r.get('workflow_revision') == WORKFLOW_REVISION else r
-                for r in self.store.list(limit=limit, before=before, **filters)]
-
-    def _edit(self, run_id, request_id, expected_revision, payload, apply):
-        self.enabled()
-        key(request_id)
-        fingerprint = hashlib.sha256(encode(payload)).hexdigest()
-
-        def update(current):
-            if current is None:
-                raise Missing('Analysis not found')
-            if request_id in current['requests']:
-                if current['requests'][request_id]['fingerprint'] != fingerprint:
-                    raise Conflict('Request identifier was already used for different input')
-                return current
-            if current['revision'] != expected_revision:
-                raise Conflict('This analysis changed. Refresh the view before continuing.')
-            if len(current['requests']) >= 500:
-                raise ValueError('Analysis audit capacity reached; create a new analysis')
-            current = apply(current)
-            current['requests'][request_id] = dict(fingerprint=fingerprint, operation_id=payload.get('operation_id'))
-            current.update(revision=current['revision']+1, updated_at=self.clock())
-            return current
-        return self.store.mutate(run_id, update)
-
-    def create(self, body):
-        body = Create.model_validate(body).model_dump()
-        self.enabled()
-        request_id = key(body['request_id'])
-        if body.get('expected_revision') != 0:
-            raise Conflict('New analyses require expected_revision=0')
-        run_id = hashlib.sha256(('seasonal:' + request_id).encode()).hexdigest()[:32]
-        pack = prepare(body['region_id'], body['report_date'], body.get('notes', ''), run_id, [])
-        fingerprint = hashlib.sha256(encode(body)).hexdigest()
-
-        def create(current):
-            if current:
-                if current['creation_fingerprint'] != fingerprint:
-                    raise Conflict('Request identifier was already used for different input')
-                return current
-            return dict(id=run_id, workflow_revision=WORKFLOW_REVISION, revision=1, created_at=self.clock(), updated_at=self.clock(),
-                creation_fingerprint=fingerprint, region_id=body['region_id'], region=pack['region_label'], report_date=body['report_date'],
-                notes=body.get('notes', ''), status='preparing', maps=[], versions=[], current_evidence=None,
-                confirmation=None, active=None, operations={}, requests={}, artifacts={})
-        return self.store.mutate(run_id, create)
-
-    def upload(self, run_id, body, data, filename):
-        body = dict(body)
-        # Multipart scalar fields arrive as strings; normalize only this field.
-        if isinstance(body.get('expected_revision'), str) and body['expected_revision'].isdigit():
-            body['expected_revision'] = int(body['expected_revision'])
-        body = Upload.model_validate(body).model_dump()
-        run = self.get(run_id)
-        suffix = inspect_image(data, filename)
-        if body.get('product') not in PRODUCTS:
-            raise ValueError('Select a valid product category')
-        if len(body.get('note', '')) > 10000:
-            raise ValueError('Image note exceeds 10,000 characters')
-        mime = {'.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp'}[suffix]
-        self.enabled()
-        obj = self.store.put(run_id, data, mime)
-        item = dict(name=Path(filename).name[:200], object=obj, product=body['product'],
-                    issue_date=body.get('issue_date') or None, note=body.get('note', ''))
-
-        def add(current):
-            if current['status'] != 'preparing':
-                raise Conflict('Inputs are immutable after extraction starts; create a new analysis')
-            maps = current['maps'] + [item]
-            if len(maps) > 12 or sum(m['object']['size'] for m in maps) > 50_000_000:
-                raise ValueError('Provide at most 12 maps and 50 MB combined')
-            if len({m['object']['sha256'] for m in maps}) != len(maps):
-                raise ValueError('Duplicate image')
-            prepare(current['region_id'], current['report_date'], current['notes'], run_id, maps)
-            current['maps'] = maps
-            return current
-        return self._edit(run_id, body['request_id'], int(body['expected_revision']), dict(action='upload', item=item), add)
-
-    def validate(self, run_id):
-        run = self.get(run_id)
-        if not run['maps']:
-            raise ValueError('Upload at least one map')
-        return prepare(run['region_id'], run['report_date'], run['notes'], run_id, run['maps'])
-
-    def version(self, run_id, version_id):
-        run = self.get(run_id)
-        version = next((v for v in run['versions'] if v['id'] == version_id), None)
-        if version is None:
-            raise Missing('Evidence version not found')
-        return self.store.json(version['object'])
-
-    def action(self, run_id, action, body):
-        self.enabled()
-        if action not in ACTIONS:
-            raise ValueError('Unknown workflow action')
-        # Check existing request identity first so a conflicting reused key is a
-        # 409 even when its changed payload no longer passes command validation.
-        run = self.get(run_id)
-        request_id = key(body['request_id'])
-        operation_id = hashlib.sha256(request_id.encode()).hexdigest()[:32]
-        payload = dict(action=action, body=body, operation_id=operation_id)
-        # A repeated request returns the analysis and starts nothing, even when the
-        # first caller lost its connection before receiving the acknowledgement.
-        if request_id in run['requests']:
-            try:
-                normalized = ACTIONS[action].model_validate(body).model_dump()
-            except ValueError as exc:
-                raise Conflict('Request identifier was already used for different input') from exc
-            payload['body'] = normalized
-            return self._edit(run_id, request_id, body['expected_revision'], payload, lambda r: r)
-        body = ACTIONS[action].model_validate(body).model_dump()
-        payload['body'] = body
-        if run['active']:
-            raise Conflict('An operation is already active on this analysis')
-        if run['revision'] != body['expected_revision']:
-            raise Conflict('This analysis changed. Refresh the view before continuing.')
-        timeout = int(body.get('timeout', 600))
-        if timeout not in (600, 1200, 1800) or (action != 'retry' and timeout != 600):
-            raise ValueError('Phases start with 600 seconds per call; a retry may use 600, 1200 or 1800')
-        confirmation, retry_of = None, None
-        if action == 'extract':
-            if run['status'] != 'preparing':
-                raise Conflict('Extraction was already started; retry the failed operation instead')
-            pack = self.validate(run_id)
-            phase, state = 'extract', initial_state(pack, run['maps'])
-        elif action == 'feedback':
-            if run['status'] not in ('awaiting_review', 'completed') or body.get('version_id') != run['current_evidence']:
-                raise Conflict('Select the latest reviewable evidence version')
-            comments = body['comments']
-            if not comments.strip() or len(comments) > 20000:
-                raise ValueError('Supply between 1 and 20,000 characters of analyst feedback')
-            state = initial_state(self.validate(run_id), run['maps'])
-            state.update(evidence=self.version(run_id, run['current_evidence']), analyst_comments=comments)
-            phase = 'feedback'
-        elif action == 'confirm':
-            if run['status'] != 'awaiting_review' or body.get('version_id') != run['current_evidence'] or body.get('confirmed') is not True:
-                raise Conflict('Explicitly confirm the latest evidence version before drafting')
-            state = initial_state(self.validate(run_id), run['maps'])
-            state['evidence'] = self.version(run_id, run['current_evidence'])
-            # Refuse unsupported title-only reports before spending inference tokens.
-            from .science.report_contract import draft_schema
-            draft_schema(state)
-            confirmation = dict(version_id=run['current_evidence'], evidence_sha256=hashlib.sha256(encode(state['evidence'])).hexdigest(),
-                                confirmed_at=self.clock(), request_id=request_id)
-            phase = 'report'
-        else:
-            # A retry runs the whole phase again from the inputs of the latest operation.
-            operations = ordered(run['operations'])
-            if not operations or operations[-1]['id'] != body['operation_id'] or operations[-1]['status'] not in ('failed', 'interrupted'):
-                raise Conflict('Only the latest operation can be retried, and only after it failed or was interrupted')
-            old = operations[-1]
-            phase, retry_of, state = old['phase'], old['id'], self.store.json(old['input'])
-            if phase == 'report':
-                confirmation = run['confirmation']
-                if not confirmation or confirmation['version_id'] != run['current_evidence'] or confirmation['evidence_sha256'] != hashlib.sha256(encode(state['evidence'])).hexdigest():
-                    raise Conflict('The report phase no longer matches the confirmed evidence')
-            elif run['current_evidence'] != old['source_evidence']:
-                raise Conflict('A newer evidence version exists; use that version for feedback')
-        stages = CHAINS[phase]
-        initial = self.store.put_json(run_id, state)
-        input_artifact = None
-        if action == 'extract':
-            from .exports import package
-            input_artifact = self.store.put(run_id, package(state, run, self.store), 'application/zip')
-        launch_id, created = uuid.uuid4().hex, self.clock()
-        operation = dict(id=operation_id, phase=phase, action=action, retry_of=retry_of, stages=list(stages), completed=[],
-            status='queued', created_at=created, deadline=created + len(stages) * timeout + DEADLINE_MARGIN_SECONDS,
-            timeout=timeout, input=initial, responses=[], calls=[], source_evidence=run['current_evidence'],
-            confirmation=confirmation, launch_id=launch_id)
-
-        def reserve(current):
-            if current['active']:
-                raise Conflict('An operation is already active')
-            current['operations'][operation_id] = operation
-            current.update(active=operation_id, status='queued', confirmation=confirmation)
-            # Prior exports stay in the operation history, but never masquerade as
-            # the result of a newly revised/confirmed evidence version.
-            current['artifacts'] = {}
-            if input_artifact:
-                current['input_artifact'] = input_artifact
-            return current
-        result = self._edit(run_id, request_id, body['expected_revision'], payload, reserve)
-        # Concurrent copies of one request store a single reservation; only its author starts it.
-        if result['operations'][operation_id]['launch_id'] != launch_id:
-            return result
-        try:
-            self.launch(run_id, operation_id)
-        except Exception as exc:
-            def not_started(current):
-                op = current['operations'][operation_id]
-                if current.get('active') == operation_id and op['status'] == 'queued':
-                    op.update(status='failed', finished_at=self.clock(),
-                              error=f'The phase could not start ({type(exc).__name__}). Retry it.')
-                    current.update(active=None, status='failed', revision=current['revision']+1, updated_at=self.clock())
-                return current
-            return self.store.mutate(run_id, not_started)
-        return result
-
-    def _launch_thread(self, run_id, operation_id):
-        from .runner import run_phase
-        launch(lambda: run_phase(self, run_id, operation_id), name=f'seasonal-{operation_id[:8]}-of-{run_id[:8]}')
-
-    def artifact(self, run_id, name, operation_id=None):
-        run = self.get(run_id)
-        artifacts = run['operations'].get(operation_id, {}).get('artifacts', {}) if operation_id else run['artifacts']
-        ref = artifacts.get(name)
-        if name == 'input-package.zip' and not operation_id:
-            ref = run.get('input_artifact')
-        if ref is None:
-            raise Missing('Artifact not available')
-        return ref
+    # Reflect active operation completed_stages live during vision extraction/feedback.
+    sess = s.ReportSession.model_validate(raw_sess)
+    if sess.active_operation_id is not None:
+        op = deps.repository.read("operations", sess.active_operation_id)
+        if op is not None and op.get("completed_stages"):
+            prep = prep.model_copy(
+                update={"completed_stages": tuple(op.get("completed_stages", ()))}
+            )
+    return prep
 
 
-@lru_cache(maxsize=1)
-def get_service():
-    settings = Settings.from_env()
-    if not settings.project or not settings.bucket:
-        raise Unavailable('Seasonal durable storage is not configured: set SEASONAL_PROJECT and SEASONAL_BUCKET')
-    return Service(settings, CloudStore(settings))
+def list_evidence_versions(
+    deps: SeasonalRuntime,
+    session_id: UUID,
+) -> tuple[s.EvidenceVersionSummary, ...]:
+    sess = get_session(deps, session_id)
+    summaries: list[s.EvidenceVersionSummary] = []
+    with deps.repository.transaction(
+        artifact_scope=ArtifactScope(session_id=str(session_id), include_new=False)
+    ) as tx:
+        for v_num in range(1, sess.latest_evidence_version + 1):
+            raw = tx.get("evidence_versions", f"{session_id}:v{v_num}")
+            if raw is None:
+                continue
+            rec = s.EvidenceVersionRecord.model_validate(raw)
+            maps = rec.bundle.get("maps", []) if isinstance(rec.bundle, dict) else []
+            sig_total = sum(
+                len(m.get("signals", [])) for m in maps if isinstance(m, dict)
+            )
+            readable_total = sum(
+                len(m.get("signals", []))
+                for m in maps
+                if isinstance(m, dict) and m.get("readability") != "unreadable"
+            )
+            summaries.append(
+                s.EvidenceVersionSummary(
+                    version_number=rec.version_number,
+                    version_id=rec.version_id,
+                    stage=rec.stage,
+                    created_at=rec.created_at,
+                    bundle_sha256=rec.bundle_sha256,
+                    map_count=len(maps) if isinstance(maps, list) else 0,
+                    signal_count=sig_total,
+                    readable_signal_count=readable_total,
+                    issue_resolution_count=len(rec.issue_resolutions),
+                    feedback_resolution_count=len(rec.feedback_resolutions),
+                    analyst_comments=rec.analyst_comments,
+                )
+            )
+    return tuple(summaries)
 
 
-def service_info():
-    # Informative even in deployments where Seasonal has not been configured.
-    settings = Settings.from_env()
-    return Service(settings, None).info()
+def get_evidence_version(
+    deps: SeasonalRuntime,
+    session_id: UUID,
+    version_number: int,
+) -> s.EvidenceVersionRecord:
+    _ = get_session(deps, session_id)
+    raw = deps.repository.read("evidence_versions", f"{session_id}:v{version_number}")
+    if raw is None:
+        not_found(
+            "evidence_version_not_found",
+            f"Map evidence version V{version_number} was not found.",
+        )
+    return s.EvidenceVersionRecord.model_validate(raw)
+
+
+def get_sources(deps: SeasonalRuntime, session_id: UUID) -> s.PublicSourceState:
+    sess = get_session(deps, session_id)
+    if sess.evidence_version_id is None:
+        return s.PublicSourceState()
+    raw_ev = deps.repository.read("evidence", sess.evidence_version_id)
+    if raw_ev is None:
+        return s.PublicSourceState()
+    manifest = s.EvidenceManifest.model_validate(raw_ev)
+    return s.PublicSourceState(
+        outcomes=manifest.source_outcomes,
+        retry_providers=(),
+        citations=manifest.citations,
+    )
+
+
+def get_figures(deps: SeasonalRuntime, session_id: UUID) -> tuple[s.PreparedFigure, ...]:
+    prep = get_preparation(deps, session_id)
+    return prep.figures
+
+
+def get_evidence_manifest(deps: SeasonalRuntime, session_id: UUID) -> s.EvidenceManifest:
+    sess = get_session(deps, session_id)
+    if sess.evidence_version_id is None:
+        not_found("evidence_not_frozen", "Map evidence has not been frozen yet.")
+    raw = deps.repository.read("evidence", sess.evidence_version_id)
+    if raw is None:
+        not_found("evidence_not_found", "Frozen evidence manifest was not found.")
+    return s.EvidenceManifest.model_validate(raw)
+
+
+def get_relevance(deps: SeasonalRuntime, session_id: UUID) -> s.RelevanceView:
+    manifest = get_evidence_manifest(deps, session_id)
+    return s.RelevanceView(
+        evidence_version_id=manifest.evidence_version_id,
+        relevance=manifest.relevance,
+    )
+
+
+def get_unit_plan(deps: SeasonalRuntime, session_id: UUID) -> s.UnitPlan:
+    sess = get_session(deps, session_id)
+    if sess.evidence_version_id is None:
+        not_found("evidence_not_frozen", "Map evidence has not been frozen yet.")
+    units: list[s.ReviewUnit] = []
+    with deps.repository.transaction(
+        artifact_scope=ArtifactScope(session_id=str(session_id), include_new=False)
+    ) as tx:
+        for uid in sess.ordered_unit_ids:
+            raw_u = tx.get("units", uid)
+            if raw_u is not None:
+                units.append(s.ReviewUnit.model_validate(raw_u))
+    return s.UnitPlan(units=tuple(units))
+
+
+def get_unit_detail(
+    deps: SeasonalRuntime,
+    session_id: UUID,
+    unit_id: UUID,
+) -> s.UnitDetail:
+    sess = get_session(deps, session_id)
+    with deps.repository.transaction(
+        artifact_scope=ArtifactScope(session_id=str(session_id), include_new=False)
+    ) as tx:
+        raw_u = tx.get("units", unit_id)
+        if raw_u is None or str(raw_u.get("session_id")) != str(session_id):
+            not_found("unit_not_found", f"Unit {unit_id} was not found.")
+        unit = s.ReviewUnit.model_validate(raw_u)
+        working = (
+            s.TextRevision.model_validate(tx.get("revisions", unit.working_revision_id))
+            if unit.working_revision_id and tx.get("revisions", unit.working_revision_id)
+            else None
+        )
+        confirmed = (
+            s.TextRevision.model_validate(tx.get("revisions", unit.confirmed_revision_id))
+            if unit.confirmed_revision_id and tx.get("revisions", unit.confirmed_revision_id)
+            else None
+        )
+        history: list[s.TextRevision] = []
+        for rev_id in unit.history_revision_ids:
+            raw_r = tx.get("revisions", rev_id)
+            if raw_r is not None:
+                history.append(s.TextRevision.model_validate(raw_r))
+        review_rec = tx.get("reviews", unit_id)
+        review_id = (
+            UUID(str(review_rec["review_id"]))
+            if review_rec and review_rec.get("review_id")
+            else None
+        )
+        citations: tuple[Any, ...] = ()
+        if sess.evidence_version_id is not None:
+            raw_ev = tx.get("evidence", sess.evidence_version_id)
+            if raw_ev is not None:
+                citations = s.EvidenceManifest.model_validate(raw_ev).citations
+
+    return s.UnitDetail(
+        unit=unit,
+        working_revision=working,
+        confirmed_revision=confirmed,
+        review_id=review_id,
+        history=tuple(history),
+        allowed_citations=citations,
+    )
+
+
+def _hydrate_public_operation(
+    tx: Any,
+    op_dict: dict[str, Any],
+) -> s.PublicOperation:
+    calls: list[s.ModelAttemptRecord] = []
+    for call_id in op_dict.get("call_records", []):
+        raw_call = tx.get("model_calls", call_id)
+        if raw_call is not None:
+            calls.append(s.ModelAttemptRecord.model_validate(raw_call))
+    return s.PublicOperation(
+        operation_id=UUID(str(op_dict["operation_id"])),
+        session_id=UUID(str(op_dict["session_id"])),
+        request_id=UUID(str(op_dict["request_id"])),
+        kind=op_dict["kind"],
+        status=op_dict["status"],
+        attempt=int(op_dict.get("attempt", 1)),
+        timeout_seconds=int(op_dict.get("timeout_seconds", 600)),
+        lease_seconds=op_dict.get("lease_seconds"),
+        retry_of=UUID(str(op_dict["retry_of"])) if op_dict.get("retry_of") else None,
+        unit_id=UUID(str(op_dict["unit_id"])) if op_dict.get("unit_id") else None,
+        created_at=op_dict["created_at"],
+        started_at=op_dict.get("started_at"),
+        ended_at=op_dict.get("ended_at"),
+        completed_stages=tuple(op_dict.get("completed_stages", ())),
+        active_stage=op_dict.get("active_stage"),
+        failure_class=op_dict.get("failure_class"),
+        failure_diagnostic=op_dict.get("failure_diagnostic"),
+        error_message=op_dict.get("error_message"),
+        calls=tuple(calls),
+    )
+
+
+def list_operations(
+    deps: SeasonalRuntime,
+    session_id: UUID,
+) -> s.SessionOperations:
+    _ = get_session(deps, session_id)
+    with deps.repository.transaction(
+        artifact_scope=ArtifactScope(session_id=str(session_id), include_new=False)
+    ) as tx:
+        raw_ops = scan_session_records(tx, "operations", session_id)
+        raw_ops.sort(key=lambda item: str(item.get("created_at", "")), reverse=True)
+        hydrated = tuple(_hydrate_public_operation(tx, item) for item in raw_ops)
+    return s.SessionOperations(operations=hydrated, next_cursor=None)
+
+
+def get_operation(
+    deps: SeasonalRuntime,
+    session_id: UUID,
+    operation_id: UUID,
+) -> s.PublicOperation:
+    _ = get_session(deps, session_id)
+    with deps.repository.transaction(
+        artifact_scope=ArtifactScope(session_id=str(session_id), include_new=False)
+    ) as tx:
+        raw_op = tx.get("operations", operation_id)
+        if raw_op is None or str(raw_op.get("session_id")) != str(session_id):
+            not_found("operation_not_found", f"Operation {operation_id} was not found.")
+        return _hydrate_public_operation(tx, raw_op)
+
+
+def read_authorized_artifact(
+    deps: SeasonalRuntime,
+    session_id: UUID,
+    artifact_id: UUID | str,
+) -> tuple[bytes, str, str | None]:
+    _ = get_session(deps, session_id)
+    reg = deps.repository.read("artifacts", str(artifact_id))
+    if reg is None or str(reg.get("session_id")) != str(session_id):
+        not_found("artifact_not_found", f"Artifact {str(artifact_id)!r} was not found for this session.")
+    ref = ArtifactRef.model_validate(reg["artifact"])
+    data = deps.artifacts.read_verified(ref)
+    return data, ref.mime_type, reg.get("filename")

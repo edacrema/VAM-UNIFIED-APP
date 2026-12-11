@@ -1,3 +1,14 @@
+import type { HitlApiErrorLike } from "../../shared-hitl/workspaceClient";
+import type { Source } from "../../shared-hitl/codec";
+import type { SignalCitationDetailLike } from "../../shared-hitl/EvidencePanel";
+import type {
+  HitlSessionOperationLike,
+  HitlSessionReviewUnit,
+  HitlSessionTextRevision,
+  HitlSessionUnitDetail,
+  HitlSessionViewSchema,
+} from "../../shared-hitl/HitlSessionView";
+
 export interface SeasonalCycle {
   season_id: string;
   label: string;
@@ -7,12 +18,16 @@ export interface SeasonalCycle {
 export interface SeasonalRegion {
   region_id: string;
   label: string;
+  option_label?: string;
   map_codes: string[];
   seasons: SeasonalCycle[];
 }
 
 export type SeasonMode =
-  "past_and_future" | "future_only" | "past_only" | "excluded";
+  | "past_and_future"
+  | "future_only"
+  | "past_only"
+  | "excluded";
 
 export interface CalendarSeason extends SeasonalCycle {
   mode: SeasonMode;
@@ -25,143 +40,309 @@ export interface SeasonalLimits {
   pixels: number;
 }
 
+export type ExportFormat = "docx" | "docx_with_maps" | "artifacts_zip";
+
 export interface SeasonalServiceInfo {
+  schema_version?: "1";
   service: string;
   enabled: boolean;
-  configuration_errors: string[];
-  model?: string;
-  location?: string;
+  configuration_errors?: string[];
   regions: SeasonalRegion[];
   products: Record<string, string>;
-  limits: SeasonalLimits;
+  timeout_presets?: number[];
+  default_timeout_seconds?: number;
+  max_maps?: number;
+  max_image_bytes?: number;
+  max_total_bytes?: number;
+  max_image_pixels?: number;
+  export_formats?: ExportFormat[];
+  limits?: SeasonalLimits;
 }
 
-export interface SeasonalRunSummary {
-  id: string;
-  created_at: number;
-  region_id: string;
-  region?: string;
-  report_date: string;
-  status: string;
-  revision?: number;
-}
-
-export interface SeasonalObjectRef {
-  key: string;
+export interface ArtifactRef {
+  schema_version?: "1";
+  artifact_id: string;
   sha256: string;
-  size: number;
-  mime: string;
+  byte_length: number;
+  mime_type: string;
 }
 
-export interface SeasonalMapRecord {
-  name: string;
-  object: SeasonalObjectRef;
+export interface StagedMap {
+  schema_version?: "1";
+  map_index: number;
+  figure_id: string;
+  filename: string;
   product: string;
-  issue_date: string | null;
+  product_label: string;
   note: string;
+  issue_date: string | null;
+  mime_type: string;
+  byte_length: number;
+  sha256: string;
+  width: number;
+  height: number;
+  image: ArtifactRef;
 }
 
-export interface SeasonalVersionMeta {
-  id: string;
-  stage: string;
-  operation_id: string;
-  created_at: number;
-  object?: SeasonalObjectRef;
+export interface PreparedFigure {
+  schema_version?: "1";
+  figure_id: string;
+  status: "ready" | "not_applicable";
+  units?: string | null;
+  coverage?: Record<string, unknown>;
+  filename: string;
+  product: string;
+  product_label: string;
+  note: string;
+  issue_date?: string | null;
+  mime_type: string;
+  byte_length: number;
+  width: number;
+  height: number;
+  image?: ArtifactRef | null;
+  reason?: string | null;
 }
 
-export interface SeasonalOperationCall {
-  stage?: string;
-  status?: string;
-  started_at?: number | string;
-  model?: string;
-  requested_model?: string;
-  location?: string;
-  duration_seconds?: number;
-  timeout_seconds?: number;
-  call_id?: string;
-  attempt?: number;
-  prompt_version?: string;
-  contract_version?: string;
-  prompt_hash?: string;
-  schema_hash?: string;
-  token_usage?: Record<string, number>;
-  finish_reason?: string;
-  failure_code?: string;
-  error?: string;
+export interface NumericalTable {
+  schema_version?: "1";
+  name: string;
+  label?: string | null;
+  artifact: ArtifactRef;
 }
 
-export interface SeasonalOperation {
-  id: string;
-  phase: string;
-  action: string;
-  retry_of?: string | null;
-  stages: string[];
-  completed: string[];
-  status: string;
-  created_at: number;
-  started_at?: number;
-  finished_at?: number;
-  deadline: number;
-  timeout: number;
-  calls: SeasonalOperationCall[];
-  source_evidence?: string | null;
-  result_evidence?: string | null;
-  error?: string;
-  artifacts?: Record<string, SeasonalObjectRef>;
-  output?: SeasonalObjectRef | null;
-}
-
-export interface SeasonalConfirmation {
+export interface EvidenceVersionSummary {
+  schema_version?: "1";
+  version_number: number;
   version_id: string;
-  evidence_sha256: string;
-  confirmed_at: number;
-  request_id: string;
+  stage: "extraction" | "refinement" | "feedback";
+  created_at: string;
+  bundle_sha256: string;
+  map_count: number;
+  signal_count: number;
+  readable_signal_count: number;
+  issue_resolution_count: number;
+  feedback_resolution_count: number;
+  analyst_comments?: string | null;
 }
 
-export interface SeasonalRun {
-  id: string;
+export interface IssueResolutionItem {
+  issue_id: string;
+  decision: "corrected" | "declined" | "unresolved";
+  visual_basis: string;
+}
+
+export interface FeedbackResolutionItem {
+  analyst_quote: string;
+  decision: "applied" | "partially_applied" | "not_applied" | "unverifiable";
+  explanation: string;
+  evidence_ids: string[];
+}
+
+export interface EvidenceVersionRecord {
+  schema_version?: "1";
+  session_id: string;
+  version_number: number;
+  version_id: string;
+  stage: "extraction" | "refinement" | "feedback";
+  created_at: string;
+  bundle_sha256: string;
+  bundle_artifact: ArtifactRef;
+  bundle: SeasonalEvidenceDocument;
+  visual_review?: Record<string, unknown> | null;
+  issue_resolutions: IssueResolutionItem[];
+  analyst_comments?: string | null;
+  feedback_resolutions: FeedbackResolutionItem[];
+  allocations?: Array<Record<string, unknown>>;
+}
+
+export interface ReportSession {
+  schema_version: "1";
+  session_id: string;
   revision: number;
-  created_at: number;
-  updated_at: number;
-  region_id: string;
-  region: string;
-  report_date: string;
-  notes: string;
-  status: string;
-  maps: SeasonalMapRecord[];
-  versions: SeasonalVersionMeta[];
-  current_evidence: string | null;
-  confirmation: SeasonalConfirmation | null;
-  active: string | null;
-  operations: Record<string, SeasonalOperation>;
-  artifacts: Record<string, SeasonalObjectRef>;
-  input_artifact?: SeasonalObjectRef | null;
-}
-
-export interface SeasonalInputManifest {
-  case_id: string;
-  report_date: string;
-  report_month: string;
+  created_at: string;
+  updated_at: string;
+  country: string;
+  report_title: string;
   region_id: string;
   region_label: string;
+  report_date: string;
+  report_month: string;
+  notes: string;
   calendar: CalendarSeason[];
-  figure_ids: string[];
+  status: string;
+  active_operation_id?: string | null;
+  active_unit_id?: string | null;
+  evidence_version_id?: string | null;
+  latest_evidence_version: number;
+  confirmed_evidence_version?: number | null;
+  confirmed_evidence_sha256?: string | null;
+  input_package_artifact?: ArtifactRef | null;
+  ordered_unit_ids: string[];
+  current_report_snapshot_id?: string | null;
+  limitations: string[];
+  available_actions: string[];
+}
+
+export interface SessionList {
+  schema_version: "1";
+  sessions: ReportSession[];
+  next_cursor?: string | null;
+}
+
+export interface AnalyticalPreparation {
+  schema_version: "1";
+  session_id: string;
+  revision: number;
+  status:
+    | "configuring"
+    | "running"
+    | "awaiting_evidence_review"
+    | "ready"
+    | "failed";
+  retrieval: "ready" | "succeeded";
+  context_analysis: string;
+  frozen_evidence_ready: boolean;
+  graph_namespace: string;
+  timeout_seconds: number;
+  staged_maps: StagedMap[];
+  figures: PreparedFigure[];
+  numerical_tables: NumericalTable[];
+  pack?: Record<string, unknown> | null;
+  pack_artifact?: ArtifactRef | null;
+  completed_stages: string[];
+  latest_evidence_version: number;
+  confirmed_evidence_version?: number | null;
+  draft_eligible: boolean;
+  draft_ineligibility_reason?: string | null;
+}
+
+export interface SourceOutcomeView {
+  outcome_id: string;
+  provider: "seasonal_map" | "reliefweb" | "seerist";
+  status: "succeeded" | "no_results" | "failed";
+  revision: number;
+  sources: Source[];
+  diagnostic_code?: string | null;
+}
+
+export interface PublicSourceState {
+  schema_version: "1";
+  outcomes: SourceOutcomeView[];
+  retry_providers: string[];
+  citations: Source[];
+}
+
+export interface PublicEvidenceManifest {
+  schema_version: "1";
+  evidence_version_id: string;
+  session_id: string;
+  created_at: string;
+  confirmed_evidence_version: number;
+  confirmed_evidence_sha256: string;
+  confirmed_bundle_artifact: ArtifactRef;
+  pack_artifact: ArtifactRef;
+  input_package_artifact?: ArtifactRef | null;
+  citations: Source[];
+  signal_details: SignalCitationDetailLike[];
   figures: Array<{
     figure_id: string;
-    path: string;
-    sha256: string;
-    metadata_note: string;
+    status: "ready" | "not_applicable";
+    image?: ArtifactRef | null;
+    reason?: string | null;
   }>;
-  availability_note: string;
+  numerical_tables: NumericalTable[];
+  relevance: Array<{
+    unit_id: string;
+    source_ids: string[];
+    figure_ids: string[];
+    artifact_ids: string[];
+  }>;
+  source_outcomes: SourceOutcomeView[];
   limitations: string[];
+}
+
+export interface ModelAttemptRecord {
+  call_id: string;
+  revision?: number;
+  operation_id: string;
+  session_id: string;
+  stage: string;
+  profile: string;
+  attempt: number;
+  status: "started" | "validated" | "failed";
+  started_at: string;
+  ended_at?: string | null;
+  request_artifact: ArtifactRef;
+  response_artifact?: ArtifactRef | null;
+  finish_reason?: string | null;
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+  latency_ms?: number | null;
+  failure_code?: string | null;
+  error?: string | null;
+}
+
+export interface PublicOperation extends HitlSessionOperationLike {
+  session_id: string;
+  timeout_seconds: number;
+  lease_seconds?: number | null;
+  retry_of?: string | null;
+  unit_id?: string | null;
+  created_at: string;
+  completed_stages: string[];
+  active_stage?: string | null;
+  error_message?: string | null;
+  calls: ModelAttemptRecord[];
+}
+
+export interface SessionOperations {
+  schema_version: "1";
+  operations: PublicOperation[];
+  next_cursor?: string | null;
+}
+
+export interface AcceptedOperation {
+  schema_version: "1";
+  operation_id: string;
+  session_id: string;
+  request_id: string;
+  session_revision: number;
+  replayed?: boolean;
+}
+
+export interface SeasonalHitlSchema extends HitlSessionViewSchema {
+  ApiError: HitlApiErrorLike;
+  ErrorResponse: { error: HitlApiErrorLike };
+  SessionList: SessionList;
+  ReportSession: ReportSession;
+  AnalyticalPreparation: AnalyticalPreparation;
+  PublicSourceState: PublicSourceState;
+  PublicEvidenceManifest: PublicEvidenceManifest;
+  ReviewUnit: HitlSessionReviewUnit;
+  UnitPlan: { units: HitlSessionReviewUnit[] };
+  TextRevision: HitlSessionTextRevision;
+  UnitDetail: HitlSessionUnitDetail;
+  SavedDraft: {
+    session_revision: number;
+    unit_revision: number;
+    working_revision: HitlSessionTextRevision;
+  };
+  ConfirmedUnit: {
+    session_revision: number;
+    unit_revision: number;
+    next_operation_id: string | null;
+  };
+  PublicOperation: PublicOperation;
+  SessionOperations: SessionOperations;
+  AcceptedOperation: AcceptedOperation;
 }
 
 export interface SeasonalEvidenceSignal {
   evidence_id: string;
   geography: string;
   signal: string;
-  magnitude_as_read: string;
-  legend_class: string;
+  magnitude_as_read?: string | null;
+  legend_class?: string | null;
   location_in_figure: string;
   confidence: string;
   limitations: string[];
@@ -173,12 +354,12 @@ export interface SeasonalEvidenceMap {
   product_kind: string;
   variable: string;
   metric: string;
-  units: string;
-  reference_baseline: string;
+  units?: string | null;
+  reference_baseline?: string | null;
   period_as_read: string;
-  valid_start: string;
-  valid_end: string;
-  issue_date: string;
+  valid_start?: string | null;
+  valid_end?: string | null;
+  issue_date?: string | null;
   geographic_coverage: string;
   legend_as_read: string;
   readability: string;
@@ -188,30 +369,6 @@ export interface SeasonalEvidenceMap {
 
 export interface SeasonalEvidenceDocument {
   maps: SeasonalEvidenceMap[];
-}
-
-export interface SeasonalReport {
-  headline: string;
-  paragraphs: Array<{
-    block_id: string;
-    text: string;
-    evidence_ids: string[];
-  }>;
-  limitations: string[];
-}
-
-export interface SeasonalOperationDetail {
-  operation: SeasonalOperation;
-  output: {
-    report?: SeasonalReport;
-    initial_analysis?: unknown;
-    review?: unknown;
-    draft_review?: unknown;
-    issue_resolutions?: unknown;
-    feedback_resolutions?: unknown;
-    analyst_comments?: string;
-    [key: string]: unknown;
-  } | null;
 }
 
 export interface EvidenceChange {
@@ -234,4 +391,54 @@ export interface PendingMapItem {
   product: string;
   issueDate: string;
   note: string;
+}
+
+// Backward-compatible structural types supported by pure helpers & unit tests.
+export interface SeasonalObjectRef {
+  key: string;
+  sha256: string;
+  size: number;
+  mime: string;
+}
+
+export interface SeasonalMapRecord {
+  name: string;
+  object: SeasonalObjectRef;
+  product: string;
+  issue_date: string | null;
+  note: string;
+}
+
+export interface SeasonalOperationCall {
+  stage?: string;
+  status?: string;
+  started_at?: number | string;
+  model?: string;
+  requested_model?: string;
+  profile?: string;
+  duration_seconds?: number;
+  latency_ms?: number | null;
+  call_id?: string;
+  attempt?: number;
+  prompt_version?: string;
+  finish_reason?: string | null;
+  failure_code?: string | null;
+  error?: string | null;
+}
+
+export interface SeasonalOperation {
+  id?: string;
+  operation_id?: string;
+  phase?: string;
+  kind?: string;
+  action?: string;
+  stages?: string[];
+  completed?: string[];
+  completed_stages?: string[];
+  status: string;
+  created_at: number | string;
+  deadline?: number;
+  timeout?: number;
+  timeout_seconds?: number;
+  calls: SeasonalOperationCall[];
 }

@@ -3,6 +3,7 @@
 import os
 import re
 from dataclasses import dataclass
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -11,15 +12,88 @@ class Profile:
     temperature: float
     reasoning_effort: str
     location: str | None = None
+    include_thoughts: bool | None = None
+    media_resolution: str | None = None
+    schema_projection: str = "vertex_subset_v3"
 
 
-def profile(suffix):
-    result = Profile(
-        os.environ.get(
-            "GEMINI_" + suffix + "_MODEL", os.environ.get("GEMINI_MODEL", "gemini-3.1-pro-preview")
+def _parse_optional_bool(raw: str | None, fallback: bool | None) -> bool | None:
+    if raw is None or not raw.strip():
+        return fallback
+    cleaned = raw.strip().lower()
+    if cleaned in {"1", "true", "yes"}:
+        return True
+    if cleaned in {"0", "false", "no"}:
+        return False
+    raise ValueError("Gemini boolean profile flags must be true or false")
+
+
+def _first_present(keys: tuple[str, ...], fallback: str) -> str:
+    for key in keys:
+        if key in os.environ:
+            return os.environ[key]
+    return fallback
+
+
+def profile(suffix: str, *, defaults: Any = None, env_prefix: str = "MFI") -> Profile:
+    prefix = (env_prefix or "MFI").strip().upper()
+    default_model = (
+        getattr(defaults, "default_model", None) or "gemini-3.1-pro-preview"
+    )
+    default_temp = (
+        str(defaults.default_temperature)
+        if defaults is not None and getattr(defaults, "default_temperature", None) is not None
+        else "1.0"
+    )
+    default_thinking = (
+        getattr(defaults, "default_thinking_level", None) or "low"
+    )
+    resolved_model = _first_present(
+        (
+            f"GEMINI_{prefix}_{suffix}_MODEL",
+            f"GEMINI_{suffix}_MODEL",
+            f"{prefix}_{suffix}_MODEL",
+            f"{prefix}_MODEL",
+            "GEMINI_MODEL",
         ),
-        float(os.environ.get("GEMINI_" + suffix + "_TEMPERATURE", "1.0")),
-        os.environ.get("GEMINI_" + suffix + "_THINKING_LEVEL", "low").lower(),
+        default_model,
+    )
+    raw_temp = _first_present(
+        (
+            f"GEMINI_{prefix}_{suffix}_TEMPERATURE",
+            f"GEMINI_{suffix}_TEMPERATURE",
+            f"{prefix}_{suffix}_TEMPERATURE",
+            f"{prefix}_TEMPERATURE",
+        ),
+        default_temp,
+    )
+    raw_thinking = _first_present(
+        (
+            f"GEMINI_{prefix}_{suffix}_THINKING_LEVEL",
+            f"GEMINI_{suffix}_THINKING_LEVEL",
+            f"{prefix}_{suffix}_REASONING_EFFORT",
+            f"{prefix}_REASONING_EFFORT",
+        ),
+        default_thinking,
+    )
+    result = Profile(
+        model=resolved_model,
+        temperature=float(raw_temp),
+        reasoning_effort=raw_thinking.lower(),
+        include_thoughts=_parse_optional_bool(
+            os.environ.get(f"GEMINI_{prefix}_{suffix}_INCLUDE_THOUGHTS")
+            if f"GEMINI_{prefix}_{suffix}_INCLUDE_THOUGHTS" in os.environ
+            else os.environ.get("GEMINI_" + suffix + "_INCLUDE_THOUGHTS"),
+            getattr(defaults, "include_thoughts", None) if defaults is not None else None,
+        ),
+        media_resolution=(
+            os.environ.get(f"GEMINI_{prefix}_{suffix}_MEDIA_RESOLUTION")
+            or os.environ.get("GEMINI_" + suffix + "_MEDIA_RESOLUTION")
+            or (getattr(defaults, "media_resolution", None) if defaults is not None else None)
+        ),
+        schema_projection=(
+            getattr(defaults, "schema_projection", None) or "vertex_subset_v3"
+        ),
     )
     # Syntax only: account availability requires an explicit live call.
     if not re.fullmatch(r"(?:models/)?gemini-[a-zA-Z0-9._-]+", result.model):

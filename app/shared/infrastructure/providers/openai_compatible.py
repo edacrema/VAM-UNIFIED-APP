@@ -33,7 +33,7 @@ from app.shared.infrastructure.providers.schema_compiler import (
     strip_markdown_json_fence,
 )
 from app.shared.llm.structured import ModelFailure
-from app.shared.llm.structured_types import ModelResponse
+from app.shared.llm.structured_types import ModelResponse, extract_request_parts
 
 STRUCTURED_OUTPUT_MODES = frozenset({"json_schema_strict", "json_object", "prompt_json"})
 TOKEN_COUNT_MODES = frozenset({"utf8_upper_bound", "local_tokenizer"})
@@ -41,6 +41,41 @@ REASONING_EFFORTS = frozenset({"none", "minimal", "low", "medium", "high"})
 
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 _FRAMING_TOKEN_MARGIN = 256
+_IMAGE_TOKEN_UPPER_BOUND = 4096
+
+
+def _serialize_openai_payload_for_count(payload: dict[str, Any]) -> tuple[str, int]:
+    messages = payload.get("messages")
+    if not isinstance(messages, list):
+        return (
+            json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+            0,
+        )
+    image_count = 0
+    sanitized_messages = []
+    changed = False
+    for msg in messages:
+        if isinstance(msg, dict) and isinstance(msg.get("content"), list):
+            new_content = []
+            for block in msg["content"]:
+                if (
+                    isinstance(block, dict)
+                    and block.get("type") == "image_url"
+                    and isinstance(block.get("image_url"), dict)
+                ):
+                    image_count += 1
+                    changed = True
+                    new_content.append(
+                        {"type": "image_url", "image_url": {"url": "data:<multimodal_image>"}}
+                    )
+                else:
+                    new_content.append(block)
+            sanitized_messages.append({**msg, "content": new_content})
+        else:
+            sanitized_messages.append(msg)
+    target = {**payload, "messages": sanitized_messages} if changed else payload
+    serialized = json.dumps(target, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return serialized, image_count * _IMAGE_TOKEN_UPPER_BOUND
 
 
 @dataclass(frozen=True)
@@ -85,6 +120,7 @@ def resolve_neutral_profile(
     environment: Mapping[str, str],
     *,
     default_temperature: float = 0.0,
+    default_reasoning_effort: str | None = None,
     max_temperature: float = 2.0,
     default_structured_mode: str = "json_schema_strict",
     allowed_structured_modes: frozenset[str] = STRUCTURED_OUTPUT_MODES,
@@ -118,7 +154,7 @@ def resolve_neutral_profile(
         (
             shared_env(environment, prefix, f"{suffix}_REASONING_EFFORT")
             or shared_env(environment, prefix, "REASONING_EFFORT")
-            or ""
+            or (default_reasoning_effort or "")
         )
         .strip()
         .lower()
@@ -281,9 +317,9 @@ class OpenAICompatibleTransport:
         return payload, schema_version
 
     def count_tokens(self, payload: dict[str, Any], *, token_count_mode: str) -> int:
-        serialized = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        serialized, image_margin = _serialize_openai_payload_for_count(payload)
         if token_count_mode == "utf8_upper_bound":
-            return len(serialized.encode("utf-8")) + _FRAMING_TOKEN_MARGIN
+            return len(serialized.encode("utf-8")) + _FRAMING_TOKEN_MARGIN + image_margin
         if token_count_mode == "local_tokenizer":
             try:
                 import tiktoken
@@ -296,7 +332,7 @@ class OpenAICompatibleTransport:
                     outcome="not_sent",
                 ) from exc
             encoding = tiktoken.get_encoding("cl100k_base")
-            return len(encoding.encode(serialized)) + _FRAMING_TOKEN_MARGIN
+            return len(encoding.encode(serialized)) + _FRAMING_TOKEN_MARGIN + image_margin
         raise make_failure(
             "model_configuration_failed",
             api_backend=self.api_backend,
@@ -464,6 +500,7 @@ class OpenAICompatibleProvider:
         profiles: Mapping[str, str],
         environment: Mapping[str, str] | None = None,
         profile_overrides: Mapping[str, ProviderProfile] | None = None,
+        profile_defaults: Mapping[str, Any] | None = None,
         base_url: str | None = None,
         token_provider: Callable[[], str | None] | None = None,
         transport: httpx.BaseTransport | None = None,
@@ -473,13 +510,16 @@ class OpenAICompatibleProvider:
         env = os.environ if environment is None else environment
         self.env_prefix = validate_env_prefix(env_prefix)
         self.profiles = dict(profiles)
+        self._profile_defaults = dict(profile_defaults or {})
         self._resolved: dict[str, ProviderProfile] = {}
         overrides = dict(profile_overrides or {})
         for logical, suffix in self.profiles.items():
             if logical in overrides:
                 self._resolved[logical] = overrides[logical]
             else:
-                self._resolved[logical] = self._resolve_profile(suffix, env)
+                self._resolved[logical] = self._resolve_profile(
+                    suffix, env, defaults=self._profile_defaults.get(logical)
+                )
 
         resolved_url = (
             base_url
@@ -499,8 +539,27 @@ class OpenAICompatibleProvider:
             schema_name=schema_name,
         )
 
-    def _resolve_profile(self, suffix: str, env: Mapping[str, str]) -> ProviderProfile:
-        return resolve_neutral_profile(suffix, env, env_prefix=self.env_prefix)
+    def _resolve_profile(
+        self, suffix: str, env: Mapping[str, str], *, defaults: Any = None
+    ) -> ProviderProfile:
+        default_temp = (
+            float(defaults.default_temperature)
+            if defaults is not None and getattr(defaults, "default_temperature", None) is not None
+            else 0.0
+        )
+        default_effort = (
+            str(defaults.default_thinking_level)
+            if defaults is not None
+            and getattr(defaults, "default_thinking_level", None) is not None
+            else None
+        )
+        return resolve_neutral_profile(
+            suffix,
+            env,
+            default_temperature=default_temp,
+            default_reasoning_effort=default_effort,
+            env_prefix=self.env_prefix,
+        )
 
     @staticmethod
     def _build_token_provider(
@@ -544,6 +603,20 @@ class OpenAICompatibleProvider:
     def _build_wire(self, request):
         settings = self.profile(request.profile)
         try:
+            raw_parts = extract_request_parts(request)
+            user_parts = None
+            if raw_parts is not None:
+                user_parts = [
+                    {"type": "text", "text": part["text"]}
+                    if part["type"] == "text"
+                    else {
+                        "type": "image_url",
+                        "image_url": {
+                            "url": f"data:{part['mime_type']};base64,{part['data_b64']}"
+                        },
+                    }
+                    for part in raw_parts
+                ]
             payload, _ = self._transport.build_payload(
                 instructions=request.instructions,
                 input_text=request.input_text,
@@ -553,6 +626,7 @@ class OpenAICompatibleProvider:
                 max_output_tokens=request.max_output_tokens,
                 reasoning_effort=settings.reasoning_effort,
                 structured_output_mode=settings.structured_output_mode,
+                user_parts=user_parts,
             )
         except ValueError:
             raise make_failure(
@@ -590,10 +664,12 @@ def inspect_openai_compatible(
     profiles: Mapping[str, str],
     environment: Mapping[str, str] | None = None,
     env_prefix: str = "MFI",
+    profile_defaults: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Offline configuration check for openai_compatible; zero network calls."""
     env = os.environ if environment is None else environment
     prefix = validate_env_prefix(env_prefix)
+    defaults_map = dict(profile_defaults or {})
     try:
         validate_base_url(shared_env(env, prefix, "OPENAI_BASE_URL", ""))
         endpoint_ok = True
@@ -605,8 +681,27 @@ def inspect_openai_compatible(
     except ValueError:
         credentials_ok = False
     try:
-        for suffix in profiles.values():
-            resolve_neutral_profile(suffix, env, env_prefix=prefix)
+        for logical, suffix in profiles.items():
+            defaults = defaults_map.get(logical)
+            default_temp = (
+                float(defaults.default_temperature)
+                if defaults is not None
+                and getattr(defaults, "default_temperature", None) is not None
+                else 0.0
+            )
+            default_effort = (
+                str(defaults.default_thinking_level)
+                if defaults is not None
+                and getattr(defaults, "default_thinking_level", None) is not None
+                else None
+            )
+            resolve_neutral_profile(
+                suffix,
+                env,
+                default_temperature=default_temp,
+                default_reasoning_effort=default_effort,
+                env_prefix=prefix,
+            )
         profiles_ok = True
     except ValueError:
         profiles_ok = False

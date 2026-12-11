@@ -11,14 +11,74 @@ arrays. This matches the canonical document's three-level list limit.
 import json
 
 SCHEMA_PROJECTION_VERSION = "vertex-subset-v3"
+SEASONAL_SCHEMA_PROJECTION_VERSION = "seasonal-vertex-v1"
 
 
-def count_envelope(request):
+def seasonal_vertex_schema(schema):
+    """Inline Pydantic references and retain the exact documented Gemini schema subset used by Seasonal Outlook."""
+    definitions = schema.get("$defs", {})
+    allowed = {
+        "type",
+        "description",
+        "enum",
+        "format",
+        "items",
+        "minItems",
+        "maxItems",
+        "minimum",
+        "maximum",
+        "properties",
+        "required",
+        "anyOf",
+        "nullable",
+        "propertyOrdering",
+    }
+
+    def walk(node, trail=()):
+        if isinstance(node, list):
+            return [walk(x, trail) for x in node]
+        if not isinstance(node, dict):
+            return node
+        if "$ref" in node:
+            ref = node["$ref"]
+            if not ref.startswith("#/$defs/") or ref in trail:
+                raise ValueError("Unsupported or recursive schema reference")
+            node = {
+                **definitions[ref.rsplit("/", 1)[-1]],
+                **{k: v for k, v in node.items() if k != "$ref"},
+            }
+            trail = (*trail, ref)
+        node = dict(node)
+        if "const" in node:
+            node["enum"] = [node.pop("const")]
+        result = {
+            k: (
+                {name: walk(v, trail) for name, v in value.items()}
+                if k == "properties"
+                else walk(value, trail)
+            )
+            for k, value in node.items()
+            if k in allowed
+        }
+        if "properties" in result:
+            result["propertyOrdering"] = list(result["properties"])
+        return result
+
+    return walk(schema)
+
+
+def count_envelope(request, schema_projection=None):
+    if schema_projection == "seasonal_vertex_v1":
+        projected = seasonal_vertex_schema(request["response_schema"])
+        version = SEASONAL_SCHEMA_PROJECTION_VERSION
+    else:
+        projected = vertex_schema(request["response_schema"])
+        version = SCHEMA_PROJECTION_VERSION
     return json.dumps(
         {
             "request": request,
-            "provider_response_schema": vertex_schema(request["response_schema"]),
-            "schema_projection": SCHEMA_PROJECTION_VERSION,
+            "provider_response_schema": projected,
+            "schema_projection": version,
         },
         ensure_ascii=False,
         sort_keys=True,

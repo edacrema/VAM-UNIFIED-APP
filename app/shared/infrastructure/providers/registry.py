@@ -48,6 +48,7 @@ def create_model_provider(
     profiles: Mapping[str, str],
     environment: Mapping[str, str] | None = None,
     profile_overrides: Mapping[str, Any] | None = None,
+    profile_defaults: Mapping[str, Any] | None = None,
     token_provider: Callable[[], str | None] | None = None,
     managed_vertex: bool = False,
     env_prefix: str = "MFI",
@@ -68,16 +69,28 @@ def create_model_provider(
     if canonical == "gemini_developer":
         from app.shared.infrastructure.developer.llm import GeminiDeveloperProvider
 
-        return GeminiDeveloperProvider(profiles=profiles)
+        return GeminiDeveloperProvider(
+            profiles=profiles,
+            profile_defaults=profile_defaults,
+            env_prefix=prefix,
+        )
 
     if canonical == "vertex_gemini":
         if managed_vertex:
             from app.shared.infrastructure.gcp.runtime import ManagedGeminiProvider
 
-            return ManagedGeminiProvider(profiles=profiles, env_prefix=prefix)
+            return ManagedGeminiProvider(
+                profiles=profiles,
+                profile_defaults=profile_defaults,
+                env_prefix=prefix,
+            )
         from app.shared.infrastructure.gcp.llm import GeminiProvider
 
-        return GeminiProvider(profiles=profiles)
+        return GeminiProvider(
+            profiles=profiles,
+            profile_defaults=profile_defaults,
+            env_prefix=prefix,
+        )
 
     if canonical == "openai_compatible":
         from app.shared.infrastructure.providers.openai_compatible import OpenAICompatibleProvider
@@ -86,6 +99,7 @@ def create_model_provider(
             profiles=profiles,
             environment=env,
             profile_overrides=profile_overrides,
+            profile_defaults=profile_defaults,
             token_provider=token_provider,
             env_prefix=prefix,
             schema_name=schema_name,
@@ -98,6 +112,7 @@ def create_model_provider(
             profiles=profiles,
             environment=env,
             profile_overrides=profile_overrides,
+            profile_defaults=profile_defaults,
             token_provider=token_provider,
             env_prefix=prefix,
             schema_name=schema_name,
@@ -110,6 +125,7 @@ def create_model_provider(
             profiles=profiles,
             environment=env,
             profile_overrides=profile_overrides,
+            profile_defaults=profile_defaults,
             env_prefix=prefix,
         )
 
@@ -122,6 +138,7 @@ def inspect_model_provider(
     profiles: Mapping[str, str],
     environment: Mapping[str, str] | None = None,
     env_prefix: str = "MFI",
+    profile_defaults: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run offline, zero-network configuration preflight for the selected provider."""
     env = os.environ if environment is None else environment
@@ -146,7 +163,12 @@ def inspect_model_provider(
     if canonical == "gemini_developer":
         from app.shared.infrastructure.developer.preflight import inspect
 
-        report = inspect(profiles=profiles)
+        dev_kwargs: dict[str, Any] = {}
+        if profile_defaults:
+            dev_kwargs["profile_defaults"] = profile_defaults
+        if prefix != "MFI":
+            dev_kwargs["env_prefix"] = prefix
+        report = inspect(profiles=profiles, **dev_kwargs)
         ready = all(
             report[key]
             for key in (
@@ -161,7 +183,12 @@ def inspect_model_provider(
     if canonical == "vertex_gemini":
         from app.shared.infrastructure.gcp.preflight import inspect
 
-        report = inspect(profiles=profiles)
+        gcp_kwargs: dict[str, Any] = {}
+        if profile_defaults:
+            gcp_kwargs["profile_defaults"] = profile_defaults
+        if prefix != "MFI":
+            gcp_kwargs["env_prefix"] = prefix
+        report = inspect(profiles=profiles, **gcp_kwargs)
         ready = all(
             report[key]
             for key in (
@@ -181,16 +208,31 @@ def inspect_model_provider(
     if canonical == "openai_compatible":
         from app.shared.infrastructure.providers.openai_compatible import inspect_openai_compatible
 
-        return inspect_openai_compatible(profiles=profiles, environment=env, env_prefix=prefix)
+        return inspect_openai_compatible(
+            profiles=profiles,
+            environment=env,
+            env_prefix=prefix,
+            profile_defaults=profile_defaults,
+        )
 
     if canonical == "vertex_maas":
         from app.shared.infrastructure.providers.vertex_maas import inspect_vertex_maas
 
-        return inspect_vertex_maas(profiles=profiles, environment=env, env_prefix=prefix)
+        return inspect_vertex_maas(
+            profiles=profiles,
+            environment=env,
+            env_prefix=prefix,
+            profile_defaults=profile_defaults,
+        )
 
     if canonical == "aws_bedrock":
         from app.shared.infrastructure.providers.bedrock import inspect_aws_bedrock
 
-        return inspect_aws_bedrock(profiles=profiles, environment=env, env_prefix=prefix)
+        return inspect_aws_bedrock(
+            profiles=profiles,
+            environment=env,
+            env_prefix=prefix,
+            profile_defaults=profile_defaults,
+        )
 
     raise ValueError(f"Unsupported preflight provider: {raw!r}")

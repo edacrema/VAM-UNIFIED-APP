@@ -101,7 +101,10 @@ def create_private_app(*, identity, delivery=None, reconciler=None, close=lambda
                     return JSONResponse({"code": "invalid_message"}, status_code=400)
                 # Intentionally synchronous and request-scoped, one computation
                 # per interpreter. No detached task survives an HTTP response.
-                status, reason = delivery.deliver(message, budget_deadline=started + 280)
+                budget_seconds = getattr(delivery, "delivery_budget_seconds", 280)
+                status, reason = delivery.deliver(
+                    message, budget_deadline=started + budget_seconds
+                )
             else:
                 # The scheduler cannot select arbitrary batch sizes/configuration.
                 if not _valid_reconcile_message(body):

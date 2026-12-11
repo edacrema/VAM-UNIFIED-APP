@@ -66,6 +66,7 @@ def main(argv=None, env=None):
 
         os.environ["MFI_ENABLED"] = "false"
         os.environ["MB_ENABLED"] = "false"
+        os.environ["SO_ENABLED"] = "false"
         configure_logging()
         from app.api import app
     elif args.role == "vam-api":
@@ -74,7 +75,11 @@ def main(argv=None, env=None):
         configure_logging()
         from app.api import app
 
-        if not (hasattr(app.state, "mfi_gateway") and hasattr(app.state, "mb_gateway")):
+        if not (
+            hasattr(app.state, "mfi_gateway")
+            and hasattr(app.state, "mb_gateway")
+            and hasattr(app.state, "so_gateway")
+        ):
             raise ValueError("vam-api requires the verified assembled VAM tree")
     else:
         app = build_packaged_app(args.role, environment, spec=spec)

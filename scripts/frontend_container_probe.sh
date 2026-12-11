@@ -16,6 +16,8 @@ wget -q -O /tmp/frontend-proof http://127.0.0.1:8080/proof
 cmp /tmp/frontend-index /tmp/frontend-proof
 wget -q -O /tmp/frontend-pb http://127.0.0.1:8080/price-bulletin
 cmp /tmp/frontend-index /tmp/frontend-pb
+wget -q -O /tmp/frontend-so http://127.0.0.1:8080/seasonal-outlook
+cmp /tmp/frontend-index /tmp/frontend-so
 grep -oE '"/assets/[^" ]+"' /tmp/frontend-index | tr -d '"' > /tmp/frontend-assets
 test -s /tmp/frontend-assets
 while IFS= read -r asset; do

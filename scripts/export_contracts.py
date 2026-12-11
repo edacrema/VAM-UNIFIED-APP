@@ -35,6 +35,17 @@ from app.services.mfi_drafter.http import (
 )
 from app.services.mfi_drafter.runtime import MfiRuntime
 from app.services.mfi_drafter.storage_policy import SessionRepository
+from app.services.seasonal_outlook.http import (
+    SeasonalHttpConfig,
+    create_seasonal_outlook_app,
+)
+from app.services.seasonal_outlook.http import (
+    canonical_openapi as canonical_seasonal_outlook_openapi,
+)
+from app.services.seasonal_outlook.runtime import SeasonalRuntime
+from app.services.seasonal_outlook.storage_policy import (
+    SessionRepository as SeasonalSessionRepository,
+)
 from app.shared.infrastructure.execution import OperationExecutor
 from app.shared.persistence.ports import (
     ArtifactStore,
@@ -100,9 +111,30 @@ mb_schema = canonical_market_bulletin_openapi(
 mb_payload = json.dumps(mb_schema, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
 mb_path = ROOT / "contracts/market-bulletin-openapi-v1.json"
 
+so_schema = canonical_seasonal_outlook_openapi(
+    create_seasonal_outlook_app(
+        SeasonalRuntime(
+            sources={},
+            **{
+                name: schema_only(port)
+                for name, port in {
+                    "repository": SeasonalSessionRepository,
+                    "artifacts": ArtifactStore,
+                    "checkpoints": CheckpointFactory,
+                    "executor": OperationExecutor,
+                }.items()
+            },
+        ),
+        SeasonalHttpConfig(runtime_mode="local", frontend_origin=None),
+    )
+)
+so_payload = json.dumps(so_schema, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+so_path = ROOT / "contracts/seasonal-outlook-openapi-v1.json"
+
 contracts = (
     (mfi_path, mfi_payload),
     (mb_path, mb_payload),
+    (so_path, so_payload),
 )
 
 if args.check:

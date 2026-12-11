@@ -8,14 +8,14 @@ from uuid import UUID
 from pydantic import AwareDatetime, Field, model_validator
 
 from app.services.mfi_drafter.preparation import AnalyticalPreparation
-from app.services.mfi_drafter.report_models import ReportDocument
+from app.services.mfi_drafter.report_models import ReportDocument, SourceCitation
 from app.shared.documents.rich_text.codec import (
     RichReportBlock,
     content_hash,
     projections,
     validate_citations,
 )
-from app.shared.documents.rich_text.schema import CanonicalDocument, SafeUrl, SourceCitation
+from app.shared.documents.rich_text.schema import CanonicalDocument, SafeUrl
 from app.shared.llm.diagnostics import BackendSlug, ModelFailureDiagnostic
 from app.shared.types import ArtifactRef, Record, RevisionNumber, Sha256
 

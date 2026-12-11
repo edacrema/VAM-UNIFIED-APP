@@ -11,7 +11,7 @@ export type PreparationStage = {
 };
 
 export type ProviderSummary = {
-  provider: "reliefweb" | "seerist";
+  provider: "reliefweb" | "seerist" | "seasonal_map";
   displayName: string;
   status: "succeeded" | "no_results" | "failed";
   articleCount: number;
@@ -44,7 +44,7 @@ export interface PreparationFigureStatusLike {
 }
 
 export interface PreparationSourceOutcomeLike {
-  provider: "reliefweb" | "seerist";
+  provider: "reliefweb" | "seerist" | "seasonal_map";
   status: "succeeded" | "no_results" | "failed";
   sources?: ReadonlyArray<unknown>;
   diagnostic_code?: string | null;
@@ -71,8 +71,15 @@ export type PreparationProgressOptions = {
 
 export type PreparationProgressInput = PreparationProgressOptions & {
   preparation: {
-    status: "pending" | "running" | "partial" | "failed" | "ready";
-    analysis: "pending" | "succeeded" | "failed";
+    status:
+      | "pending"
+      | "running"
+      | "partial"
+      | "failed"
+      | "ready"
+      | "configuring"
+      | "awaiting_evidence_review";
+    analysis?: "pending" | "succeeded" | "failed";
     figures: ReadonlyArray<PreparationFigureStatusLike>;
     retrieval:
       | "not_implemented"
@@ -80,7 +87,8 @@ export type PreparationProgressInput = PreparationProgressOptions & {
       | "running"
       | "succeeded"
       | "awaiting_decision"
-      | "limited";
+      | "limited"
+      | "ready";
     context_analysis: string;
     frozen_evidence_ready: boolean;
     graph_namespace: string;
@@ -120,7 +128,10 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function providerDisplayName(provider: "reliefweb" | "seerist"): string {
+function providerDisplayName(
+  provider: "reliefweb" | "seerist" | "seasonal_map",
+): string {
+  if (provider === "seasonal_map") return "Forecast maps";
   return provider === "reliefweb" ? "ReliefWeb" : "Seerist";
 }
 
@@ -179,11 +190,18 @@ export function computePreparationProgress({
     ? evidence.citations.length
     : providerSummaries.reduce((sum, p) => sum + p.articleCount, 0);
 
-  const summaryLabel = `Preparation complete · ${readyFigures} ${
-    readyFigures === 1 ? "chart" : "charts"
-  } ready · ${includedSources} external ${
-    includedSources === 1 ? "source" : "sources"
-  } included`;
+  const summaryLabel =
+    preparation.graph_namespace === "so-preparation-v1"
+      ? `Preparation complete · ${readyFigures} forecast ${
+          readyFigures === 1 ? "map" : "maps"
+        } ready · ${includedSources} confirmed map ${
+          includedSources === 1 ? "signal" : "signals"
+        } included`
+      : `Preparation complete · ${readyFigures} ${
+          readyFigures === 1 ? "chart" : "charts"
+        } ready · ${includedSources} external ${
+          includedSources === 1 ? "source" : "sources"
+        } included`;
 
   const figures = {
     total: totalFigures,

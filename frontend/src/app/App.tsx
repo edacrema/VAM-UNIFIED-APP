@@ -41,12 +41,15 @@ export function resolveRoute(fullPath: string) {
   }
   if (
     pathname === "/seasonal-outlook" ||
+    pathname.startsWith("/seasonal-outlook/sessions/") ||
     pathname.startsWith("/seasonal-outlook/runs/")
   ) {
-    const match = /^\/seasonal-outlook\/runs\/([^/?#]+)/.exec(pathname);
+    const match = /^\/seasonal-outlook\/(?:sessions|runs)\/([^/?#]+)/.exec(
+      pathname,
+    );
     return {
       kind: "seasonal-outlook" as const,
-      runIdFromPath: match?.[1] ?? null,
+      sessionIdFromPath: match?.[1] ?? null,
     };
   }
   return { kind: "hub" as const };
@@ -152,10 +155,10 @@ export default function App() {
         };
       case "seasonal-outlook":
         return {
-          eyebrow: "CLIMATE & FOOD SECURITY",
+          eyebrow: "CLIMATE & FOOD SECURITY · HUMAN IN THE LOOP",
           title: "Seasonal Outlook Drafter",
           subtitle:
-            "Upload forecast maps, inspect extracted evidence side by side, and confirm a version before drafting.",
+            "Upload forecast maps, refine and confirm extracted map evidence, edit report prose with inline signal citations, and export deliverables.",
         };
       case "onboarding":
         return {
@@ -303,6 +306,25 @@ export default function App() {
         </nav>
       )}
 
+      {route.kind === "seasonal-outlook" && route.sessionIdFromPath && (
+        <nav
+          className="app-navigation"
+          aria-label="Seasonal Outlook workspace navigation"
+        >
+          <a
+            href="/seasonal-outlook"
+            className="button-link primary"
+            title="Return to seasonal outlook setup. Saved sessions remain available."
+            onClick={(e) => {
+              e.preventDefault();
+              navigate("/seasonal-outlook");
+            }}
+          >
+            Start a new outlook
+          </a>
+        </nav>
+      )}
+
       {route.kind === "hub" && (
         <HubPage
           mfiHealth={mfiHealth}
@@ -337,8 +359,12 @@ export default function App() {
       )}
       {route.kind === "seasonal-outlook" && (
         <SeasonalWorkspace
-          runIdFromPath={route.runIdFromPath}
+          key={fullPath.split("?")[0]}
+          sessionIdFromPath={route.sessionIdFromPath}
           onNavigate={navigate}
+          onDirtyChange={(dirty) => {
+            dirtySessionRef.current = dirty;
+          }}
         />
       )}
     </main>

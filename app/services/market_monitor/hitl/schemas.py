@@ -16,12 +16,11 @@ from app.services.market_monitor.hitl.ports import (
     HistoricalFxFetchDTO,
     MonthlyPriceRowDTO,
 )
-from app.services.market_monitor.hitl.report_models import ReportDocument
+from app.services.market_monitor.hitl.report_models import ReportDocument, SourceCitation
 from app.shared.documents.rich_text.codec import content_hash, projections
 from app.shared.documents.rich_text.schema import (
     CanonicalDocument,
     SafeUrl,
-    SourceCitation,
 )
 from app.shared.llm.diagnostics import BackendSlug, ModelFailureDiagnostic
 from app.shared.types import ArtifactRef, Record, RevisionNumber, Sha256

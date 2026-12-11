@@ -9,7 +9,8 @@ from app.shared.infrastructure.gemini.model_profiles import profile
 from app.shared.infrastructure.gemini.process import runtime_command
 
 
-def inspect(*, profiles):
+def inspect(*, profiles, profile_defaults=None, env_prefix: str = "MFI"):
+    defaults_map = dict(profile_defaults or {})
     runtime = Path(os.environ.get("GEMINI_PYTHON", ""))
     try:
         runtime_command(str(runtime), Path(__file__), {})
@@ -25,8 +26,11 @@ def inspect(*, profiles):
     except ValueError:
         present = False
     try:
-        for name in profiles.values():
-            profile(name)
+        for logical, suffix in profiles.items():
+            if logical in defaults_map:
+                profile(suffix, defaults=defaults_map[logical], env_prefix=env_prefix)
+            else:
+                profile(suffix, env_prefix=env_prefix)
         valid = True
     except ValueError:
         valid = False

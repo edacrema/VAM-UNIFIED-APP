@@ -44,7 +44,12 @@ def compose_persistence_prototype(
         repository=persistence.repository,
         artifacts=persistence.artifacts,
         checkpoints=persistence.checkpoints,
-        executor=LocalExecutor(queue, queue.submit, logger_name=active_spec.worker_logger_name),
+        executor=LocalExecutor(
+            queue,
+            queue.submit,
+            logger_name=active_spec.worker_logger_name,
+            default_lease_seconds=active_spec.default_lease_seconds,
+        ),
         sources=sources,
         model=model,
     )

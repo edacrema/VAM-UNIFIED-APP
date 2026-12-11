@@ -10,7 +10,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.bootstrap import bootstrap
-from app.mfi_host import configure_optional_market_bulletin, configure_optional_mfi
+from app.mfi_host import (
+    configure_optional_market_bulletin,
+    configure_optional_mfi,
+    configure_optional_seasonal_outlook,
+)
 from app.services.mfi_drafter.http import (
     DESCRIPTION,
     TITLE,
@@ -23,7 +27,6 @@ from app.services.mfi_drafter.http import (
     mount_mfi,
 )
 from app.services.mfi_drafter.runtime import MfiRuntime
-from app.services.seasonal_outlook.router import router as seasonal_outlook_router
 from app.shared.infrastructure.config import Settings
 
 
@@ -81,8 +84,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(seasonal_outlook_router, prefix="/seasonal-outlook", tags=["Seasonal Outlook"])
-
 
 @app.get("/")
 def root():
@@ -101,8 +102,8 @@ def root():
             },
             {
                 "id": "seasonal-outlook",
-                "name": "Seasonal Outlook Drafter",
-                "endpoint": "/seasonal-outlook/info",
+                "name": "Seasonal Outlook Human Review",
+                "endpoint": "/api/v1/seasonal-outlook/sessions",
             },
         ],
     }
@@ -115,3 +116,4 @@ def health():
 
 configure_optional_mfi(app, None)
 configure_optional_market_bulletin(app, None)
+configure_optional_seasonal_outlook(app, None)

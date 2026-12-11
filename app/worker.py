@@ -39,9 +39,9 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     specs = (
-        [get_hitl_spec(name) for name in args.services]
-        if args.services
-        else list(registered_hitl_specs().values())
+        list(registered_hitl_specs().values())
+        if not args.services or "all" in args.services
+        else [get_hitl_spec(name) for name in args.services]
     )
     base_app = bootstrap() if specs[0].service_id == "mfi" else bootstrap(spec=specs[0])
     first_executor = base_app.dependencies.executor

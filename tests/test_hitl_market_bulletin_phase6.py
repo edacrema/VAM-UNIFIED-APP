@@ -389,7 +389,10 @@ def test_root_catalog_ast_isolation_and_standalone_create_api_retirement(
             "endpoint": "/api/v1/market-bulletin/sessions",
         }
         assert services_by_id["mfi-drafter"]["endpoint"] == "/api/v1/mfi/sessions"
-        assert services_by_id["seasonal-outlook"]["endpoint"] == "/seasonal-outlook/info"
+        assert (
+            services_by_id["seasonal-outlook"]["endpoint"]
+            == "/api/v1/seasonal-outlook/sessions"
+        )
 
         # Retired routes must be excluded from root OpenAPI schema
         openapi_paths = client.get("/openapi.json").json()["paths"]

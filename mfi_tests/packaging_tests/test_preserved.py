@@ -85,9 +85,12 @@ def test_preserved_model_boundaries():
     # services. HITL domain still cannot import or choose them.
     forbidden = ("google", "vertexai", "langchain_google_vertexai")
     hitl_packages = [root / "app/services/mfi_drafter"]
-    mb_hitl = root / "app/services/market_monitor/hitl"
-    if mb_hitl.is_dir():
-        hitl_packages.append(mb_hitl)
+    for extra_pkg in (
+        root / "app/services/market_monitor/hitl",
+        root / "app/services/seasonal_outlook",
+    ):
+        if extra_pkg.is_dir():
+            hitl_packages.append(extra_pkg)
     for pkg_dir in hitl_packages:
         for path in pkg_dir.rglob("*.py"):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):

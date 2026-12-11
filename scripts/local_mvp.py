@@ -34,9 +34,12 @@ def preflight():
     settings = Settings.from_environment()
     selected = os.environ.get("MFI_MODEL_PROVIDER", "").strip()
     mb_selected = os.environ.get("MB_MODEL_PROVIDER", "").strip() or selected
+    so_selected = os.environ.get("SO_MODEL_PROVIDER", "").strip() or selected
     valid_provider = selected in REGISTERED_PROVIDERS
     mb_enabled = os.environ.get("MB_ENABLED", "true").strip().lower() == "true"
     mb_valid_provider = (not mb_enabled) or (mb_selected in REGISTERED_PROVIDERS)
+    so_enabled = os.environ.get("SO_ENABLED", "true").strip().lower() == "true"
+    so_valid_provider = (not so_enabled) or (so_selected in REGISTERED_PROVIDERS)
     checks = {
         "mode": settings.mode,
         "source_credentials_present": {
@@ -45,6 +48,7 @@ def preflight():
         },
         "model_provider": selected or None,
         "mb_model_provider": mb_selected or None,
+        "so_model_provider": so_selected or None,
         "real_model_selected": valid_provider,
         "model_selection_error": (
             None
@@ -76,6 +80,7 @@ def preflight():
         and all(checks["source_credentials_present"].values())
         and checks["real_model_selected"]
         and mb_valid_provider
+        and so_valid_provider
         and checks["frontend_dependencies_present"]
         and bool(checks["provider"].get("ready"))
     )
@@ -125,12 +130,14 @@ def main():
     data.mkdir(parents=True, exist_ok=args.resume)
     mfi_enabled = os.environ.get("MFI_ENABLED", "true").strip().lower() or "true"
     mb_enabled = os.environ.get("MB_ENABLED", "true").strip().lower() or "true"
+    so_enabled = os.environ.get("SO_ENABLED", "true").strip().lower() or "true"
     environment = {
         **os.environ,
         "PYTHONPATH": str(BACKEND),
         "PYTHONUTF8": "1",
         "MFI_ENABLED": mfi_enabled,
         "MB_ENABLED": mb_enabled,
+        "SO_ENABLED": so_enabled,
         "LOCAL_MODE": "true",
         "LOCAL_DATA_DIR": str(data),
         "FRONTEND_ORIGIN": f"http://127.0.0.1:{args.frontend_port}",
@@ -202,6 +209,10 @@ def main():
         if mb_enabled == "true":
             readiness_urls.append(
                 f"http://127.0.0.1:{args.api_port}/api/v1/market-bulletin/health"
+            )
+        if so_enabled == "true":
+            readiness_urls.append(
+                f"http://127.0.0.1:{args.api_port}/api/v1/seasonal-outlook/health"
             )
         readiness_urls.append(f"http://127.0.0.1:{args.frontend_port}")
         wait_ready(

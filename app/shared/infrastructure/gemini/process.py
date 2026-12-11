@@ -6,9 +6,10 @@ import subprocess
 import threading
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 from app.shared.llm.structured import ModelFailure
-from app.shared.llm.structured_types import ModelResponse
+from app.shared.llm.structured_types import ModelResponse, extract_request_parts
 
 
 def runtime_command(executable, runner, environment):
@@ -34,13 +35,27 @@ def runtime_command(executable, runner, environment):
 
 
 class GeminiProcessProvider:
-    def __init__(self, *, profiles: Mapping[str, str]):
+    def __init__(
+        self,
+        *,
+        profiles: Mapping[str, str],
+        profile_defaults: Mapping[str, Any] | None = None,
+        env_prefix: str = "MFI",
+    ):
         self.profiles = dict(profiles)
+        self.profile_defaults = dict(profile_defaults or {})
+        self._env_prefix = (env_prefix or "MFI").strip().upper()
         self._describe_lock = threading.Lock()
         self._describe_cache: dict[tuple[str, str], str] = {}
 
     def profile(self, task):
-        return self.resolve_profile(self.profiles[task])
+        defaults = self.profile_defaults.get(task)
+        kwargs: dict[str, Any] = {}
+        if defaults is not None:
+            kwargs["defaults"] = defaults
+        if self._env_prefix != "MFI":
+            kwargs["env_prefix"] = self._env_prefix
+        return self.resolve_profile(self.profiles[task], **kwargs)
 
     def child_configuration(self, mode):
         return {}, {}
@@ -68,13 +83,24 @@ class GeminiProcessProvider:
                 "high",
             }:
                 raise ValueError("Invalid Gemini profile")
+            request_dump = request.model_dump(mode="json")
+            parts = extract_request_parts(request)
+            if parts is not None:
+                request_dump = {**request_dump, "parts": parts}
             payload = {
                 "mode": mode,
-                "request": request.model_dump(mode="json"),
+                "request": request_dump,
                 "model": settings.model,
                 "temperature": settings.temperature,
                 "thinking_level": settings.reasoning_effort,
             }
+            if getattr(settings, "include_thoughts", None) is not None:
+                payload["include_thoughts"] = settings.include_thoughts
+            if getattr(settings, "media_resolution", None):
+                payload["media_resolution"] = settings.media_resolution
+            schema_projection = getattr(settings, "schema_projection", "vertex_subset_v3")
+            if schema_projection and schema_projection != "vertex_subset_v3":
+                payload["schema_projection"] = schema_projection
             environment = {
                 k: v
                 for k, v in os.environ.items()
@@ -190,7 +216,13 @@ class GeminiProcessProvider:
             "timeout_seconds": request.timeout_seconds,
             "sdk_attempts": 1,
             "reasoning_effort": settings.reasoning_effort,
-            "response_schema_version": self.schema_version,
+            "response_schema_version": (
+                "seasonal-vertex-v1"
+                if self.api_backend == "vertex_ai"
+                and getattr(settings, "schema_projection", "vertex_subset_v3")
+                == "seasonal_vertex_v1"
+                else self.schema_version
+            ),
         }
 
     def count_tokens(self, request):

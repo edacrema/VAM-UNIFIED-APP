@@ -17,7 +17,8 @@
     "format:check": "prettier --check src tests *.ts *.json *.html",
     "contracts:generate:mfi": "openapi-typescript ../contracts/openapi-v1.json -o src/api/generated.ts",
     "contracts:generate:mb": "openapi-typescript ../contracts/market-bulletin-openapi-v1.json -o src/api/marketBulletinGenerated.ts",
-    "contracts:generate": "npm run contracts:generate:mfi && npm run contracts:generate:mb",
+    "contracts:generate:so": "openapi-typescript ../contracts/seasonal-outlook-openapi-v1.json -o src/api/seasonalOutlookGenerated.ts",
+    "contracts:generate": "npm run contracts:generate:mfi && npm run contracts:generate:mb && npm run contracts:generate:so",
     "contracts:check": "node scripts/check-contracts.mjs"
   },
   "dependencies": {

@@ -66,7 +66,7 @@ def developer_schema(schema):
     return convert(schema)
 
 
-def count_envelope(request):
+def count_envelope(request, _schema_projection=None):
     return json.dumps(
         {
             "request": request,

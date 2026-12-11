@@ -9,7 +9,7 @@ from app.services.mfi_drafter.operation_runtime import now
 from app.services.mfi_drafter.preparation_service import read_json
 from app.services.mfi_drafter.source_service import articles
 from app.services.mfi_drafter.workspace import plan_units, read_evidence, readiness
-from app.shared.documents.rich_text.schema import SourceCitation
+from app.services.mfi_drafter.report_models import SourceCitation
 from app.shared.persistence.records import record, require, update
 
 

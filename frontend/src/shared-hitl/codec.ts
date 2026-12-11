@@ -54,7 +54,7 @@ export type Source = {
   schema_version: "1";
   source_id: string;
   label: string;
-  provider: "reliefweb" | "seerist";
+  provider: "reliefweb" | "seerist" | "seasonal_map";
   title: string;
   source: string;
   published_date?: string | null;

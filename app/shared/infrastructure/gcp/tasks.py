@@ -45,8 +45,12 @@ class TasksConfig:
             r"[a-zA-Z0-9-]+@[a-zA-Z0-9-]+\.iam\.gserviceaccount\.com", self.service_account
         ):
             raise ValueError("Explicit delivery service account required")
-        if self.dispatch_deadline != 300:
-            raise ValueError("Supported execution contract requires 300 second task deadline")
+        if type(self.dispatch_deadline) is not int or not (
+            15 <= self.dispatch_deadline <= 1800
+        ):
+            raise ValueError(
+                "Supported execution contract requires integer task deadline between 15 and 1800 seconds"
+            )
 
     @property
     def parent(self):

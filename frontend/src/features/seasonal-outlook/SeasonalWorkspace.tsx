@@ -1,20 +1,25 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import HitlSessionView from "../../shared-hitl/HitlSessionView";
+import { modelFailureMessage } from "../../shared-hitl/modelFailure";
+import type { ExportFormatOption } from "../../shared-hitl/ReportPanel";
 import LlmDiagnosticsPanel from "../../shared-ui/LlmDiagnosticsPanel";
 import MapUploadPanel from "./MapUploadPanel";
 import {
-  SeasonalApiError,
-  createSeasonalRun,
-  getSeasonalDownloadLink,
+  confirmSeasonalEvidence,
+  createSeasonalSession,
+  getSeasonalEvidenceVersion,
   getSeasonalInfo,
-  getSeasonalInputManifest,
-  getSeasonalInputPackageLink,
-  getSeasonalOperationDetail,
-  getSeasonalRun,
-  getSeasonalVersion,
-  listSeasonalRuns,
-  resolveDownloadHref,
-  runSeasonalAction,
-  seasonalMapImageUrl,
+  getSeasonalPreparation,
+  getSeasonalSession,
+  listSeasonalEvidenceVersions,
+  listSeasonalOperations,
+  listSeasonalSessions,
+  requestId,
+  retrySeasonalOperation,
+  seasonalArtifactUrl,
+  seasonalWorkspaceClient,
+  startSeasonalExtraction,
+  submitSeasonalEvidenceFeedback,
 } from "./api";
 import {
   PRODUCTS,
@@ -22,92 +27,480 @@ import {
   checklist,
   evidenceDiff,
   orderedOperations,
-  randomRequestId,
   regionOption,
+  resolveLimits,
   seasonalLlmDiagnostics,
 } from "./seasonalHelpers";
 import type {
-  SeasonalEvidenceDocument,
-  SeasonalInputManifest,
-  SeasonalOperationDetail,
-  SeasonalRun,
-  SeasonalRunSummary,
+  AnalyticalPreparation,
+  ArtifactRef,
+  EvidenceVersionRecord,
+  EvidenceVersionSummary,
+  PreparedFigure,
+  PublicOperation,
+  ReportSession,
   SeasonalServiceInfo,
+  StagedMap,
 } from "./types";
 
-type WorkspaceTab = "input" | "evidence" | "report";
+const TIMEOUT_OPTIONS = [600, 1200, 1800] as const;
+
+const SEASONAL_EXPORT_FORMATS: ReadonlyArray<ExportFormatOption> = [
+  {
+    format: "docx",
+    createLabel: "Create report.docx",
+    downloadLabel: "Download report.docx",
+  },
+  {
+    format: "docx_with_maps",
+    createLabel: "Create report-with-maps.docx",
+    downloadLabel: "Download report-with-maps.docx",
+  },
+  {
+    format: "artifacts_zip",
+    createLabel: "Create artifacts.zip",
+    downloadLabel: "Download artifacts.zip",
+  },
+];
+
+const SEASONAL_BLOCKING_REASONS: Record<string, string> = {
+  full_review_required:
+    "Confirm map evidence and draft the Seasonal Outlook before assembling.",
+  review_incomplete:
+    "Review and confirm the Seasonal Outlook text before assembling a current report.",
+  report_unit_not_current:
+    "The Seasonal Outlook draft is currently reopened for revision. Confirm the visible text to assemble an updated report.",
+};
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
 function statusBadgeClass(status: string): string {
-  if (status === "completed" || status === "awaiting_review") {
+  if (
+    status === "completed" ||
+    status === "review_complete" ||
+    status === "ready_for_drafting" ||
+    status === "awaiting_review" ||
+    status === "awaiting_evidence_review"
+  ) {
     return "badge badge-ready";
   }
-  if (status === "failed" || status === "interrupted") {
+  if (status === "operation_failed") {
     return "badge badge-warn";
   }
   return "badge badge-muted";
 }
 
-export default function SeasonalWorkspace({
-  runIdFromPath,
-  onNavigate,
+function findFigureImage(
+  figureId: string,
+  stagedMaps: ReadonlyArray<StagedMap>,
+  figures: ReadonlyArray<PreparedFigure>,
+): { image: ArtifactRef; label: string } | null {
+  const staged = stagedMaps.find((m) => m.figure_id === figureId);
+  if (staged) {
+    return { image: staged.image, label: staged.filename };
+  }
+  const fig = figures.find((f) => f.figure_id === figureId);
+  if (fig?.image) {
+    return { image: fig.image, label: fig.filename || fig.figure_id };
+  }
+  return null;
+}
+
+function EvidenceVersionsInspector({
+  sessionId,
+  versions,
+  stagedMaps,
+  figures,
+  inputPackageArtifact,
+  selectedVersionNumber,
+  onSelectVersionNumber,
+  compareVersionNumber,
+  onSelectCompareVersionNumber,
+  selectedRecord,
+  compareRecord,
+  loadingVersion,
 }: {
-  runIdFromPath: string | null;
-  onNavigate: (to: string) => void;
+  sessionId: string;
+  versions: EvidenceVersionSummary[];
+  stagedMaps: ReadonlyArray<StagedMap>;
+  figures: ReadonlyArray<PreparedFigure>;
+  inputPackageArtifact?: ArtifactRef | null;
+  selectedVersionNumber: number | null;
+  onSelectVersionNumber: (ver: number) => void;
+  compareVersionNumber: number | null;
+  onSelectCompareVersionNumber: (ver: number | null) => void;
+  selectedRecord: EvidenceVersionRecord | null;
+  compareRecord: EvidenceVersionRecord | null;
+  loadingVersion: boolean;
 }) {
+  const [selectedMapIdx, setSelectedMapIdx] = useState(0);
+
+  useEffect(() => {
+    setSelectedMapIdx(0);
+  }, [selectedVersionNumber]);
+
+  const changes = useMemo(() => {
+    if (!compareRecord?.bundle || !selectedRecord?.bundle) return null;
+    return evidenceDiff(compareRecord.bundle, selectedRecord.bundle);
+  }, [compareRecord, selectedRecord]);
+
+  const maps = selectedRecord?.bundle?.maps ?? [];
+  const activeMap = maps[selectedMapIdx] ?? maps[0] ?? null;
+  const activeImage = activeMap
+    ? findFigureImage(activeMap.figure_id, stagedMaps, figures)
+    : null;
+
+  return (
+    <div className="stack">
+      <div className="panel-heading">
+        <div>
+          <strong>Extracted map evidence versions ({versions.length})</strong>
+          {selectedRecord && (
+            <p className="field-hint">
+              V{selectedRecord.version_number} ({selectedRecord.stage}) · SHA-256{" "}
+              <code>{selectedRecord.bundle_sha256.slice(0, 12)}…</code>
+            </p>
+          )}
+        </div>
+        {inputPackageArtifact && (
+          <a
+            className="button-link"
+            href={seasonalArtifactUrl(sessionId, inputPackageArtifact.artifact_id)}
+            download="input-package.zip"
+          >
+            Download input-package.zip
+          </a>
+        )}
+      </div>
+
+      {versions.length > 0 && (
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor={`ev-ver-select-${sessionId}`}>
+              Inspecting evidence version
+            </label>
+            <select
+              id={`ev-ver-select-${sessionId}`}
+              aria-label="Inspecting evidence version"
+              value={selectedVersionNumber ?? ""}
+              onChange={(e) => onSelectVersionNumber(Number(e.target.value))}
+            >
+              {versions.map((v) => (
+                <option key={v.version_number} value={v.version_number}>
+                  V{v.version_number} · {v.stage} ({v.readable_signal_count}{" "}
+                  readable signals)
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {versions.length >= 2 && (
+            <div className="field">
+              <label htmlFor={`ev-ver-compare-${sessionId}`}>
+                Compare mechanically against
+              </label>
+              <select
+                id={`ev-ver-compare-${sessionId}`}
+                aria-label="Compare mechanically against"
+                value={compareVersionNumber ?? ""}
+                onChange={(e) =>
+                  onSelectCompareVersionNumber(
+                    e.target.value ? Number(e.target.value) : null,
+                  )
+                }
+              >
+                <option value="">— No comparison —</option>
+                {versions
+                  .filter((v) => v.version_number !== selectedVersionNumber)
+                  .map((v) => (
+                    <option key={v.version_number} value={v.version_number}>
+                      V{v.version_number} · {v.stage}
+                    </option>
+                  ))}
+              </select>
+            </div>
+          )}
+        </div>
+      )}
+
+      {loadingVersion && <p role="status">Loading map evidence version…</p>}
+
+      {changes && (
+        <details className="signal-card" open={changes.length > 0}>
+          <summary>
+            <strong>Mechanical version diff ({changes.length} changes)</strong>
+          </summary>
+          {changes.length === 0 ? (
+            <p className="field-hint">
+              No metadata or signal differences between V{compareVersionNumber}{" "}
+              and V{selectedVersionNumber}.
+            </p>
+          ) : (
+            <div className="data-table-wrap" style={{ marginTop: 8 }}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Figure</th>
+                    <th>Target</th>
+                    <th>Change</th>
+                    <th>Before</th>
+                    <th>After</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {changes.map((ch, idx) => (
+                    <tr key={idx}>
+                      <td>{ch.figure_id}</td>
+                      <td>
+                        {ch.target === "metadata"
+                          ? `metadata.${ch.field}`
+                          : `signal ${ch.evidence_id}`}
+                      </td>
+                      <td>{ch.action ?? "modified"}</td>
+                      <td>
+                        <code>{JSON.stringify(ch.before)}</code>
+                      </td>
+                      <td>
+                        <code>{JSON.stringify(ch.after)}</code>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </details>
+      )}
+
+      {selectedRecord &&
+        (selectedRecord.issue_resolutions.length > 0 ||
+          selectedRecord.feedback_resolutions.length > 0) && (
+          <details className="signal-card">
+            <summary>
+              <strong>
+                Review &amp; feedback resolutions (
+                {selectedRecord.issue_resolutions.length +
+                  selectedRecord.feedback_resolutions.length}
+                )
+              </strong>
+            </summary>
+            <div className="stack" style={{ marginTop: 8 }}>
+              {selectedRecord.analyst_comments && (
+                <p className="field-hint">
+                  <strong>Analyst feedback submitted:</strong>{" "}
+                  {selectedRecord.analyst_comments}
+                </p>
+              )}
+              {selectedRecord.issue_resolutions.map((res, idx) => (
+                <div key={`ir-${idx}`} className="notice">
+                  <strong>
+                    Visual review {res.issue_id} ·{" "}
+                    {(res.decision ?? "").replaceAll("_", " ")}:
+                  </strong>{" "}
+                  {res.visual_basis}
+                </div>
+              ))}
+              {selectedRecord.feedback_resolutions.map((res, idx) => (
+                <div key={`fr-${idx}`} className="notice">
+                  <strong>{(res.decision ?? "").replaceAll("_", " ")}</strong> —{" "}
+                  <em>&ldquo;{res.analyst_quote}&rdquo;</em>
+                  <br />
+                  {res.explanation}
+                  {res.evidence_ids && res.evidence_ids.length > 0 && (
+                    <span className="field-hint">
+                      {" "}
+                      ({res.evidence_ids.join(", ")})
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
+
+      {maps.length > 0 && activeMap && (
+        <div className="stack">
+          {maps.length > 1 && (
+            <div
+              className="toolbar"
+              role="group"
+              aria-label="Inspect map figures"
+            >
+              {maps.map((m, idx) => (
+                <button
+                  key={m.figure_id}
+                  type="button"
+                  aria-pressed={idx === selectedMapIdx}
+                  onClick={() => setSelectedMapIdx(idx)}
+                >
+                  #{idx + 1} · {m.product_kind} ({m.signals.length} signals)
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="form-grid">
+            <div className="signal-card stack">
+              <div className="panel-heading">
+                <h4>{activeImage?.label ?? activeMap.figure_id}</h4>
+                <span
+                  className={
+                    activeMap.readability === "unreadable"
+                      ? "badge badge-warn"
+                      : "badge badge-ready"
+                  }
+                >
+                  {activeMap.readability}
+                </span>
+              </div>
+              {activeImage && (
+                <img
+                  alt={`${activeImage.label} (${activeMap.title_as_read})`}
+                  src={seasonalArtifactUrl(
+                    sessionId,
+                    activeImage.image.artifact_id,
+                  )}
+                  style={{ maxWidth: "100%", borderRadius: 6 }}
+                />
+              )}
+              <table className="data-table">
+                <tbody>
+                  <tr>
+                    <th scope="row">Title as read</th>
+                    <td>{activeMap.title_as_read}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Product &amp; metric</th>
+                    <td>
+                      {activeMap.product_kind} · {activeMap.variable} (
+                      {activeMap.metric}
+                      {activeMap.units ? `, ${activeMap.units}` : ""})
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Valid period</th>
+                    <td>
+                      {activeMap.period_as_read}
+                      {activeMap.issue_date
+                        ? ` · issued ${activeMap.issue_date}`
+                        : ""}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Coverage &amp; legend</th>
+                    <td>
+                      {activeMap.geographic_coverage} ·{" "}
+                      {activeMap.legend_as_read}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+              {activeMap.limitations.length > 0 && (
+                <p className="field-hint">
+                  Map limitations: {activeMap.limitations.join("; ")}
+                </p>
+              )}
+            </div>
+
+            <div className="stack">
+              <h4>Extracted signals ({activeMap.signals.length})</h4>
+              {activeMap.signals.length === 0 ? (
+                <p className="field-hint">
+                  No geographic signals extracted for this figure.
+                </p>
+              ) : (
+                activeMap.signals.map((sig) => (
+                  <div key={sig.evidence_id} className="signal-card stack">
+                    <div className="panel-heading">
+                      <strong>{sig.geography}</strong>
+                      <span className="badge badge-muted">
+                        {sig.confidence} confidence
+                      </span>
+                    </div>
+                    <p>
+                      <strong>{sig.signal}</strong>
+                      {sig.magnitude_as_read
+                        ? ` (${sig.magnitude_as_read})`
+                        : ""}
+                      {sig.legend_class ? ` · ${sig.legend_class}` : ""}
+                    </p>
+                    <small className="field-hint">
+                      Location: {sig.location_in_figure} · ID:{" "}
+                      <code>{sig.evidence_id}</code>
+                    </small>
+                    {sig.limitations.length > 0 && (
+                      <small className="field-hint">
+                        Caveats: {sig.limitations.join("; ")}
+                      </small>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function SeasonalWorkspace({
+  sessionIdFromPath = null,
+  onNavigate = (to: string) => location.assign(to),
+  onDirtyChange,
+}: {
+  sessionIdFromPath?: string | null;
+  onNavigate?: (to: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
+} = {}) {
   const [info, setInfo] = useState<SeasonalServiceInfo | null>(null);
   const [infoError, setInfoError] = useState("");
 
-  // Create run form
+  // Stage 1: Setup & saved sessions list
   const [newRegionId, setNewRegionId] = useState("");
   const [newReportDate, setNewReportDate] = useState(todayIso);
   const [newNotes, setNewNotes] = useState("");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
 
-  // History list & filters
-  const [historyRows, setHistoryRows] = useState<SeasonalRunSummary[]>([]);
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const [historyError, setHistoryError] = useState("");
+  const [savedSessions, setSavedSessions] = useState<ReportSession[]>([]);
+  const [sessionsCursor, setSessionsCursor] = useState<string | null>(null);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [sessionsError, setSessionsError] = useState("");
   const [filterRegion, setFilterRegion] = useState("");
   const [filterDate, setFilterDate] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
-  const [hasMoreHistory, setHasMoreHistory] = useState(false);
 
-  // Active selected run
-  const [run, setRun] = useState<SeasonalRun | null>(null);
-  const [runError, setRunError] = useState("");
-  const [runGoneMessage, setRunGoneMessage] = useState("");
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>("input");
+  // Stage 2 & Provenance Drawer state
+  const [session, setSession] = useState<ReportSession | null>(null);
+  const [preparation, setPreparation] = useState<AnalyticalPreparation | null>(
+    null,
+  );
+  const [operations, setOperations] = useState<PublicOperation[]>([]);
+  const [versions, setVersions] = useState<EvidenceVersionSummary[]>([]);
+  const [selectedVersionNumber, setSelectedVersionNumber] = useState<
+    number | null
+  >(null);
+  const [compareVersionNumber, setCompareVersionNumber] = useState<
+    number | null
+  >(null);
+  const [selectedVersionRecord, setSelectedVersionRecord] =
+    useState<EvidenceVersionRecord | null>(null);
+  const [compareVersionRecord, setCompareVersionRecord] =
+    useState<EvidenceVersionRecord | null>(null);
+  const [loadingVersion, setLoadingVersion] = useState(false);
+  const prevLatestRef = useRef<number>(0);
+
+  const [sessionLoadError, setSessionLoadError] = useState("");
   const [pendingMapCount, setPendingMapCount] = useState(0);
-  const [inputManifest, setInputManifest] =
-    useState<SeasonalInputManifest | null>(null);
-
-  // Evidence viewer & diff
-  const [selectedVersionId, setSelectedVersionId] = useState("");
-  const [compareVersionId, setCompareVersionId] = useState("");
-  const [selectedEvidence, setSelectedEvidence] =
-    useState<SeasonalEvidenceDocument | null>(null);
-  const [compareEvidence, setCompareEvidence] =
-    useState<SeasonalEvidenceDocument | null>(null);
-  const [selectedMapIdx, setSelectedMapIdx] = useState(0);
-  const [evidenceLoading, setEvidenceLoading] = useState(false);
-
-  // Analyst actions (extract / feedback / confirm / retry)
+  const [timeoutBudget, setTimeoutBudget] = useState<number>(600);
   const [feedbackComments, setFeedbackComments] = useState("");
   const [confirmChecked, setConfirmChecked] = useState(false);
-  const [retryTimeout, setRetryTimeout] = useState<600 | 1200 | 1800>(600);
   const [actionBusy, setActionBusy] = useState(false);
-  const [actionMessage, setActionMessage] = useState("");
   const [actionError, setActionError] = useState("");
-
-  // Operation details cache (for report & review resolutions)
-  const [operationDetails, setOperationDetails] = useState<
-    Record<string, SeasonalOperationDetail>
-  >({});
+  const [actionNotice, setActionNotice] = useState("");
 
   // Load service info
   useEffect(() => {
@@ -125,180 +518,151 @@ export default function SeasonalWorkspace({
     return () => controller.abort();
   }, []);
 
-  const refreshHistory = useCallback(
-    async (beforeCursor?: number) => {
-      setHistoryLoading(true);
-      setHistoryError("");
+  const refreshSavedSessions = useCallback(
+    async (cursor: string | null = null) => {
+      setSessionsLoading(true);
+      setSessionsError("");
       try {
-        const rows = await listSeasonalRuns({
-          region_id: filterRegion || undefined,
-          report_date: filterDate || undefined,
-          status: filterStatus || undefined,
-          before: beforeCursor,
-          limit: 20,
-        });
-        setHistoryRows((prev) =>
-          beforeCursor !== undefined ? [...prev, ...rows] : rows,
+        const res = await listSeasonalSessions(cursor, 50);
+        setSavedSessions((prev) =>
+          cursor ? [...prev, ...res.sessions] : [...res.sessions],
         );
-        setHasMoreHistory(rows.length === 20);
+        setSessionsCursor(res.next_cursor ?? null);
       } catch (err: unknown) {
-        setHistoryError(err instanceof Error ? err.message : String(err));
+        setSessionsError(err instanceof Error ? err.message : String(err));
       } finally {
-        setHistoryLoading(false);
+        setSessionsLoading(false);
       }
     },
-    [filterRegion, filterDate, filterStatus],
+    [],
   );
 
   useEffect(() => {
-    void refreshHistory();
-  }, [refreshHistory]);
+    if (sessionIdFromPath) return;
+    void refreshSavedSessions(null);
+  }, [sessionIdFromPath, refreshSavedSessions]);
 
-  const loadRun = useCallback(async (targetId: string, preserveTab = false) => {
-    setRunError("");
-    setRunGoneMessage("");
+  const loadPreparationState = useCallback(async (targetId: string) => {
     try {
-      const loaded = await getSeasonalRun(targetId);
-      setRun(loaded);
-      if (!preserveTab) {
-        if (loaded.status === "completed") {
-          setActiveTab("report");
-        } else if (
-          loaded.status === "awaiting_review" ||
-          loaded.versions.length > 0
-        ) {
-          setActiveTab("evidence");
+      const [sess, prep, verList, opsResp] = await Promise.all([
+        getSeasonalSession(targetId),
+        getSeasonalPreparation(targetId),
+        listSeasonalEvidenceVersions(targetId),
+        listSeasonalOperations(targetId),
+      ]);
+      setSession(sess);
+      setPreparation(prep);
+      setVersions(verList);
+      setOperations(opsResp.operations);
+      setSessionLoadError("");
+
+      if (verList.length > 0) {
+        const highestAvailable = verList[verList.length - 1]!.version_number;
+        const latestNum =
+          sess.confirmed_evidence_version ?? highestAvailable;
+        const prevCandidate =
+          verList
+            .filter((v) => v.version_number < latestNum)
+            .slice(-1)[0]?.version_number ?? null;
+        if (highestAvailable > prevLatestRef.current) {
+          prevLatestRef.current = highestAvailable;
+          setSelectedVersionNumber(latestNum);
+          setCompareVersionNumber(latestNum > 1 ? prevCandidate : null);
         } else {
-          setActiveTab("input");
+          setSelectedVersionNumber((prev) =>
+            prev && verList.some((v) => v.version_number === prev)
+              ? prev
+              : latestNum,
+          );
+          if (verList.length >= 2) {
+            setCompareVersionNumber((prev) =>
+              prev && verList.some((v) => v.version_number === prev)
+                ? prev
+                : prevCandidate,
+            );
+          }
         }
+      } else {
+        prevLatestRef.current = 0;
+        setSelectedVersionNumber(null);
+        setCompareVersionNumber(null);
       }
     } catch (err: unknown) {
-      setRun(null);
-      if (err instanceof SeasonalApiError && err.status === 410) {
-        setRunGoneMessage(err.detail);
-      } else {
-        setRunError(err instanceof Error ? err.message : String(err));
-      }
+      setSessionLoadError(err instanceof Error ? err.message : String(err));
     }
   }, []);
 
   useEffect(() => {
-    if (!runIdFromPath) {
-      setRun(null);
-      setRunError("");
-      setRunGoneMessage("");
+    prevLatestRef.current = 0;
+    if (!sessionIdFromPath) {
+      setSession(null);
+      setPreparation(null);
+      setVersions([]);
+      setOperations([]);
+      setSelectedVersionNumber(null);
+      setCompareVersionNumber(null);
+      setSelectedVersionRecord(null);
+      setCompareVersionRecord(null);
+      setSessionLoadError("");
       return;
     }
     setPendingMapCount(0);
     setConfirmChecked(false);
     setActionError("");
-    setActionMessage("");
-    void loadRun(runIdFromPath, false);
-  }, [runIdFromPath, loadRun]);
+    setActionNotice("");
+    void loadPreparationState(sessionIdFromPath);
+  }, [sessionIdFromPath, loadPreparationState]);
 
-  // Poll every 5s while an operation is active
+  // Poll while map preparation / feedback / freeze operation is active (before HitlSessionView takes over)
   useEffect(() => {
-    if (!run) return;
-    const isRunning =
-      Boolean(run.active) ||
-      run.status === "queued" ||
-      run.status === "running";
-    if (!isRunning) return;
+    if (!sessionIdFromPath || !session || session.evidence_version_id) return;
+    if (!session.active_operation_id && session.status !== "preparing") return;
     const timer = window.setInterval(() => {
-      void loadRun(run.id, true);
-    }, 5000);
+      void loadPreparationState(sessionIdFromPath);
+    }, 1000);
     return () => window.clearInterval(timer);
-  }, [run, loadRun]);
+  }, [sessionIdFromPath, session, loadPreparationState]);
 
-  // Load input manifest when maps exist
+  // Load selected & compare EvidenceVersionRecord bodies
   useEffect(() => {
-    if (!run || run.maps.length === 0) {
-      setInputManifest(null);
+    if (!sessionIdFromPath || !selectedVersionNumber) {
+      setSelectedVersionRecord(null);
       return;
     }
     const controller = new AbortController();
-    getSeasonalInputManifest(run.id, controller.signal)
-      .then((manifest) => setInputManifest(manifest))
-      .catch(() => setInputManifest(null));
-    return () => controller.abort();
-  }, [run?.id, run?.maps.length, run?.revision]);
-
-  // Keep selectedVersionId pointed to current_evidence when new versions arrive
-  useEffect(() => {
-    if (!run || run.versions.length === 0) {
-      setSelectedVersionId("");
-      setCompareVersionId("");
-      setSelectedEvidence(null);
-      setCompareEvidence(null);
-      return;
-    }
-    const target =
-      run.current_evidence || run.versions[run.versions.length - 1].id;
-    setSelectedVersionId((prev) =>
-      prev && run.versions.some((v) => v.id === prev) ? prev : target,
-    );
-    if (run.versions.length >= 2) {
-      const idx = run.versions.findIndex((v) => v.id === target);
-      const prevVer = idx > 0 ? run.versions[idx - 1].id : "";
-      setCompareVersionId((prev) =>
-        prev && run.versions.some((v) => v.id === prev) ? prev : prevVer,
-      );
-    } else {
-      setCompareVersionId("");
-    }
-  }, [run?.id, run?.current_evidence, run?.versions.length]);
-
-  // Fetch selected & comparison evidence JSON
-  useEffect(() => {
-    if (!run || !selectedVersionId) {
-      setSelectedEvidence(null);
-      return;
-    }
-    const controller = new AbortController();
-    setEvidenceLoading(true);
-    getSeasonalVersion(run.id, selectedVersionId, controller.signal)
-      .then((doc) => {
-        setSelectedEvidence(doc);
-        setSelectedMapIdx(0);
-      })
-      .catch(() => setSelectedEvidence(null))
+    setLoadingVersion(true);
+    getSeasonalEvidenceVersion(
+      sessionIdFromPath,
+      selectedVersionNumber,
+      controller.signal,
+    )
+      .then((rec) => setSelectedVersionRecord(rec))
+      .catch(() => setSelectedVersionRecord(null))
       .finally(() => {
-        if (!controller.signal.aborted) setEvidenceLoading(false);
+        if (!controller.signal.aborted) setLoadingVersion(false);
       });
     return () => controller.abort();
-  }, [run?.id, selectedVersionId]);
+  }, [sessionIdFromPath, selectedVersionNumber]);
 
   useEffect(() => {
-    if (!run || !compareVersionId || compareVersionId === selectedVersionId) {
-      setCompareEvidence(null);
+    if (
+      !sessionIdFromPath ||
+      !compareVersionNumber ||
+      compareVersionNumber === selectedVersionNumber
+    ) {
+      setCompareVersionRecord(null);
       return;
     }
     const controller = new AbortController();
-    getSeasonalVersion(run.id, compareVersionId, controller.signal)
-      .then((doc) => setCompareEvidence(doc))
-      .catch(() => setCompareEvidence(null));
+    getSeasonalEvidenceVersion(
+      sessionIdFromPath,
+      compareVersionNumber,
+      controller.signal,
+    )
+      .then((rec) => setCompareVersionRecord(rec))
+      .catch(() => setCompareVersionRecord(null));
     return () => controller.abort();
-  }, [run?.id, compareVersionId, selectedVersionId]);
-
-  const ops = useMemo(
-    () => orderedOperations(run?.operations),
-    [run?.operations],
-  );
-
-  // Automatically load operation detail for latest completed report operation
-  useEffect(() => {
-    if (!run) return;
-    const completedOps = ops.filter(
-      (o) => o.status === "completed" && o.output && !operationDetails[o.id],
-    );
-    for (const op of completedOps) {
-      void getSeasonalOperationDetail(run.id, op.id)
-        .then((detail) =>
-          setOperationDetails((prev) => ({ ...prev, [op.id]: detail })),
-        )
-        .catch(() => undefined);
-    }
-  }, [run, ops, operationDetails]);
+  }, [sessionIdFromPath, compareVersionNumber, selectedVersionNumber]);
 
   const selectedNewRegion = useMemo(
     () => info?.regions.find((r) => r.region_id === newRegionId) ?? null,
@@ -316,49 +680,52 @@ export default function SeasonalWorkspace({
     previewCalendar.length > 0 &&
     previewCalendar.every((s) => s.mode === "excluded");
 
-  const activeRunRegion = useMemo(
-    () => info?.regions.find((r) => r.region_id === run?.region_id) ?? null,
-    [info, run?.region_id],
+  const activeSessionChecklist = useMemo(
+    () => (session ? checklist(session.calendar ?? []) : []),
+    [session],
   );
-  const activeCalendar = useMemo(
+
+  const filteredSessions = useMemo(
     () =>
-      inputManifest?.calendar ??
-      (run ? calendarFor(activeRunRegion, run.report_date) : []),
-    [inputManifest, activeRunRegion, run],
+      savedSessions.filter((row) => {
+        if (filterRegion && row.region_id !== filterRegion) return false;
+        if (filterDate && row.report_date !== filterDate) return false;
+        if (filterStatus && row.status !== filterStatus) return false;
+        return true;
+      }),
+    [savedSessions, filterRegion, filterDate, filterStatus],
   );
-  const activeChecklist = useMemo(
-    () => checklist(activeCalendar),
-    [activeCalendar],
+
+  const orderedOps = useMemo(
+    () => orderedOperations(operations),
+    [operations],
+  );
+  const diagnostics = useMemo(
+    () => seasonalLlmDiagnostics(orderedOps),
+    [orderedOps],
+  );
+  const latestFailedOp = useMemo(() => {
+    const latest = operations[0];
+    return latest && ["failed", "uncertain"].includes(latest.status)
+      ? latest
+      : null;
+  }, [operations]);
+  const failedOp = latestFailedOp;
+  const activeOp = useMemo(
+    () =>
+      session?.active_operation_id
+        ? (operations.find(
+            (op) => op.operation_id === session.active_operation_id,
+          ) ?? null)
+        : null,
+    [operations, session?.active_operation_id],
   );
 
-  const versionChanges = useMemo(() => {
-    if (!compareEvidence || !selectedEvidence) return null;
-    return evidenceDiff(compareEvidence, selectedEvidence);
-  }, [compareEvidence, selectedEvidence]);
-
-  const latestReportDetail = useMemo(() => {
-    for (let i = ops.length - 1; i >= 0; i -= 1) {
-      const op = ops[i];
-      const detail = operationDetails[op.id];
-      if (
-        op.phase === "report" &&
-        op.status === "completed" &&
-        detail?.output?.report
-      ) {
-        return detail;
-      }
-    }
-    return null;
-  }, [ops, operationDetails]);
-
-  const diagnostics = useMemo(() => seasonalLlmDiagnostics(ops), [ops]);
-  const latestOp = ops.length > 0 ? ops[ops.length - 1] : null;
-
-  async function handleCreateAnalysis(e: React.FormEvent) {
+  async function handleCreateSession(e: React.FormEvent) {
     e.preventDefault();
     setCreateError("");
     if (!newRegionId) {
-      setCreateError("Select a region explicitly before creating an analysis.");
+      setCreateError("Select a region explicitly before creating a session.");
       return;
     }
     if (allPreviewExcluded) {
@@ -369,16 +736,13 @@ export default function SeasonalWorkspace({
     }
     setCreating(true);
     try {
-      const created = await createSeasonalRun({
+      const created = await createSeasonalSession({
+        request_id: requestId(),
         region_id: newRegionId,
         report_date: newReportDate,
         notes: newNotes,
-        request_id: randomRequestId("create"),
       });
-      setRun(created);
-      setActiveTab("input");
-      onNavigate(`/seasonal-outlook/runs/${created.id}`);
-      void refreshHistory();
+      onNavigate(`/seasonal-outlook/sessions/${created.session_id}`);
     } catch (err: unknown) {
       setCreateError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -386,25 +750,21 @@ export default function SeasonalWorkspace({
     }
   }
 
-  async function triggerAction(
-    action: "extract" | "feedback" | "confirm" | "retry",
-    extraBody: Record<string, unknown> = {},
-  ) {
-    if (!run) return;
+  async function handleStartExtraction() {
+    if (!session || !sessionIdFromPath) return;
     setActionBusy(true);
     setActionError("");
-    setActionMessage("");
+    setActionNotice("");
     try {
-      const updated = await runSeasonalAction(run.id, action, {
-        request_id: randomRequestId(action),
-        expected_revision: run.revision,
-        ...extraBody,
+      await startSeasonalExtraction(sessionIdFromPath, {
+        request_id: requestId(),
+        expected_session_revision: session.revision,
+        timeout_seconds: timeoutBudget,
       });
-      setRun(updated);
-      if (action === "feedback") setFeedbackComments("");
-      if (action === "confirm") setConfirmChecked(false);
-      setActionMessage(`Phase '${action}' queued.`);
-      void refreshHistory();
+      setActionNotice(
+        "Map extraction started (extraction → visual review → refinement)…",
+      );
+      await loadPreparationState(sessionIdFromPath);
     } catch (err: unknown) {
       setActionError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -412,54 +772,166 @@ export default function SeasonalWorkspace({
     }
   }
 
-  async function handleDownloadArtifact(
-    artifactName: string,
-    isInputPackage = false,
-  ) {
-    if (!run) return;
+  async function handleSubmitFeedback() {
+    if (!session || !sessionIdFromPath || !feedbackComments.trim()) return;
+    setActionBusy(true);
     setActionError("");
+    setActionNotice("");
     try {
-      const link = isInputPackage
-        ? await getSeasonalInputPackageLink(run.id)
-        : await getSeasonalDownloadLink(run.id, artifactName);
-      const href = resolveDownloadHref(link.url);
-      const anchor = document.createElement("a");
-      anchor.href = href;
-      anchor.download = artifactName;
-      anchor.target = "_blank";
-      anchor.rel = "noopener noreferrer";
-      anchor.click();
+      const latestVer = session.latest_evidence_version;
+      await submitSeasonalEvidenceFeedback(sessionIdFromPath, {
+        request_id: requestId(),
+        expected_session_revision: session.revision,
+        version_number: latestVer,
+        comments: feedbackComments.trim(),
+        timeout_seconds: timeoutBudget,
+      });
+      setFeedbackComments("");
+      setConfirmChecked(false);
+      setActionNotice(
+        `Revising map evidence V${latestVer} with analyst feedback…`,
+      );
+      await loadPreparationState(sessionIdFromPath);
     } catch (err: unknown) {
       setActionError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setActionBusy(false);
     }
   }
 
-  const currentMapEvidence =
-    selectedEvidence?.maps[selectedMapIdx] ?? selectedEvidence?.maps[0] ?? null;
+  async function handleConfirmEvidence() {
+    if (!session || !sessionIdFromPath || !confirmChecked) return;
+    setActionBusy(true);
+    setActionError("");
+    setActionNotice("");
+    try {
+      await confirmSeasonalEvidence(sessionIdFromPath, {
+        request_id: requestId(),
+        expected_session_revision: session.revision,
+        version_number: session.latest_evidence_version,
+        confirmed: true,
+      });
+      setConfirmChecked(false);
+      setActionNotice("Freezing confirmed map evidence manifest…");
+      await loadPreparationState(sessionIdFromPath);
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setActionBusy(false);
+    }
+  }
 
-  return (
-    <div className="stack">
-      {infoError && (
-        <p role="alert">
-          Seasonal Outlook service info unavailable: {infoError}
-        </p>
-      )}
-      {info && !info.enabled && (
-        <div className="warning-box" role="status">
-          <strong>Seasonal processing is not enabled in this runtime.</strong>{" "}
-          {info.configuration_errors?.length
-            ? info.configuration_errors.join("; ")
-            : "History and saved downloads remain accessible when storage is configured."}
-        </div>
-      )}
+  async function handleRetryPreparationOp() {
+    if (!session || !sessionIdFromPath || !failedOp) return;
+    setActionBusy(true);
+    setActionError("");
+    setActionNotice("");
+    try {
+      await retrySeasonalOperation(sessionIdFromPath, failedOp.operation_id, {
+        request_id: requestId(),
+        expected_session_revision: session.revision,
+        expected_operation_attempt: failedOp.attempt,
+        timeout_seconds: timeoutBudget,
+      });
+      setActionNotice("Retrying map preparation operation…");
+      await loadPreparationState(sessionIdFromPath);
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setActionBusy(false);
+    }
+  }
 
-      {!runIdFromPath && (
+  // Stage 3: Frozen EvidenceManifest -> Shared <HitlSessionView /> prose review & 3-format export!
+  if (sessionIdFromPath && session?.evidence_version_id) {
+    return (
+      <HitlSessionView
+        sessionId={sessionIdFromPath}
+        client={seasonalWorkspaceClient}
+        startDraftPath="/drafting/start"
+        isFullReview={() => true}
+        supportsContinuePreparation={false}
+        supportsSliceContinue={false}
+        preparationHeaderTitle="Preparing seasonal outlook workspace"
+        draftingCardMessage="Executing the 3-stage scientific prose chain (draft → report review → redraft) strictly from confirmed map evidence, or applying your requested AI rewrite."
+        coverageCaption="Map metadata"
+        figureAltFallback="forecast map"
+        chartsTabLabel="Forecast maps"
+        sourcesTabLabel="Map signals"
+        reportBlockingReasonOverrides={SEASONAL_BLOCKING_REASONS}
+        exportFormats={SEASONAL_EXPORT_FORMATS}
+        retryTimeoutOptions={TIMEOUT_OPTIONS}
+        renderSessionMeta={(liveSess) =>
+          liveSess ? (
+            <p>
+              <strong>{liveSess.region_label}</strong> · Cutoff{" "}
+              {liveSess.report_date} ({liveSess.report_month}) · Confirmed map
+              evidence{" "}
+              <span className="badge badge-ready">
+                V{liveSess.confirmed_evidence_version ?? "—"}
+              </span>
+            </p>
+          ) : null
+        }
+        headerExtras={(liveSess) => (
+          <details className="panel stack" style={{ marginBottom: 16 }}>
+            <summary>
+              <strong>
+                Map Evidence History &amp; Provenance (V1–V
+                {liveSess?.latest_evidence_version ?? versions.length} ·
+                confirmed V{liveSess?.confirmed_evidence_version ?? "—"})
+              </strong>
+            </summary>
+            <div style={{ marginTop: 12 }}>
+              <EvidenceVersionsInspector
+                sessionId={sessionIdFromPath}
+                versions={versions}
+                stagedMaps={preparation?.staged_maps ?? []}
+                figures={preparation?.figures ?? []}
+                inputPackageArtifact={
+                  liveSess?.input_package_artifact ??
+                  session.input_package_artifact
+                }
+                selectedVersionNumber={selectedVersionNumber}
+                onSelectVersionNumber={setSelectedVersionNumber}
+                compareVersionNumber={compareVersionNumber}
+                onSelectCompareVersionNumber={setCompareVersionNumber}
+                selectedRecord={selectedVersionRecord}
+                compareRecord={compareVersionRecord}
+                loadingVersion={loadingVersion}
+              />
+            </div>
+          </details>
+        )}
+        onDirtyChange={onDirtyChange}
+      />
+    );
+  }
+
+  // Stage 1: Setup & Saved Sessions View
+  if (!sessionIdFromPath) {
+    return (
+      <div className="stack">
+        {infoError && (
+          <p role="alert">
+            Seasonal Outlook service info unavailable: {infoError}
+          </p>
+        )}
+        {info && !info.enabled && (
+          <div className="warning-box" role="status">
+            <strong>Seasonal processing is not enabled in this runtime.</strong>{" "}
+            {info.configuration_errors?.length
+              ? info.configuration_errors.join("; ")
+              : "Saved sessions remain accessible when storage is configured."}
+          </div>
+        )}
+
         <div className="form-grid">
           <section className="panel stack" aria-label="New seasonal analysis">
             <h2>Prepare new Seasonal Outlook</h2>
             <form
               className="stack"
-              onSubmit={(e) => void handleCreateAnalysis(e)}
+              onSubmit={(e) => void handleCreateSession(e)}
             >
               <div className="field">
                 <label htmlFor="seasonal-region">
@@ -559,19 +1031,22 @@ export default function SeasonalWorkspace({
                     Boolean(info && !info.enabled)
                   }
                 >
-                  {creating ? "Creating package…" : "Create analysis package"}
+                  {creating ? "Creating session…" : "Create analysis package"}
                 </button>
               </div>
             </form>
           </section>
 
-          <section className="panel stack" aria-label="Shared seasonal history">
+          <section
+            className="panel stack"
+            aria-label="Saved seasonal outlook sessions"
+          >
             <div className="panel-heading">
-              <h2>Shared analysis history</h2>
+              <h2>Saved seasonal sessions</h2>
               <button
                 type="button"
-                disabled={historyLoading}
-                onClick={() => void refreshHistory()}
+                disabled={sessionsLoading}
+                onClick={() => void refreshSavedSessions(null)}
               >
                 Refresh
               </button>
@@ -610,21 +1085,25 @@ export default function SeasonalWorkspace({
                   onChange={(e) => setFilterStatus(e.target.value)}
                 >
                   <option value="">All statuses</option>
+                  <option value="configuring">configuring</option>
                   <option value="preparing">preparing</option>
-                  <option value="queued">queued</option>
-                  <option value="running">running</option>
+                  <option value="awaiting_evidence_review">
+                    awaiting_evidence_review
+                  </option>
+                  <option value="ready_for_drafting">ready_for_drafting</option>
+                  <option value="drafting">drafting</option>
                   <option value="awaiting_review">awaiting_review</option>
+                  <option value="review_complete">review_complete</option>
                   <option value="completed">completed</option>
-                  <option value="failed">failed</option>
-                  <option value="interrupted">interrupted</option>
+                  <option value="operation_failed">operation_failed</option>
                 </select>
               </div>
             </div>
 
-            {historyError && <p className="field-hint">{historyError}</p>}
+            {sessionsError && <p className="field-hint">{sessionsError}</p>}
 
-            {historyRows.length === 0 ? (
-              <p>No saved seasonal analyses match the current filters.</p>
+            {filteredSessions.length === 0 ? (
+              <p>No saved seasonal sessions match the current filters.</p>
             ) : (
               <div className="data-table-wrap">
                 <table className="data-table">
@@ -637,22 +1116,24 @@ export default function SeasonalWorkspace({
                     </tr>
                   </thead>
                   <tbody>
-                    {historyRows.map((row) => (
-                      <tr key={row.id}>
-                        <td>{row.region || row.region_id}</td>
+                    {filteredSessions.map((row) => (
+                      <tr key={row.session_id}>
+                        <td>{row.region_label || row.region_id}</td>
                         <td>{row.report_date}</td>
                         <td>
                           <span className={statusBadgeClass(row.status)}>
-                            {row.status}
+                            {row.status.replaceAll("_", " ")}
                           </span>
                         </td>
                         <td>
                           <a
-                            href={`/seasonal-outlook/runs/${row.id}`}
+                            href={`/seasonal-outlook/sessions/${row.session_id}`}
                             className="button-link"
                             onClick={(e) => {
                               e.preventDefault();
-                              onNavigate(`/seasonal-outlook/runs/${row.id}`);
+                              onNavigate(
+                                `/seasonal-outlook/sessions/${row.session_id}`,
+                              );
                             }}
                           >
                             Open
@@ -665,817 +1146,378 @@ export default function SeasonalWorkspace({
               </div>
             )}
 
-            {hasMoreHistory && historyRows.length > 0 && (
+            {sessionsCursor && (
               <div className="actions">
                 <button
                   type="button"
-                  disabled={historyLoading}
-                  onClick={() =>
-                    void refreshHistory(
-                      historyRows[historyRows.length - 1].created_at,
-                    )
-                  }
+                  disabled={sessionsLoading}
+                  onClick={() => void refreshSavedSessions(sessionsCursor)}
                 >
-                  Load older analyses
+                  Load older sessions
                 </button>
               </div>
             )}
           </section>
         </div>
-      )}
+      </div>
+    );
+  }
 
-      {runIdFromPath && (
-        <div className="actions">
-          <a
-            href="/seasonal-outlook"
-            className="button-link"
-            onClick={(e) => {
-              e.preventDefault();
-              onNavigate("/seasonal-outlook");
-            }}
-          >
-            ← Back to New Analysis &amp; Shared History
-          </a>
-          {run && (
-            <button type="button" onClick={() => void loadRun(run.id, true)}>
-              Refresh analysis
-            </button>
-          )}
-        </div>
-      )}
+  // Stage 2: Map Upload & Iterative Map Evidence Review Gate (`so-preparation-v1`)
+  const stagedMaps = preparation?.staged_maps ?? [];
+  const completedStages =
+    (activeOp ?? latestFailedOp)?.completed_stages ??
+    preparation?.completed_stages ??
+    [];
+  const isPrepRunning =
+    Boolean(session?.active_operation_id) || session?.status === "preparing";
+  const isViewingLatestVersion =
+    session !== null &&
+    selectedVersionNumber === session.latest_evidence_version;
 
-      {runGoneMessage && (
-        <section className="panel warning-box" role="alert">
-          <h3>Legacy Seasonal Outlook run</h3>
-          <p>{runGoneMessage}</p>
+  return (
+    <div className="stack">
+      {sessionLoadError && <p role="alert">{sessionLoadError}</p>}
+
+      {!session && !sessionLoadError && (
+        <section className="panel">
+          <p role="status">Loading Seasonal Outlook session…</p>
         </section>
       )}
 
-      {runError && <p role="alert">{runError}</p>}
-
-      {run && (
+      {session && (
         <>
           <section
             className="panel stack"
-            aria-label="Seasonal analysis header"
+            aria-label="Seasonal session preparation header"
           >
             <div className="panel-heading">
               <div>
-                <h2>
-                  {run.region} · {run.report_date}
-                </h2>
+                <h2>{session.report_title}</h2>
                 <small>
-                  Run ID: <code>{run.id}</code> · Revision {run.revision}
+                  {session.region_label} · Cutoff {session.report_date} ·
+                  Session <code>{session.session_id.slice(0, 8)}</code> ·
+                  Revision {session.revision}
                 </small>
               </div>
-              <span className={statusBadgeClass(run.status)}>{run.status}</span>
+              <span className={statusBadgeClass(session.status)}>
+                {session.status.replaceAll("_", " ")}
+              </span>
             </div>
 
-            {(run.active ||
-              run.status === "queued" ||
-              run.status === "running") && (
-              <div className="notice" role="status">
-                <strong>Background phase in progress:</strong>{" "}
-                {run.active && run.operations[run.active]
-                  ? `${run.operations[run.active].phase} (${run.operations[run.active].status} · completed stages: ${run.operations[run.active].completed.join(", ") || "starting"})`
-                  : run.status}{" "}
-                — polling automatically every 5 seconds.
-              </div>
-            )}
-
-            {actionMessage && (
+            {actionNotice && (
               <p role="status" className="notice">
-                {actionMessage}
+                {actionNotice}
               </p>
             )}
             {actionError && <p role="alert">{actionError}</p>}
 
-            <div
-              className="tab-bar"
-              role="tablist"
-              aria-label="Seasonal workflow stages"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "input"}
-                onClick={() => setActiveTab("input")}
-              >
-                1. Input package ({run.maps.length} maps)
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "evidence"}
-                onClick={() => setActiveTab("evidence")}
-              >
-                2. Evidence and analyst review ({run.versions.length} versions)
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === "report"}
-                onClick={() => setActiveTab("report")}
-              >
-                3. Report and downloads
-              </button>
-            </div>
+            {(isPrepRunning ||
+              session.latest_evidence_version > 0 ||
+              session.status === "operation_failed") && (
+              <div className="prep-card stack">
+                <div className="prep-header">
+                  <strong>
+                    Map Evidence Preparation (so-preparation-v1)
+                  </strong>
+                  <span>
+                    {isPrepRunning
+                      ? `Running (${activeOp?.active_stage ?? "processing"})…`
+                      : session.status === "awaiting_evidence_review"
+                        ? `Paused for analyst review · V${session.latest_evidence_version}`
+                        : session.status.replaceAll("_", " ")}
+                  </span>
+                </div>
+                <ol className="prep-stepper" aria-label="Map extraction stages">
+                  {[
+                    { id: "extraction", label: "Map extraction" },
+                    { id: "review", label: "Visual review" },
+                    { id: "refinement", label: "Evidence refinement" },
+                  ].map((st, idx) => {
+                    const done =
+                      completedStages.includes(st.id) ||
+                      session.latest_evidence_version >= 2;
+                    const active =
+                      isPrepRunning && activeOp?.active_stage === st.id;
+                    const state = done ? "done" : active ? "active" : "pending";
+                    return (
+                      <li
+                        key={st.id}
+                        className={`prep-step prep-step-${state}`}
+                      >
+                        <span className="prep-step-indicator">
+                          {done ? "✓" : idx + 1}
+                        </span>
+                        <span className="prep-step-label">{st.label}</span>
+                      </li>
+                    );
+                  })}
+                  {(session.latest_evidence_version >= 3 ||
+                    activeOp?.kind === "evidence_feedback") && (
+                    <li
+                      className={`prep-step prep-step-${
+                        activeOp?.kind === "evidence_feedback" && isPrepRunning
+                          ? "active"
+                          : "done"
+                      }`}
+                    >
+                      <span className="prep-step-indicator">
+                        {activeOp?.kind === "evidence_feedback" && isPrepRunning
+                          ? "…"
+                          : "✓"}
+                      </span>
+                      <span className="prep-step-label">
+                        Analyst feedback (V{session.latest_evidence_version})
+                      </span>
+                    </li>
+                  )}
+                </ol>
+              </div>
+            )}
+
+            {session.status === "operation_failed" && failedOp && (
+              <div className="warning-box stack" role="alert">
+                <strong>
+                  {failedOp.status === "uncertain"
+                    ? `Map preparation outcome uncertain (${failedOp.failure_class ?? "external_outcome_unknown"})`
+                    : `Map preparation failed (${failedOp.failure_class ?? "error"})`}
+                </strong>
+                <p>
+                  {modelFailureMessage(failedOp) ||
+                    failedOp.error_message ||
+                    "An operation failed while processing forecast maps. Saved maps and completed stage receipts are retained."}
+                  {failedOp.status === "uncertain"
+                    ? " External outcome is uncertain; retrying reuses completed stage receipts without repeating finished stages."
+                    : ""}
+                </p>
+                <div className="actions">
+                  <label>
+                    Timeout budget{" "}
+                    <select
+                      aria-label="Preparation retry timeout"
+                      value={timeoutBudget}
+                      disabled={actionBusy}
+                      onChange={(e) => setTimeoutBudget(Number(e.target.value))}
+                    >
+                      {TIMEOUT_OPTIONS.map((sec) => (
+                        <option key={sec} value={sec}>
+                          {sec}s
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={actionBusy}
+                    onClick={() => void handleRetryPreparationOp()}
+                  >
+                    Retry failed operation
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
 
-          {activeTab === "input" && (
-            <div className="stack">
-              {run.status === "preparing" && (
-                <MapUploadPanel
-                  run={run}
-                  limits={info?.limits}
-                  expectedChecklist={activeChecklist}
-                  onRunUpdated={(updated) => setRun(updated)}
-                  onPendingCountChange={setPendingMapCount}
-                />
-              )}
+          {session.status === "configuring" && (
+            <>
+              <MapUploadPanel
+                sessionId={session.session_id}
+                reportDate={session.report_date}
+                stagedMaps={stagedMaps}
+                limits={resolveLimits(info)}
+                expectedChecklist={activeSessionChecklist}
+                onPreparationUpdated={(updated) => setPreparation(updated)}
+                onPendingCountChange={setPendingMapCount}
+              />
 
               <section
                 className="panel stack"
-                aria-label="Input package details"
+                aria-label="Start map evidence extraction"
               >
-                <div className="panel-heading">
-                  <h3>Saved package maps &amp; calendar</h3>
-                  {run.input_artifact && (
+                <h3>Start multimodal map extraction</h3>
+                <p className="field-hint">
+                  Runs the 3-stage scientific vision pipeline (
+                  <code>extraction → review → refinement</code>) and pauses at
+                  the Map Evidence Review Gate so you can inspect, revise, and
+                  confirm extracted signals before report drafting.
+                </p>
+                {pendingMapCount > 0 && (
+                  <p className="notice">
+                    Save or clear {pendingMapCount} pending map file(s) above
+                    before starting extraction.
+                  </p>
+                )}
+                <div className="actions">
+                  <label>
+                    Timeout budget{" "}
+                    <select
+                      aria-label="Extraction timeout budget"
+                      value={timeoutBudget}
+                      disabled={actionBusy}
+                      onChange={(e) => setTimeoutBudget(Number(e.target.value))}
+                    >
+                      {TIMEOUT_OPTIONS.map((sec) => (
+                        <option key={sec} value={sec}>
+                          {sec}s
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={
+                      actionBusy ||
+                      pendingMapCount > 0 ||
+                      stagedMaps.length === 0
+                    }
+                    onClick={() => void handleStartExtraction()}
+                  >
+                    Start evidence extraction
+                  </button>
+                </div>
+              </section>
+            </>
+          )}
+
+          {versions.length > 0 && (
+            <section
+              className="panel stack"
+              aria-label="Map evidence inspector"
+            >
+              <EvidenceVersionsInspector
+                sessionId={session.session_id}
+                versions={versions}
+                stagedMaps={stagedMaps}
+                figures={preparation?.figures ?? []}
+                inputPackageArtifact={session.input_package_artifact}
+                selectedVersionNumber={selectedVersionNumber}
+                onSelectVersionNumber={setSelectedVersionNumber}
+                compareVersionNumber={compareVersionNumber}
+                onSelectCompareVersionNumber={setCompareVersionNumber}
+                selectedRecord={selectedVersionRecord}
+                compareRecord={compareVersionRecord}
+                loadingVersion={loadingVersion}
+              />
+            </section>
+          )}
+
+          {session.status === "awaiting_evidence_review" &&
+            !session.active_operation_id && (
+              <div className="form-grid">
+                <section
+                  className="panel stack"
+                  aria-label="Request map evidence revision"
+                >
+                  <h3>Revise extracted map evidence (optional)</h3>
+                  <p className="field-hint">
+                    Submit free-text analyst comments to re-inspect the uploaded
+                    forecast maps and publish a new evidence version (V
+                    {session.latest_evidence_version + 1}). Prose drafting
+                    stages remain strictly isolated from raw map comments.
+                  </p>
+                  <div className="field">
+                    <label htmlFor="seasonal-feedback-comments">
+                      Request evidence revision (analyst comments)
+                    </label>
+                    <textarea
+                      id="seasonal-feedback-comments"
+                      value={feedbackComments}
+                      maxLength={20000}
+                      disabled={actionBusy}
+                      placeholder="Describe corrections to legend classes, geographic signal boundaries, magnitudes, or missed anomalies…"
+                      onChange={(e) => setFeedbackComments(e.target.value)}
+                    />
+                  </div>
+                  <div className="actions">
+                    <label>
+                      Timeout{" "}
+                      <select
+                        aria-label="Feedback timeout budget"
+                        value={timeoutBudget}
+                        disabled={actionBusy}
+                        onChange={(e) =>
+                          setTimeoutBudget(Number(e.target.value))
+                        }
+                      >
+                        {TIMEOUT_OPTIONS.map((sec) => (
+                          <option key={sec} value={sec}>
+                            {sec}s
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                     <button
                       type="button"
-                      onClick={() =>
-                        void handleDownloadArtifact("input-package.zip", true)
-                      }
+                      disabled={actionBusy || !feedbackComments.trim()}
+                      onClick={() => void handleSubmitFeedback()}
                     >
-                      Download input-package.zip
+                      Revise evidence
                     </button>
-                  )}
-                </div>
+                  </div>
+                </section>
 
-                {run.notes && (
-                  <p>
-                    <strong>Analyst notes:</strong> {run.notes}
+                <section
+                  className="panel stack"
+                  aria-label="Confirm map evidence and freeze workspace"
+                >
+                  <h3>Confirm map evidence (V{session.latest_evidence_version})</h3>
+                  <p className="field-hint">
+                    Confirming V{session.latest_evidence_version} permanently
+                    freezes the session&apos;s immutable{" "}
+                    <code>EvidenceManifest</code>, binds every readable signal
+                    to an inline <code>[S1..Sn]</code> citation pill, and opens
+                    the HITL 2.0 rich-text report drafting workspace.
                   </p>
-                )}
-
-                {inputManifest?.limitations &&
-                  inputManifest.limitations.length > 0 && (
-                    <div className="warning-box">
-                      <strong>Package checklist &amp; scope notes:</strong>
-                      <ul>
-                        {inputManifest.limitations.map((lim, i) => (
-                          <li key={i}>{lim}</li>
-                        ))}
-                      </ul>
+                  {preparation && !preparation.draft_eligible && (
+                    <div className="warning-box" role="alert">
+                      {preparation.draft_ineligibility_reason ||
+                        "Current map evidence is not eligible for report drafting (ensure at least one readable map signal and eligible season)."}
                     </div>
                   )}
-
-                {run.maps.length === 0 ? (
-                  <p>
-                    No forecast maps saved yet. Upload at least one map above.
-                  </p>
-                ) : (
-                  <div className="data-table-wrap">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>Figure</th>
-                          <th>Filename</th>
-                          <th>Product</th>
-                          <th>Declared issue date</th>
-                          <th>Note</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {run.maps.map((m, idx) => (
-                          <tr key={`${m.object.sha256}-${idx}`}>
-                            <td>Figure {idx + 1}</td>
-                            <td>{m.name}</td>
-                            <td>{PRODUCTS[m.product] || m.product}</td>
-                            <td>{m.issue_date || "—"}</td>
-                            <td>{m.note || "—"}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {run.status === "preparing" && (
+                  {!isViewingLatestVersion && (
+                    <p className="notice">
+                      Switch the inspector above to the latest version (V
+                      {session.latest_evidence_version}) before confirming.
+                    </p>
+                  )}
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={confirmChecked}
+                      disabled={
+                        actionBusy ||
+                        !isViewingLatestVersion ||
+                        Boolean(preparation && !preparation.draft_eligible)
+                      }
+                      onChange={(e) => setConfirmChecked(e.target.checked)}
+                    />{" "}
+                    I confirm that evidence version V
+                    {session.latest_evidence_version} accurately reflects the
+                    uploaded forecast maps and is ready to freeze for report
+                    drafting.
+                  </label>
                   <div className="actions">
                     <button
                       type="button"
                       className="primary"
                       disabled={
                         actionBusy ||
-                        run.maps.length === 0 ||
-                        pendingMapCount > 0 ||
-                        Boolean(run.active)
+                        !confirmChecked ||
+                        !isViewingLatestVersion ||
+                        Boolean(preparation && !preparation.draft_eligible)
                       }
-                      onClick={() => void triggerAction("extract")}
+                      onClick={() => void handleConfirmEvidence()}
                     >
-                      {actionBusy
-                        ? "Starting extraction…"
-                        : "Start evidence extraction"}
+                      Confirm evidence and freeze workspace
                     </button>
-                    {pendingMapCount > 0 && (
-                      <span className="field-hint">
-                        Save or clear your {pendingMapCount} pending map(s)
-                        before starting extraction.
-                      </span>
-                    )}
                   </div>
-                )}
-              </section>
-            </div>
-          )}
-
-          {activeTab === "evidence" && (
-            <div className="stack">
-              {run.versions.length === 0 ? (
-                <section className="panel">
-                  <p>
-                    No extracted evidence versions are available yet. Start
-                    extraction from the Input package tab and wait for the
-                    extraction phase to complete.
-                  </p>
                 </section>
-              ) : (
-                <>
-                  <section
-                    className="panel stack"
-                    aria-label="Evidence version controls"
-                  >
-                    <div className="form-grid">
-                      <div className="field">
-                        <label htmlFor="seasonal-version-select">
-                          Inspecting evidence version
-                        </label>
-                        <select
-                          id="seasonal-version-select"
-                          value={selectedVersionId}
-                          onChange={(e) => setSelectedVersionId(e.target.value)}
-                        >
-                          {run.versions.map((v, idx) => (
-                            <option key={v.id} value={v.id}>
-                              v{idx + 1} · {v.stage} ({v.id.slice(0, 12)})
-                              {v.id === run.current_evidence ? " — latest" : ""}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+              </div>
+            )}
 
-                      {run.versions.length > 1 && (
-                        <div className="field">
-                          <label htmlFor="seasonal-compare-select">
-                            Compare mechanically against
-                          </label>
-                          <select
-                            id="seasonal-compare-select"
-                            value={compareVersionId}
-                            onChange={(e) =>
-                              setCompareVersionId(e.target.value)
-                            }
-                          >
-                            <option value="">— No comparison —</option>
-                            {run.versions
-                              .filter((v) => v.id !== selectedVersionId)
-                              .map((v, idx) => (
-                                <option key={v.id} value={v.id}>
-                                  v{idx + 1} · {v.stage} ({v.id.slice(0, 12)})
-                                </option>
-                              ))}
-                          </select>
-                        </div>
-                      )}
-
-                      {selectedEvidence && selectedEvidence.maps.length > 0 && (
-                        <div className="field">
-                          <label htmlFor="seasonal-figure-select">
-                            Map figure
-                          </label>
-                          <select
-                            id="seasonal-figure-select"
-                            value={selectedMapIdx}
-                            onChange={(e) =>
-                              setSelectedMapIdx(Number(e.target.value))
-                            }
-                          >
-                            {selectedEvidence.maps.map((m, idx) => (
-                              <option key={m.figure_id} value={idx}>
-                                Figure {idx + 1}:{" "}
-                                {run.maps[idx]?.name || m.figure_id}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
-                    </div>
-
-                    {versionChanges && (
-                      <details open={versionChanges.length > 0}>
-                        <summary>
-                          <strong>
-                            Mechanical version diff ({versionChanges.length}{" "}
-                            change{versionChanges.length === 1 ? "" : "s"})
-                          </strong>
-                        </summary>
-                        {versionChanges.length === 0 ? (
-                          <p>No differences between the selected versions.</p>
-                        ) : (
-                          <div className="data-table-wrap">
-                            <table className="data-table">
-                              <thead>
-                                <tr>
-                                  <th>Figure</th>
-                                  <th>Target</th>
-                                  <th>Field / Signal</th>
-                                  <th>Before</th>
-                                  <th>After</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {versionChanges.map((ch, i) => (
-                                  <tr key={i}>
-                                    <td>{ch.figure_id}</td>
-                                    <td>{ch.target}</td>
-                                    <td>
-                                      {ch.target === "metadata"
-                                        ? ch.field
-                                        : `${ch.evidence_id} (${ch.action})`}
-                                    </td>
-                                    <td>
-                                      <code>{JSON.stringify(ch.before)}</code>
-                                    </td>
-                                    <td>
-                                      <code>{JSON.stringify(ch.after)}</code>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        )}
-                      </details>
-                    )}
-                  </section>
-
-                  {evidenceLoading && (
-                    <p role="status">Loading structured evidence…</p>
-                  )}
-
-                  {currentMapEvidence && (
-                    <section
-                      className="panel split-inspector"
-                      aria-label="Side-by-side map and evidence inspector"
-                    >
-                      <div className="stack">
-                        <h3>
-                          Figure {selectedMapIdx + 1}:{" "}
-                          {run.maps[selectedMapIdx]?.name ||
-                            currentMapEvidence.figure_id}
-                        </h3>
-                        <div className="map-frame">
-                          <img
-                            src={seasonalMapImageUrl(run.id, selectedMapIdx)}
-                            alt={
-                              currentMapEvidence.title_as_read ||
-                              `Forecast map ${selectedMapIdx + 1}`
-                            }
-                          />
-                        </div>
-                        <div className="signal-card stack">
-                          <h4>Extracted map metadata</h4>
-                          <p>
-                            <strong>Title as read:</strong>{" "}
-                            {currentMapEvidence.title_as_read}
-                          </p>
-                          <p>
-                            <strong>Product / Variable / Metric:</strong>{" "}
-                            {currentMapEvidence.product_kind} ·{" "}
-                            {currentMapEvidence.variable} ·{" "}
-                            {currentMapEvidence.metric} (
-                            {currentMapEvidence.units})
-                          </p>
-                          <p>
-                            <strong>Valid period:</strong>{" "}
-                            {currentMapEvidence.period_as_read} (
-                            {currentMapEvidence.valid_start} to{" "}
-                            {currentMapEvidence.valid_end}) · Issue:{" "}
-                            {currentMapEvidence.issue_date}
-                          </p>
-                          <p>
-                            <strong>Baseline &amp; Coverage:</strong>{" "}
-                            {currentMapEvidence.reference_baseline} ·{" "}
-                            {currentMapEvidence.geographic_coverage}
-                          </p>
-                          <p>
-                            <strong>Legend &amp; Readability:</strong>{" "}
-                            {currentMapEvidence.legend_as_read} (Readability:{" "}
-                            {currentMapEvidence.readability})
-                          </p>
-                          {currentMapEvidence.limitations.length > 0 && (
-                            <div className="warning-box">
-                              <strong>Map limitations:</strong>
-                              <ul>
-                                {currentMapEvidence.limitations.map((l, i) => (
-                                  <li key={i}>{l}</li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="stack">
-                        <h3>
-                          Extracted signals ({currentMapEvidence.signals.length}
-                          )
-                        </h3>
-                        <div className="signal-scroll">
-                          {currentMapEvidence.signals.length === 0 ? (
-                            <p>
-                              No regional signals extracted for this figure.
-                            </p>
-                          ) : (
-                            currentMapEvidence.signals.map((sig) => (
-                              <div
-                                key={sig.evidence_id}
-                                className="signal-card"
-                              >
-                                <div className="panel-heading">
-                                  <strong>
-                                    <code>{sig.evidence_id}</code> ·{" "}
-                                    {sig.geography}
-                                  </strong>
-                                  <span className="badge badge-muted">
-                                    {sig.confidence}
-                                  </span>
-                                </div>
-                                <p>
-                                  <strong>Signal:</strong> {sig.signal} —{" "}
-                                  {sig.magnitude_as_read} (Legend:{" "}
-                                  {sig.legend_class})
-                                </p>
-                                <p className="field-hint">
-                                  Location in figure: {sig.location_in_figure}
-                                </p>
-                                {sig.limitations.length > 0 && (
-                                  <ul>
-                                    {sig.limitations.map((l, idx) => (
-                                      <li key={idx}>{l}</li>
-                                    ))}
-                                  </ul>
-                                )}
-                              </div>
-                            ))
-                          )}
-                        </div>
-                      </div>
-                    </section>
-                  )}
-
-                  {selectedVersionId === run.current_evidence &&
-                    !run.active && (
-                      <section
-                        className="panel stack"
-                        aria-label="Analyst review actions"
-                      >
-                        <h3>Analyst review decision</h3>
-                        {(run.status === "awaiting_review" ||
-                          run.status === "completed") && (
-                          <div className="stack">
-                            <div className="field">
-                              <label htmlFor="seasonal-feedback-text">
-                                Request evidence revision (analyst comments)
-                              </label>
-                              <textarea
-                                id="seasonal-feedback-text"
-                                value={feedbackComments}
-                                maxLength={20000}
-                                placeholder="Describe misread legend classes, missing sub-regions, or date corrections…"
-                                onChange={(e) =>
-                                  setFeedbackComments(e.target.value)
-                                }
-                              />
-                            </div>
-                            <div className="actions">
-                              <button
-                                type="button"
-                                disabled={
-                                  actionBusy || !feedbackComments.trim()
-                                }
-                                onClick={() =>
-                                  void triggerAction("feedback", {
-                                    version_id: run.current_evidence,
-                                    comments: feedbackComments,
-                                  })
-                                }
-                              >
-                                Revise evidence
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
-                        {run.status === "awaiting_review" && (
-                          <div
-                            className="stack"
-                            style={{
-                              borderTop: "1px solid #d3deda",
-                              paddingTop: 14,
-                            }}
-                          >
-                            <label className="checkbox-inline">
-                              <input
-                                type="checkbox"
-                                checked={confirmChecked}
-                                onChange={(e) =>
-                                  setConfirmChecked(e.target.checked)
-                                }
-                              />
-                              I confirm that evidence version{" "}
-                              <code>{run.current_evidence.slice(0, 12)}</code>{" "}
-                              is verified for report drafting.
-                            </label>
-                            <div className="actions">
-                              <button
-                                type="button"
-                                className="primary"
-                                disabled={actionBusy || !confirmChecked}
-                                onClick={() =>
-                                  void triggerAction("confirm", {
-                                    version_id: run.current_evidence,
-                                    confirmed: true,
-                                  })
-                                }
-                              >
-                                Confirm evidence and draft report
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </section>
-                    )}
-                </>
-              )}
-            </div>
-          )}
-
-          {activeTab === "report" && (
-            <div className="stack">
-              <section
-                className="panel delivery-card stack"
-                aria-label="Seasonal exports"
-              >
-                <h3>Seasonal Outlook deliverables</h3>
-                {run.confirmation ? (
-                  <p>
-                    Confirmed evidence version:{" "}
-                    <code>{run.confirmation.version_id}</code> (SHA-256{" "}
-                    <code>
-                      {run.confirmation.evidence_sha256.slice(0, 16)}…
-                    </code>
-                    )
-                  </p>
-                ) : (
-                  <p>
-                    Confirm the latest extracted evidence version in Tab 2 to
-                    generate the Seasonal Outlook report and exports.
-                  </p>
-                )}
-
-                {Object.keys(run.artifacts ?? {}).length > 0 && (
-                  <div className="actions">
-                    {run.artifacts["report.docx"] && (
-                      <button
-                        type="button"
-                        className="primary"
-                        onClick={() =>
-                          void handleDownloadArtifact("report.docx")
-                        }
-                      >
-                        Download report (.docx)
-                      </button>
-                    )}
-                    {run.artifacts["report-with-maps.docx"] && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleDownloadArtifact("report-with-maps.docx")
-                        }
-                      >
-                        Download report with maps (.docx)
-                      </button>
-                    )}
-                    {run.artifacts["artifacts.zip"] && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleDownloadArtifact("artifacts.zip")
-                        }
-                      >
-                        Download audit package (.zip)
-                      </button>
-                    )}
-                    {run.input_artifact && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleDownloadArtifact("input-package.zip", true)
-                        }
-                      >
-                        Download input-package.zip
-                      </button>
-                    )}
-                  </div>
-                )}
-              </section>
-
-              {latestReportDetail?.output?.report && (
-                <section
-                  className="panel stack"
-                  aria-label="Seasonal report preview"
-                >
-                  <h3>{latestReportDetail.output.report.headline}</h3>
-                  {latestReportDetail.output.report.paragraphs.map((p) => (
-                    <div key={p.block_id} className="signal-card">
-                      <p>{p.text}</p>
-                      <small>
-                        Block <code>{p.block_id}</code> · Evidence IDs:{" "}
-                        <code>{p.evidence_ids.join(", ")}</code>
-                      </small>
-                    </div>
-                  ))}
-                  {latestReportDetail.output.report.limitations.length > 0 && (
-                    <div className="warning-box">
-                      <strong>Limitations:</strong>
-                      <ul>
-                        {latestReportDetail.output.report.limitations.map(
-                          (lim, idx) => (
-                            <li key={idx}>{lim}</li>
-                          ),
-                        )}
-                      </ul>
-                    </div>
-                  )}
-                </section>
-              )}
-            </div>
-          )}
-
-          <details className="panel">
-            <summary>
-              <strong>
-                Operations, review decisions &amp; LLM diagnostics ({ops.length}{" "}
-                operation{ops.length === 1 ? "" : "s"})
-              </strong>
-            </summary>
-            <div className="stack" style={{ marginTop: 14 }}>
-              {latestOp &&
-                (latestOp.status === "failed" ||
-                  latestOp.status === "interrupted") &&
-                !run.active && (
-                  <div className="warning-box stack">
-                    <div>
-                      <strong>
-                        Latest phase ({latestOp.phase}) {latestOp.status}:
-                      </strong>{" "}
-                      {latestOp.error || "Retry available."}
-                    </div>
-                    <div className="actions">
-                      <label htmlFor="seasonal-retry-timeout">
-                        Per-call timeout:
-                      </label>
-                      <select
-                        id="seasonal-retry-timeout"
-                        value={retryTimeout}
-                        onChange={(e) =>
-                          setRetryTimeout(
-                            Number(e.target.value) as 600 | 1200 | 1800,
-                          )
-                        }
-                      >
-                        <option value={600}>600 seconds (default)</option>
-                        <option value={1200}>1200 seconds</option>
-                        <option value={1800}>1800 seconds</option>
-                      </select>
-                      <button
-                        type="button"
-                        className="primary"
-                        disabled={actionBusy}
-                        onClick={() =>
-                          void triggerAction("retry", {
-                            operation_id: latestOp.id,
-                            timeout: retryTimeout,
-                          })
-                        }
-                      >
-                        Retry {latestOp.phase} phase
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-              {ops.length > 0 && (
-                <div className="data-table-wrap">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Operation</th>
-                        <th>Phase</th>
-                        <th>Status</th>
-                        <th>Completed stages</th>
-                        <th>Timeout</th>
-                        <th>Inspect</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {ops.map((op) => (
-                        <tr key={op.id}>
-                          <td>
-                            <code>{op.id.slice(0, 10)}</code>
-                          </td>
-                          <td>{op.phase}</td>
-                          <td>
-                            <span className={statusBadgeClass(op.status)}>
-                              {op.status}
-                            </span>
-                          </td>
-                          <td>
-                            {op.completed.join(", ") || "—"} /{" "}
-                            {op.stages.join(", ")}
-                          </td>
-                          <td>{op.timeout}s</td>
-                          <td>
-                            {op.output && !operationDetails[op.id] ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void getSeasonalOperationDetail(
-                                    run.id,
-                                    op.id,
-                                  ).then((d) =>
-                                    setOperationDetails((prev) => ({
-                                      ...prev,
-                                      [op.id]: d,
-                                    })),
-                                  )
-                                }
-                              >
-                                Load decisions
-                              </button>
-                            ) : operationDetails[op.id] ? (
-                              <span>Loaded</span>
-                            ) : (
-                              <span>—</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-
-              {Object.values(operationDetails).map((detail) => {
-                const out = detail.output;
-                if (!out) return null;
-                const hasResolutions =
-                  Boolean(out.issue_resolutions) ||
-                  Boolean(out.feedback_resolutions) ||
-                  Boolean(out.review) ||
-                  Boolean(out.draft_review);
-                if (!hasResolutions) return null;
-                return (
-                  <details key={detail.operation.id} className="signal-card">
-                    <summary>
-                      Review &amp; resolution audit · {detail.operation.phase} (
-                      <code>{detail.operation.id.slice(0, 10)}</code>)
-                    </summary>
-                    <pre style={{ overflowX: "auto", fontSize: 12 }}>
-                      {JSON.stringify(
-                        {
-                          analyst_comments: out.analyst_comments,
-                          review: out.review,
-                          issue_resolutions: out.issue_resolutions,
-                          feedback_resolutions: out.feedback_resolutions,
-                          draft_review: out.draft_review,
-                        },
-                        null,
-                        2,
-                      )}
-                    </pre>
-                  </details>
-                );
-              })}
-
-              <LlmDiagnosticsPanel
-                diagnostics={diagnostics}
-                live={Boolean(run.active)}
-              />
-            </div>
-          </details>
+          {diagnostics && <LlmDiagnosticsPanel diagnostics={diagnostics} />}
         </>
       )}
     </div>

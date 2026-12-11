@@ -15,7 +15,7 @@ def test_optional_mfi_preserves_host(mode):
     app = assembled_host(env, build_packaged_app)
     with TestClient(app) as client:
         assert client.get("/health").json() == {"status": "healthy"}
-        assert client.get("/seasonal-outlook/info").status_code == 200
+        assert client.get("/seasonal-outlook/info").status_code == 410
         assert client.get("/api/v1/mfi/sessions").status_code == 503
         assert client.post("/mfi-drafter/generate-from-csv").status_code == 410
 

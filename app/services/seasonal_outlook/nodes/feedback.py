@@ -32,3 +32,73 @@ def accept(state, response, namespace):
     result['evidence'] = evidence
     result['allocations'] = allocations
     return result
+
+
+def feedback_node(deps, context, state):
+    from app.shared.persistence.records import require, update
+
+    from ..artifacts_io import put_json_artifact
+    from ..preparation_service import (
+        publish_immutable_evidence_version,
+        run_cached_or_live_vision_stage,
+    )
+
+    ev_state = deps.repository.read('evidence_state', context.session_id) or {}
+    sess = deps.repository.read('sessions', context.session_id) or {}
+    fb_round = int(ev_state.get('feedback_round', 1))
+    comments = str(ev_state.get('pending_comments') or '')
+    next_version = max(3, int(sess.get('latest_evidence_version', 2)) + 1)
+
+    payload = run_cached_or_live_vision_stage(
+        deps,
+        context,
+        stage=STAGE,
+        round_key=f'fb{fb_round}',
+        namespace=f'v{next_version}',
+        request_builder=request,
+        accept_fn=accept,
+        extract_receipt_payload=lambda accepted: {
+            'evidence': accepted['evidence'],
+            'feedback_resolutions': accepted['feedback_resolutions'],
+            'allocations': accepted['allocations'],
+            'analyst_comments': comments,
+            'version_number': next_version,
+        },
+    )
+    bundle = payload['evidence']
+    target_version = int(payload.get('version_number', next_version))
+    bundle_ref = put_json_artifact(deps.artifacts, bundle)
+
+    def _publish_vk(tx, _op, _session):
+        publish_immutable_evidence_version(
+            tx,
+            deps,
+            session_id=str(context.session_id),
+            version_number=target_version,
+            stage=STAGE,
+            bundle=bundle,
+            bundle_ref=bundle_ref,
+            analyst_comments=comments,
+            feedback_resolutions=payload.get('feedback_resolutions', []),
+            allocations=payload.get('allocations', []),
+        )
+        cur_ev_state = require(tx, 'evidence_state', context.session_id)
+        update(
+            tx,
+            'evidence_state',
+            context.session_id,
+            cur_ev_state,
+            latest_version=target_version,
+            pending_action=None,
+            pending_operation_id=None,
+            pending_comments=None,
+            pending_version=None,
+        )
+
+    context.publish(_publish_vk)
+    return {
+        'session_id': str(context.session_id),
+        'latest_version': target_version,
+        'decision': None,
+        'resume': None,
+    }

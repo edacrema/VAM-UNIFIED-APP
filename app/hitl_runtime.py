@@ -7,7 +7,7 @@ application and worker processes keep inert import guarantees.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from app.shared.context.articles.models import SearchPolicy
@@ -36,7 +36,7 @@ class HitlServiceSpec:
     checkpoint_policy: CheckpointPolicy
     namespaces: tuple[str, ...]
     model_profiles: Mapping[str, str]
-    source_policy: SearchPolicy
+    source_policy: SearchPolicy | None
     build_runtime: Callable[..., Any]
     build_handlers: Callable[[Any], dict]
     create_http_service: Callable[[Any, str, str | None], Any]
@@ -46,6 +46,11 @@ class HitlServiceSpec:
     flush_path_prefixes: tuple[str, ...]
     flush_excluded_suffixes: tuple[str, ...] = ()
     allowed_http_methods: tuple[str, ...] = ("GET", "POST", "PUT")
+    model_profile_defaults: Mapping[str, Any] = field(default_factory=dict)
+    default_lease_seconds: int = 300
+    delivery_budget_seconds: int = 280
+    host_timeout_seconds: int = 295
+    task_dispatch_deadline_seconds: int = 300
     build_queue: Callable[[Any], Any] | None = None
     build_delivery: Callable[[Any, Any, dict], Any] | None = None
     build_reconciler: Callable[[Any, Any], Any] | None = None
@@ -56,11 +61,24 @@ class HitlServiceSpec:
         validate_env_prefix(self.env_prefix)
         if not self.api_prefix.startswith("/") or self.api_prefix == "/":
             raise ValueError(f"Invalid HITL service api_prefix: {self.api_prefix!r}")
+        if (
+            self.default_lease_seconds <= 0
+            or self.delivery_budget_seconds <= 0
+            or not (295 <= self.host_timeout_seconds <= 1795)
+            or not (15 <= self.task_dispatch_deadline_seconds <= 1800)
+            or self.delivery_budget_seconds >= self.host_timeout_seconds
+            or (self.task_dispatch_deadline_seconds - self.host_timeout_seconds < 5)
+        ):
+            raise ValueError("Invalid HITL service lease, delivery, or host timeout envelope")
 
     def create_queue(self, repository):
         if self.build_queue is not None:
             return self.build_queue(repository)
-        return HitlOperationQueue(repository, logger_name=self.worker_logger_name)
+        return HitlOperationQueue(
+            repository,
+            logger_name=self.worker_logger_name,
+            default_lease_seconds=self.default_lease_seconds,
+        )
 
     def create_delivery(self, runtime, outbox, handlers):
         if self.build_delivery is not None:
@@ -72,6 +90,8 @@ class HitlServiceSpec:
             queue=self.create_queue(runtime.repository),
             service_id=self.service_id,
             logger_name=self.execution_logger_name,
+            default_lease_seconds=self.default_lease_seconds,
+            delivery_budget_seconds=self.delivery_budget_seconds,
         )
 
     def create_reconciler(self, delivery, transport):
@@ -130,6 +150,29 @@ def _build_mb_runtime(**kwargs: Any):
     if "fx_fallback" not in resolved:
         resolved["fx_fallback"] = TradingEconomicsFxAdapter()
     return MarketBulletinRuntime(**resolved)
+
+
+def _create_so_http(runtime, runtime_mode: str, frontend_origin: str | None):
+    from app.services.seasonal_outlook.http import (
+        SeasonalHttpConfig,
+        create_seasonal_outlook_app,
+    )
+
+    return create_seasonal_outlook_app(
+        runtime, SeasonalHttpConfig(runtime_mode, frontend_origin)
+    )
+
+
+def _mount_so_http(host, service) -> None:
+    from app.services.seasonal_outlook.http import mount_seasonal_outlook
+
+    mount_seasonal_outlook(host, service)
+
+
+def _build_so_runtime(**kwargs: Any):
+    from app.services.seasonal_outlook.runtime import SeasonalRuntime
+
+    return SeasonalRuntime(**kwargs)
 
 
 MFI_NAMESPACES: tuple[str, ...] = (
@@ -225,6 +268,62 @@ def market_bulletin_service_spec() -> HitlServiceSpec:
     )
 
 
+def seasonal_outlook_service_spec() -> HitlServiceSpec:
+    from app.services.seasonal_outlook.model_contracts import (
+        DEFAULT_LEASE_SECONDS,
+        DELIVERY_BUDGET_SECONDS,
+        HOST_TIMEOUT_SECONDS,
+        MODEL_PROFILE_DEFAULTS,
+        MODEL_PROFILES,
+        TASK_DISPATCH_DEADLINE_SECONDS,
+    )
+    from app.services.seasonal_outlook.storage_policy import (
+        ARTIFACT_ID_PREFIX,
+        CHECKPOINT_POLICY,
+        SO_NAMESPACES,
+        STORAGE_POLICY,
+        STRUCTURED_SCHEMA_NAME,
+    )
+    from app.services.seasonal_outlook.worker import build_handlers
+
+    return HitlServiceSpec(
+        service_id="seasonal_outlook",
+        service_label="Seasonal Outlook",
+        unavailable_code="seasonal_outlook_unavailable",
+        unavailable_message="Seasonal Outlook HITL service is not available",
+        principal_scope_key="so_principal",
+        env_prefix="SO",
+        api_prefix="/seasonal-outlook",
+        artifact_id_prefix=ARTIFACT_ID_PREFIX,
+        schema_name=STRUCTURED_SCHEMA_NAME,
+        local_subdir="seasonal_outlook",
+        storage_policy=STORAGE_POLICY,
+        checkpoint_policy=CHECKPOINT_POLICY,
+        namespaces=SO_NAMESPACES,
+        model_profiles=MODEL_PROFILES,
+        model_profile_defaults=MODEL_PROFILE_DEFAULTS,
+        source_policy=None,
+        default_lease_seconds=DEFAULT_LEASE_SECONDS,
+        delivery_budget_seconds=DELIVERY_BUDGET_SECONDS,
+        host_timeout_seconds=HOST_TIMEOUT_SECONDS,
+        task_dispatch_deadline_seconds=TASK_DISPATCH_DEADLINE_SECONDS,
+        build_runtime=_build_so_runtime,
+        build_handlers=build_handlers,
+        create_http_service=_create_so_http,
+        mount_http_service=_mount_so_http,
+        state_attr="so_http",
+        gateway_attr="so_gateway",
+        flush_path_prefixes=(
+            "/seasonal-outlook/sessions",
+            "/api/v1/seasonal-outlook/sessions",
+        ),
+        flush_excluded_suffixes=("/maps",),
+        allowed_http_methods=("GET", "POST", "PUT", "DELETE"),
+        worker_logger_name="so.worker",
+        execution_logger_name="so.execution",
+    )
+
+
 _CUSTOM_SPECS: dict[str, HitlServiceSpec] = {}
 
 
@@ -236,6 +335,7 @@ def registered_hitl_specs() -> dict[str, HitlServiceSpec]:
     return {
         "mfi": mfi_service_spec(),
         "market_bulletin": market_bulletin_service_spec(),
+        "seasonal_outlook": seasonal_outlook_service_spec(),
         **_CUSTOM_SPECS,
     }
 
@@ -261,13 +361,19 @@ def compose_local_service(spec: HitlServiceSpec, settings: Settings):
         storage_policy=spec.storage_policy,
         source_policy=spec.source_policy,
         model_profiles=spec.model_profiles,
+        model_profile_defaults=spec.model_profile_defaults,
         checkpoint_policy=spec.checkpoint_policy,
         artifact_id_prefix=spec.artifact_id_prefix,
         env_prefix=spec.env_prefix,
         schema_name=spec.schema_name,
     )
     queue = spec.create_queue(infrastructure.repository)
-    executor = LocalExecutor(queue, queue.submit, logger_name=spec.worker_logger_name)
+    executor = LocalExecutor(
+        queue,
+        queue.submit,
+        logger_name=spec.worker_logger_name,
+        default_lease_seconds=spec.default_lease_seconds,
+    )
     runtime = spec.build_runtime(
         repository=infrastructure.repository,
         artifacts=infrastructure.artifacts,

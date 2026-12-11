@@ -3,7 +3,7 @@
 **Status:** Implemented (Price Bulletin Integrated Context + MFI Drafter 2.0 + Seasonal Outlook)  
 **Branch:** `main_hitl`  
 **Scope:** `app/shared/context/`, `app/services/market_monitor/`, `app/services/mfi_drafter/`, `app/services/seasonal_outlook/`, `app/services/price_cache/`, `app/shared/llm/`, and `app/shared/infrastructure/providers/`  
-**Runtime Context:** Currently deployed and tested on **GCP (Vertex AI / Gemini + Cloud SQL)**; target production environment is **AWS (Amazon Bedrock Converse + Amazon RDS PostgreSQL + Amazon ECS)**.
+**Runtime Context:** Currently deployed and tested on **GCP (Vertex AI / Gemini + Cloud SQL)**; target production environment is **AWS (Amazon Bedrock Converse + Amazon Bedrock Knowledge Base / S3 for ReliefWeb + Amazon RDS PostgreSQL + Amazon ECS)**.
 
 ---
 
@@ -125,16 +125,38 @@ flowchart LR
 
 Caching in `VAM-UNIFIED-APP` operates across **two distinct layers** with different lifecycles, data-governance rules, and cloud implementations.
 
-### 4.1 Layer 1 — Quantitative Price Data Cache (`app/services/price_cache/`)
+### 4.1 Layer 1 — Persistent Data Cache & External Article Storage Boundaries
+
+#### Quantitative Price Data Cache (`app/services/price_cache/`)
 
 - **What is cached:** WFP DataBridges monthly commodity prices, markets, commodities, units, currencies, and Country Office food-basket definitions.
 - **Storage engine:** Application-owned relational database configured via `PRICE_CACHE_BACKEND` (`sqlite` locally; `postgres` in cloud environments) and `PRICE_CACHE_DATABASE_URL` (`app/services/price_cache/config.py`).
   - **Current GCP runtime:** Google Cloud SQL for PostgreSQL + scheduled refresh worker (`app/services/price_cache/refresh_worker.py`).
   - **Target AWS production:** **Amazon RDS for PostgreSQL** (using the exact same `PRICE_CACHE_BACKEND=postgres` + `PRICE_CACHE_DATABASE_URL` configuration, zero SQL/migration changes) + **Amazon ECS Scheduled Task** (triggered via Amazon EventBridge) executing `refresh_worker.py` with PostgreSQL advisory/row refresh locking (`refresh_lock_timeout_minutes=30`, retaining `retain_versions=3` snapshots with drop-ratio safety checks).
-- **Why external ReliefWeb & Seerist articles are NOT cached across runs or users:**
-  1. **Commercial licensing & access control (Seerist):** Storing a shared cross-user cache of commercial Seerist articles increases redistribution/data-residency risk and conflicts with the strict per-run / per-session isolation rules in [source_metadata_boundary_and_seerist_protection.md](source_metadata_boundary_and_seerist_protection.md).
-  2. **Freshness & query specificity:** Country/date-window queries are small (`limit=8` per provider, 2–4 bounded HTTP calls taking ~1–3s total) and humanitarian/market reports change daily.
-  3. **Retention scope:** Price Bulletin keeps retrieved bodies in ephemeral in-memory graph state only (popped before `result` persistence); MFI HITL persists immutable session-scoped private artifacts strictly for durable HITL reproducibility (inaccessible via public endpoints).
+
+#### External Article Persistence — Strict Governance Split (Seerist vs. ReliefWeb)
+
+External context providers have fundamentally different licensing and data-residency boundaries and are therefore handled asymmetrically on target AWS production:
+
+- **Seerist Commercial Intelligence — Never Cached Cross-User / Never in Shared KB (GCP & AWS):**
+  - Per [source_metadata_boundary_and_seerist_protection.md](source_metadata_boundary_and_seerist_protection.md), commercial Seerist articles must **never** be ingested into a shared cross-user Amazon Bedrock Knowledge Base, shared S3 repository, or cross-run cache.
+  - Seerist remains **live per-run** on both GCP and AWS (`SeeristRetriever` → `api.platform.seerist.com`): Price Bulletin holds retrieved bodies in ephemeral in-memory graph state only (stripped before persisting/returning `result`); MFI HITL stores immutable session-scoped private artifacts strictly for durable HITL reproducibility (inaccessible via public endpoints).
+- **ReliefWeb Public Humanitarian Reports — Live API on GCP Today; AWS Bedrock Knowledge Base + S3 Repository in Target AWS Production:**
+  - **Current GCP runtime:** Both drafters query `api.reliefweb.int/v2/reports` live per run (`limit=8`, filtering on `country` and `date.created`, and normalizing `published_date` from `date.original or date.created`), which is lightweight (~1–3s total) and avoids maintaining a throwaway GCP index ahead of AWS migration.
+  - **Target AWS production (Bedrock Knowledge Base + S3):** Because ReliefWeb is open public humanitarian data, target AWS production may replace live per-run ReliefWeb API calls with a shared **Amazon S3 + Amazon Bedrock Knowledge Base** repository serving both Price Bulletin and MFI Drafter 2.0, subject to the following ingestion and retrieval contract:
+    1. **Text scope & empty-body (`metadata_only`) exclusion:** Store `fields.body` verbatim as cleaned plain text (full length, no pre-summarization, no ingestion-time truncation, no PDF download or extraction). **Exclude empty-body records from KB indexing:** if `fields.body` is empty after stripping HTML/whitespace (common on PDF-only infographics; optionally fall back to `fields.headline.summary` if non-empty), omit the report from the KB rather than indexing title-only entries. Both drafters prohibit citing `metadata_only` items, so skipping them prevents uncitable records from displacing text-bearing reports in top-K retrieval slots.
+    2. **Full-article / parent-document retrieval (mandatory — do not pass chunk fragments to drafters):** Both Price Bulletin and MFI Drafter 2.0 require **complete, unchunked article bodies** (`untrusted_article_text`, up to `8` ReliefWeb docs per run, whole-body `material_key` SHA-256 deduplication, full date/geographic framing, with Price Bulletin applying its `12,000`-char/doc + `120,000`-char water-filling pack cap at prompt-assembly time). Because default Bedrock KB vector chunking returns ~300-token excerpts, the AWS ReliefWeb retriever adapter must use **parent-document retrieval**: run Bedrock KB `Retrieve` (semantic/hybrid search filtered by `iso3` + `date_num`) to rank and select up to `8` distinct `doc_id`s, then load each selected report's **complete `fields.body` text from S3**. If Bedrock KB `NO_CHUNKING` is configured instead, S3 must remain the full-text source of truth and ingestion must guard against embedding-model token ceilings (e.g., Amazon Titan Text Embeddings v2's `8,192`-token limit) on occasional long web-only HTML reports.
+    3. **Metadata schema contract:**
+       - `doc_id` (string): ReliefWeb report ID.
+       - `title` (string): plain-text report title.
+       - `url` (string): canonical HTTP(S) `reliefweb.int` report URL.
+       - `source` (string): normalized multi-organization label from `fields.source` (`name` fallback `shortname`, deduplicated, joined with `", "`, fallback `"ReliefWeb"`, matching `reliefweb_source_label()` in [models.py](../app/shared/context/articles/models.py#L58-L70)).
+       - `date` (`YYYY-MM-DD` string) & `date_num` (`YYYYMMDD` integer): derived from `date.original` with fallback to `date.created`, used for drafter date-window filtering. Use `date.created` strictly as the **incremental ingestion watermark** so late-posted reports are never missed while preventing retroactively uploaded historical reports from polluting current bulletins (and matching displayed `published_date` + Seerist `publishedAt`). Optionally store `date_created` as audit metadata.
+       - `iso3` (uppercase ISO3 string list): **all** countries listed in `fields.country` (normalized to uppercase, e.g. `["COD", "BDI"]`), matching the live API `{"field": "country", "value": country}` filter so regional bulletins and cross-border shock reports (e.g., DRC–Burundi) are not dropped.
+       - `primary_iso3` (single uppercase ISO3 string) & `country_count` (integer): stored alongside `iso3` so drafters can prioritize primary-country reports and optionally filter out broad multi-region/global roundups (e.g., `country_count <= 10`–`15`).
+       - **ISO3 normalization edge case (`PSG` / `PSW` → `PSE`):** [countries.py](../app/shared/countries.py) uses WFP/DataBridges pseudo-ISO3 codes `"PSG"` (Gaza Strip) and `"PSW"` (West Bank), whereas ReliefWeb API returns lowercase `"pse"`. Normalize KB `iso3` / `primary_iso3` to uppercase ISO-3166-1 alpha-3 (`"PSE"`) and map `PSG`/`PSW` → `PSE` in the AWS ReliefWeb retriever adapter.
+       - `language` (optional string list from `fields.language[].code`, e.g., `["en"]`, `["fr"]`, `["es"]`): recommended for future language-aware ranking in multilingual (`en`/`fr`/`es`) Price Bulletins.
+    4. **Initial backfill & incremental sync:** Backfill **24 months** on initial load (covering Price Bulletin YoY/retrospective runs and MFI survey datasets collected 6–18+ months prior; dropping ~30–35% empty-body infographics keeps per-country volume compact), followed by idempotent incremental sync watermarked on `date.created` keyed by `doc_id`.
 
 ### 4.2 Layer 2 — LLM Prompt / Prefix Caching: Current GCP Runtime (`VertexProvider`)
 
@@ -186,8 +208,9 @@ A critical subtlety when migrating Market Monitor from `VertexProvider` to `Bedr
 
 ## 5. GCP-to-AWS Migration Checklist (Retrieval, Digestion & Caching)
 
-1. **No drafter-logic rewrite required:** ReliefWeb/Seerist retrievers, `source_context.py`, quantitative `trend_analyst`, post-narrative `highlights_drafter`, deterministic `[S#]` validators, and `en`/`fr`/`es` templates are 100% cloud-neutral.
-2. **Swap Layer 1 (`price_cache`):** Point `PRICE_CACHE_BACKEND=postgres` and `PRICE_CACHE_DATABASE_URL` to Amazon RDS PostgreSQL; schedule `refresh_worker.py` via Amazon ECS Scheduled Tasks / EventBridge.
-3. **Swap Layer 2 → Layer 3 (`LLMProvider`):** Wire Market Monitor's `LLMClient` provider seam (`app/shared/llm/`) to `BedrockConverseTransport` (already in `app/shared/infrastructure/providers/bedrock.py`), mapping `request.parts[0]` (`source_pack.prefix_block`) + `{"cachePoint": {"type": "default"}}` + `request.parts[1]` (`task_prompt`) with invariant `system`/output config for cross-node cache hits.
-4. **Enable Bedrock cache telemetry:** Capture `cacheReadInputTokens` and `cacheWriteInputTokens` in `BedrockConverseTransport.generate()` and verify hit rates across a multi-module Price Bulletin run and an MFI HITL drafting session in AWS staging.
-5. **Secrets & VPC egress:** Move `RELIEFWEB_APPNAME`, `SEERIST_API_KEY`, and `PRICE_CACHE_DATABASE_URL` to AWS Secrets Manager / Parameter Store, ensuring ECS task subnets allow outbound HTTPS to `api.reliefweb.int` and `api.platform.seerist.com` and VPC endpoint access to `bedrock-runtime.<region>.amazonaws.com`.
+1. **No drafter-logic rewrite required:** `source_context.py`, quantitative `trend_analyst`, post-narrative `highlights_drafter`, deterministic `[S#]` validators, MFI `EvidenceManifest` / HITL drafting flow, `SeeristRetriever`, and `en`/`fr`/`es` templates are 100% cloud-neutral.
+2. **Swap ReliefWeb retriever to AWS Bedrock Knowledge Base + S3 (keep Seerist live):** Implement an AWS ReliefWeb retriever adapter backed by the Section 4.1 Bedrock Knowledge Base + S3 repository using **parent-document retrieval** (rank top-8 distinct `doc_id`s via KB `Retrieve` filtered on `iso3` + `date_num`, fetch complete `fields.body` from S3, apply `PSG`/`PSW` → `PSE` mapping). Keep `SeeristRetriever` live per-run/per-session and never ingest Seerist data into the shared KB.
+3. **Swap Layer 1 (`price_cache`):** Point `PRICE_CACHE_BACKEND=postgres` and `PRICE_CACHE_DATABASE_URL` to Amazon RDS PostgreSQL; schedule `refresh_worker.py` via Amazon ECS Scheduled Tasks / EventBridge.
+4. **Swap Layer 2 → Layer 3 (`LLMProvider`):** Wire Market Monitor's `LLMClient` provider seam (`app/shared/llm/`) to `BedrockConverseTransport` (already in `app/shared/infrastructure/providers/bedrock.py`), mapping `request.parts[0]` (`source_pack.prefix_block`) + `{"cachePoint": {"type": "default"}}` + `request.parts[1]` (`task_prompt`) with invariant `system`/output config for cross-node cache hits.
+5. **Enable Bedrock cache telemetry:** Capture `cacheReadInputTokens` and `cacheWriteInputTokens` in `BedrockConverseTransport.generate()` and verify hit rates across a multi-module Price Bulletin run and an MFI HITL drafting session in AWS staging.
+6. **Secrets, IAM & VPC egress:** Move `SEERIST_API_KEY` and `PRICE_CACHE_DATABASE_URL` to AWS Secrets Manager / Parameter Store (and move `RELIEFWEB_APPNAME` to the scheduled AWS ReliefWeb ingestion job once switched to the KB). Ensure ECS drafter tasks allow outbound HTTPS to `api.platform.seerist.com` (and `api.reliefweb.int` if live fallback is retained), VPC endpoint access to `bedrock-runtime.<region>.amazonaws.com` and `bedrock-agent-runtime.<region>.amazonaws.com`, and read-only IAM access to the ReliefWeb Knowledge Base and S3 full-text bucket.

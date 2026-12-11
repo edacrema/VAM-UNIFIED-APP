@@ -1,14 +1,22 @@
 import { useRef, useState } from "react";
-import { uploadSeasonalMap } from "./api";
+import {
+  deleteSeasonalMap,
+  seasonalArtifactUrl,
+  uploadSeasonalMap,
+} from "./api";
 import {
   DEFAULT_LIMITS,
   PRODUCTS,
-  deterministicRequestId,
   sha256Hex,
   suggestedProduct,
   validatePendingMaps,
 } from "./seasonalHelpers";
-import type { PendingMapItem, SeasonalLimits, SeasonalRun } from "./types";
+import type {
+  AnalyticalPreparation,
+  PendingMapItem,
+  SeasonalLimits,
+  StagedMap,
+} from "./types";
 
 async function probeDimensions(file: File): Promise<{
   width: number | null;
@@ -33,16 +41,20 @@ async function probeDimensions(file: File): Promise<{
 }
 
 export default function MapUploadPanel({
-  run,
+  sessionId,
+  reportDate,
+  stagedMaps,
   limits,
   expectedChecklist,
-  onRunUpdated,
+  onPreparationUpdated,
   onPendingCountChange,
 }: {
-  run: SeasonalRun;
+  sessionId: string;
+  reportDate: string;
+  stagedMaps: StagedMap[];
   limits?: SeasonalLimits;
   expectedChecklist: string[];
-  onRunUpdated: (updated: SeasonalRun) => void;
+  onPreparationUpdated: (updated: AnalyticalPreparation) => void;
   onPendingCountChange: (count: number) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -54,15 +66,18 @@ export default function MapUploadPanel({
   const activeLimits = limits ?? DEFAULT_LIMITS;
   const validation = validatePendingMaps(
     pending,
-    run.maps,
-    run.report_date,
+    stagedMaps,
+    reportDate,
     activeLimits,
   );
 
-  function syncPending(next: PendingMapItem[]) {
+  function syncPending(
+    next: PendingMapItem[],
+    currentSaved: StagedMap[] = stagedMaps,
+  ) {
     setPending(next);
     const unsaved = next.filter(
-      (item) => !run.maps.some((m) => m.object.sha256 === item.sha256),
+      (item) => !currentSaved.some((m) => m.sha256 === item.sha256),
     );
     onPendingCountChange(unsaved.length);
   }
@@ -106,6 +121,20 @@ export default function MapUploadPanel({
     syncPending(pending.filter((item) => item.localId !== localId));
   }
 
+  async function handleDeleteSavedMap(figureId: string) {
+    setErrorMsg("");
+    setBusy(true);
+    try {
+      const updated = await deleteSeasonalMap(sessionId, figureId);
+      onPreparationUpdated(updated);
+      syncPending(pending, updated.staged_maps);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleSaveMaps() {
     setErrorMsg("");
     if (validation.errors.length > 0) {
@@ -118,32 +147,28 @@ export default function MapUploadPanel({
     }
 
     setBusy(true);
-    let latestRun = run;
+    let latestMaps = stagedMaps;
     try {
       for (let i = 0; i < validation.readyToUpload.length; i += 1) {
         const item = validation.readyToUpload[i];
         setUploadProgress(
           `Uploading map ${i + 1} of ${validation.readyToUpload.length}: ${item.file.name}…`,
         );
-        const requestId = await deterministicRequestId(
-          `upload:${latestRun.id}:${item.sha256}:${item.product}:${item.issueDate}:${item.note}`,
-        );
-        latestRun = await uploadSeasonalMap(latestRun.id, {
+        const updatedPrep = await uploadSeasonalMap(sessionId, {
           file: item.file,
           product: item.product,
-          issue_date: item.issueDate,
+          issue_date: item.issueDate || undefined,
           note: item.note,
-          request_id: requestId,
-          expected_revision: latestRun.revision,
         });
-        onRunUpdated(latestRun);
+        latestMaps = updatedPrep.staged_maps;
+        onPreparationUpdated(updatedPrep);
       }
       setUploadProgress("");
       setPending([]);
       onPendingCountChange(0);
     } catch (err: unknown) {
       setUploadProgress("");
-      const savedHashes = new Set(latestRun.maps.map((m) => m.object.sha256));
+      const savedHashes = new Set(latestMaps.map((m) => m.sha256));
       const remaining = pending.filter((p) => !savedHashes.has(p.sha256));
       setPending(remaining);
       onPendingCountChange(remaining.length);
@@ -158,7 +183,7 @@ export default function MapUploadPanel({
   }
 
   const coveredProducts = new Set([
-    ...run.maps.map((m) => m.product),
+    ...stagedMaps.map((m) => m.product),
     ...validation.readyToUpload.map((m) => m.product),
   ]);
 
@@ -167,7 +192,7 @@ export default function MapUploadPanel({
       <div className="panel-heading">
         <h3>Upload forecast maps</h3>
         <span className="badge badge-muted">
-          {run.maps.length} / {activeLimits.maps} saved
+          {stagedMaps.length} / {activeLimits.maps} saved
         </span>
       </div>
       <p className="field-hint">
@@ -216,12 +241,12 @@ export default function MapUploadPanel({
           {validation.skippedAlreadySaved.length > 0 && (
             <p className="notice">
               {validation.skippedAlreadySaved.length} file(s) already saved in
-              this package will be skipped automatically.
+              this session will be skipped automatically.
             </p>
           )}
           {pending.map((item) => {
-            const alreadySaved = run.maps.some(
-              (m) => m.object.sha256 === item.sha256,
+            const alreadySaved = stagedMaps.some(
+              (m) => m.sha256 === item.sha256,
             );
             return (
               <div key={item.localId} className="signal-card stack">
@@ -289,7 +314,7 @@ export default function MapUploadPanel({
                         <input
                           id={`issue-${item.localId}`}
                           type="date"
-                          max={run.report_date}
+                          max={reportDate}
                           value={item.issueDate}
                           disabled={busy}
                           onChange={(e) =>
@@ -303,9 +328,10 @@ export default function MapUploadPanel({
                         <label htmlFor={`note-${item.localId}`}>
                           Analyst note (optional)
                         </label>
-                        <input
+                        <textarea
                           id={`note-${item.localId}`}
-                          type="text"
+                          rows={2}
+                          maxLength={10000}
                           value={item.note}
                           disabled={busy}
                           placeholder="Context or caveat for this figure"
@@ -350,6 +376,44 @@ export default function MapUploadPanel({
               Clear selection
             </button>
           </div>
+        </div>
+      )}
+
+      {stagedMaps.length > 0 && (
+        <div className="stack">
+          <h4>Staged forecast maps ({stagedMaps.length})</h4>
+          {stagedMaps.map((m) => (
+            <div key={m.figure_id} className="signal-card stack">
+              <div className="panel-heading">
+                <div>
+                  <strong>
+                    #{m.map_index} · {m.filename}
+                  </strong>{" "}
+                  <small>
+                    ({(m.byte_length / 1024).toFixed(1)} KB · {m.width}×
+                    {m.height}px · {m.product_label}
+                    {m.issue_date ? ` · issued ${m.issue_date}` : ""})
+                  </small>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleDeleteSavedMap(m.figure_id)}
+                >
+                  Remove saved map
+                </button>
+              </div>
+              {m.note && <p className="field-hint">Note: {m.note}</p>}
+              <details>
+                <summary>Preview {m.filename}</summary>
+                <img
+                  alt={`${m.filename} (${m.product_label})`}
+                  src={seasonalArtifactUrl(sessionId, m.image.artifact_id)}
+                  style={{ maxWidth: "100%", maxHeight: 320, marginTop: 8 }}
+                />
+              </details>
+            </div>
+          ))}
         </div>
       )}
 

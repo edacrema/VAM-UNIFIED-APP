@@ -15,7 +15,7 @@ import {
   type PreparationProgressOptions,
   type PreparationSourceOutcomeLike,
 } from "./preparationProgress";
-import ReportPanel from "./ReportPanel";
+import ReportPanel, { type ExportFormatOption } from "./ReportPanel";
 import SectionEditor from "./SectionEditor";
 import {
   resolveSectionTransition,
@@ -35,6 +35,7 @@ export type DraftCommand = {
   expected_session_revision: number;
   max_units?: number;
   expected_operation_attempt?: number;
+  timeout_seconds?: number;
 };
 
 type DraftSubmission = {
@@ -141,7 +142,12 @@ export interface HitlSessionViewProps<TSchema extends HitlSessionViewSchema> {
   draftingCardMessage?: string;
   coverageCaption?: string;
   figureAltFallback?: string;
+  chartsTabLabel?: string;
+  sourcesTabLabel?: string;
   reportBlockingReasonOverrides?: Record<string, string>;
+  exportFormats?: ReadonlyArray<ExportFormatOption>;
+  headerExtras?: (session: TSchema["ReportSession"] | null) => ReactNode;
+  retryTimeoutOptions?: ReadonlyArray<number>;
   onDirtyChange?: (dirty: boolean) => void;
 }
 
@@ -158,7 +164,12 @@ export default function HitlSessionView<TSchema extends HitlSessionViewSchema>({
   draftingCardMessage,
   coverageCaption = "Assessment coverage",
   figureAltFallback = "assessment values",
+  chartsTabLabel,
+  sourcesTabLabel,
   reportBlockingReasonOverrides,
+  exportFormats,
+  headerExtras,
+  retryTimeoutOptions,
   onDirtyChange,
 }: HitlSessionViewProps<TSchema>) {
   const [session, setSession] = useState<TSchema["ReportSession"] | null>(null);
@@ -830,7 +841,13 @@ export default function HitlSessionView<TSchema extends HitlSessionViewSchema>({
                 <span key={p.provider} className="source-outcome-pill">
                   <strong>{p.displayName}:</strong>{" "}
                   {p.status.replaceAll("_", " ")} · {p.articleCount}{" "}
-                  {p.articleCount === 1 ? "article" : "articles"}
+                  {p.provider === "seasonal_map"
+                    ? p.articleCount === 1
+                      ? "signal"
+                      : "signals"
+                    : p.articleCount === 1
+                      ? "article"
+                      : "articles"}
                   {p.diagnosticCode ? ` (${p.diagnosticCode})` : ""}
                 </span>
               ))}
@@ -858,7 +875,13 @@ export default function HitlSessionView<TSchema extends HitlSessionViewSchema>({
                   <span key={p.provider} className="source-outcome-pill">
                     <strong>{p.displayName}:</strong>{" "}
                     {p.status.replaceAll("_", " ")} · {p.articleCount}{" "}
-                    {p.articleCount === 1 ? "article" : "articles"}
+                    {p.provider === "seasonal_map"
+                      ? p.articleCount === 1
+                        ? "signal"
+                        : "signals"
+                      : p.articleCount === 1
+                        ? "article"
+                        : "articles"}
                     {p.diagnosticCode ? ` (${p.diagnosticCode})` : ""}
                   </span>
                 ))}
@@ -873,6 +896,7 @@ export default function HitlSessionView<TSchema extends HitlSessionViewSchema>({
           </div>
         </details>
       )}
+      {headerExtras?.(session)}
       {session?.limitations
         .filter(
           (l) =>
@@ -972,6 +996,7 @@ export default function HitlSessionView<TSchema extends HitlSessionViewSchema>({
             kind === "draft" ? startDraft(path, body) : acceptAction(path, body)
           }
           busy={busy}
+          retryTimeoutOptions={retryTimeoutOptions}
         />
       )}
       {session?.evidence_version_id && (
@@ -983,6 +1008,7 @@ export default function HitlSessionView<TSchema extends HitlSessionViewSchema>({
           artifactUrl={client.artifactUrl}
           read={client.read}
           blockingReasonOverrides={reportBlockingReasonOverrides}
+          exportFormats={exportFormats}
           onAction={(path, body) => {
             const rel = path.startsWith(baseSessionPath)
               ? path.slice(baseSessionPath.length)
@@ -1228,6 +1254,8 @@ export default function HitlSessionView<TSchema extends HitlSessionViewSchema>({
           onSource={setSelectedSource}
           coverageCaption={coverageCaption}
           figureAltFallback={figureAltFallback}
+          chartsTabLabel={chartsTabLabel}
+          sourcesTabLabel={sourcesTabLabel}
         />
       </div>
     </>
@@ -1239,14 +1267,19 @@ function FailureRecovery<TSchema extends HitlSessionViewSchema>({
   client,
   onRetry,
   busy,
+  retryTimeoutOptions,
 }: {
   session: TSchema["ReportSession"];
   client: HitlWorkspaceClient<TSchema>;
   onRetry: (path: string, body: DraftCommand, kind: string) => void;
   busy: boolean;
+  retryTimeoutOptions?: ReadonlyArray<number>;
 }) {
   const [failed, setFailed] = useState<HitlSessionOperationLike | null>(null);
   const [failureReadError, setFailureReadError] = useState("");
+  const [retryTimeout, setRetryTimeout] = useState<number | undefined>(
+    retryTimeoutOptions?.[0],
+  );
   useEffect(() => {
     let alive = true;
     async function restoreFailure() {
@@ -1295,22 +1328,42 @@ function FailureRecovery<TSchema extends HitlSessionViewSchema>({
           : ""}
       </p>
       {failed && (
-        <button
-          disabled={busy}
-          onClick={() =>
-            void onRetry(
-              "/operations/" + failed.operation_id + "/retry",
-              {
-                request_id: requestId(),
-                expected_session_revision: session.revision,
-                expected_operation_attempt: failed.attempt,
-              },
-              failed.kind,
-            )
-          }
-        >
-          Retry operation
-        </button>
+        <div className="actions">
+          {retryTimeoutOptions && retryTimeoutOptions.length > 0 && (
+            <label>
+              Timeout budget{" "}
+              <select
+                aria-label="Retry timeout budget"
+                value={retryTimeout ?? retryTimeoutOptions[0]}
+                disabled={busy}
+                onChange={(e) => setRetryTimeout(Number(e.target.value))}
+              >
+                {retryTimeoutOptions.map((sec) => (
+                  <option key={sec} value={sec}>
+                    {sec}s
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button
+            disabled={busy}
+            onClick={() =>
+              void onRetry(
+                "/operations/" + failed.operation_id + "/retry",
+                {
+                  request_id: requestId(),
+                  expected_session_revision: session.revision,
+                  expected_operation_attempt: failed.attempt,
+                  ...(retryTimeout ? { timeout_seconds: retryTimeout } : {}),
+                },
+                failed.kind,
+              )
+            }
+          >
+            Retry operation
+          </button>
+        </div>
       )}
     </section>
   );

@@ -6,8 +6,12 @@ from uuid import UUID
 from pydantic import Field
 
 from app.shared.documents.rich_text.codec import RichReportBlock
-from app.shared.documents.rich_text.schema import SourceCitation
+from app.shared.documents.rich_text.schema import SourceCitation as _RichSourceCitation
 from app.shared.types import ArtifactRef, Record
+
+
+class SourceCitation(_RichSourceCitation):
+    provider: Literal["reliefweb", "seerist"] = "reliefweb"
 
 
 class ReportTitle(Record):

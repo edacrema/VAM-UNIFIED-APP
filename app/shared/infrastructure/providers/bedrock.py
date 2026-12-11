@@ -8,6 +8,7 @@ modes (native Converse json_schema, forced tool_use, or explicit json_object/pro
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -36,7 +37,7 @@ from app.shared.infrastructure.providers.schema_compiler import (
     strip_markdown_json_fence,
 )
 from app.shared.llm.structured import ModelFailure
-from app.shared.llm.structured_types import ModelResponse
+from app.shared.llm.structured_types import ModelResponse, extract_request_parts
 
 BEDROCK_STRUCTURED_MODES = frozenset(
     {"json_schema_strict", "tool_use", "json_object", "prompt_json"}
@@ -46,6 +47,51 @@ BEDROCK_TOKEN_COUNT_MODES = frozenset({"utf8_upper_bound", "provider_api", "loca
 _AWS_REGION_PATTERN = re.compile(r"^[a-z]{2}(?:-[a-z]+)+-\d+$")
 _TOOL_NAME = "emit_structured_output"
 _FRAMING_TOKEN_MARGIN = 256
+_IMAGE_TOKEN_UPPER_BOUND = 4096
+_BEDROCK_IMAGE_FORMATS = {
+    "image/png": "png",
+    "image/jpeg": "jpeg",
+    "image/webp": "webp",
+}
+
+
+def _serialize_converse_payload_for_count(payload: dict[str, Any]) -> tuple[str, int]:
+    messages = payload.get("messages")
+    if not isinstance(messages, list):
+        return (
+            json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+            0,
+        )
+    image_count = 0
+    changed = False
+    sanitized_messages = []
+    for msg in messages:
+        if isinstance(msg, dict) and isinstance(msg.get("content"), list):
+            new_content = []
+            for block in msg["content"]:
+                if isinstance(block, dict) and isinstance(block.get("image"), dict):
+                    img = block["image"]
+                    src = img.get("source") if isinstance(img.get("source"), dict) else {}
+                    raw_bytes = src.get("bytes")
+                    if isinstance(raw_bytes, (bytes, bytearray)):
+                        image_count += 1
+                        changed = True
+                        new_content.append(
+                            {
+                                "image": {
+                                    "format": img.get("format", ""),
+                                    "source": {"bytes_len": len(raw_bytes)},
+                                }
+                            }
+                        )
+                        continue
+                new_content.append(block)
+            sanitized_messages.append({**msg, "content": new_content})
+        else:
+            sanitized_messages.append(msg)
+    target = {**payload, "messages": sanitized_messages} if changed else payload
+    serialized = json.dumps(target, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return serialized, image_count * _IMAGE_TOKEN_UPPER_BOUND
 
 
 def validate_aws_region(raw_region: str) -> str:
@@ -253,14 +299,10 @@ class BedrockConverseTransport:
         timeout_seconds: int,
     ) -> int:
         if token_count_mode == "utf8_upper_bound":
-            serialized = json.dumps(
-                payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-            )
-            return len(serialized.encode("utf-8")) + _FRAMING_TOKEN_MARGIN
+            serialized, image_margin = _serialize_converse_payload_for_count(payload)
+            return len(serialized.encode("utf-8")) + _FRAMING_TOKEN_MARGIN + image_margin
         if token_count_mode == "local_tokenizer":
-            serialized = json.dumps(
-                payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-            )
+            serialized, image_margin = _serialize_converse_payload_for_count(payload)
             try:
                 import tiktoken
             except ImportError as exc:
@@ -272,14 +314,14 @@ class BedrockConverseTransport:
                     outcome="not_sent",
                 ) from exc
             encoding = tiktoken.get_encoding("cl100k_base")
-            return len(encoding.encode(serialized)) + _FRAMING_TOKEN_MARGIN
+            return len(encoding.encode(serialized)) + _FRAMING_TOKEN_MARGIN + image_margin
         if token_count_mode == "provider_api":
             sent = False
             try:
                 client = self._create_client(timeout_seconds)
                 converse_input = {
                     key: payload[key]
-                    for key in ("messages", "system", "toolConfig")
+                    for key in ("messages", "system", "toolConfig", "outputConfig")
                     if key in payload
                 }
                 sent = True
@@ -443,6 +485,7 @@ class BedrockConverseProvider:
         profiles: Mapping[str, str],
         environment: Mapping[str, str] | None = None,
         profile_overrides: Mapping[str, ProviderProfile] | None = None,
+        profile_defaults: Mapping[str, Any] | None = None,
         client_factory: Callable[[int], Any] | None = None,
         env_prefix: str = "MFI",
     ) -> None:
@@ -450,16 +493,24 @@ class BedrockConverseProvider:
         self.env_prefix = validate_env_prefix(env_prefix)
         region = validate_aws_region(env.get("AWS_REGION") or env.get("AWS_DEFAULT_REGION") or "")
         self.profiles = dict(profiles)
+        self._profile_defaults = dict(profile_defaults or {})
         self._resolved: dict[str, ProviderProfile] = {}
         overrides = dict(profile_overrides or {})
         for logical, suffix in self.profiles.items():
             if logical in overrides:
                 self._resolved[logical] = overrides[logical]
             else:
+                defaults = self._profile_defaults.get(logical)
+                default_temp = (
+                    min(1.0, float(defaults.default_temperature))
+                    if defaults is not None
+                    and getattr(defaults, "default_temperature", None) is not None
+                    else 0.0
+                )
                 self._resolved[logical] = resolve_neutral_profile(
                     suffix,
                     env,
-                    default_temperature=0.0,
+                    default_temperature=default_temp,
                     max_temperature=1.0,
                     default_structured_mode="tool_use",
                     allowed_structured_modes=BEDROCK_STRUCTURED_MODES,
@@ -501,6 +552,22 @@ class BedrockConverseProvider:
     def _build_wire(self, request):
         settings = self.profile(request.profile)
         try:
+            raw_parts = extract_request_parts(request)
+            user_parts = None
+            if raw_parts is not None:
+                user_parts = [
+                    {"text": part["text"]}
+                    if part["type"] == "text"
+                    else {
+                        "image": {
+                            "format": _BEDROCK_IMAGE_FORMATS[part["mime_type"]],
+                            "source": {
+                                "bytes": base64.b64decode(part["data_b64"], validate=True)
+                            },
+                        }
+                    }
+                    for part in raw_parts
+                ]
             payload, _ = self._transport.build_converse_request(
                 instructions=request.instructions,
                 input_text=request.input_text,
@@ -510,6 +577,7 @@ class BedrockConverseProvider:
                 max_output_tokens=request.max_output_tokens,
                 reasoning_effort=settings.reasoning_effort,
                 structured_output_mode=settings.structured_output_mode,
+                user_parts=user_parts,
             )
         except ValueError:
             raise make_failure(
@@ -551,12 +619,14 @@ def inspect_aws_bedrock(
     profiles: Mapping[str, str],
     environment: Mapping[str, str] | None = None,
     env_prefix: str = "MFI",
+    profile_defaults: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Offline configuration check for aws_bedrock; zero network calls."""
     import importlib.util
 
     env = os.environ if environment is None else environment
     prefix = validate_env_prefix(env_prefix)
+    defaults_map = dict(profile_defaults or {})
     try:
         region = validate_aws_region(env.get("AWS_REGION") or env.get("AWS_DEFAULT_REGION") or "")
         region_ok = True
@@ -565,11 +635,18 @@ def inspect_aws_bedrock(
         region_ok = False
     sdk_installed = importlib.util.find_spec("boto3") is not None
     try:
-        for suffix in profiles.values():
+        for logical, suffix in profiles.items():
+            defaults = defaults_map.get(logical)
+            default_temp = (
+                min(1.0, float(defaults.default_temperature))
+                if defaults is not None
+                and getattr(defaults, "default_temperature", None) is not None
+                else 0.0
+            )
             resolve_neutral_profile(
                 suffix,
                 env,
-                default_temperature=0.0,
+                default_temperature=default_temp,
                 max_temperature=1.0,
                 default_structured_mode="tool_use",
                 allowed_structured_modes=BEDROCK_STRUCTURED_MODES,

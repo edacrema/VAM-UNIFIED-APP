@@ -26,7 +26,7 @@ export interface PreparedFigureMetaLike {
 
 export interface NumericalTableLike {
   name: string;
-  label?: string;
+  label?: string | null;
   artifact: ArtifactRefLike;
 }
 
@@ -40,10 +40,33 @@ export interface SourceOutcomeLike {
   sources?: ReadonlyArray<PublicSourceLike & { source_id: string }>;
 }
 
+export interface SignalCitationDetailLike {
+  source_id: string;
+  label: string;
+  evidence_id: string;
+  figure_id: string;
+  product_kind: string;
+  variable: string;
+  metric: string;
+  units?: string | null;
+  period_as_read: string;
+  issue_date?: string | null;
+  readability: string;
+  geography: string;
+  signal: string;
+  magnitude_as_read?: string | null;
+  legend_class?: string | null;
+  location_in_figure: string;
+  confidence: string;
+  limitations?: ReadonlyArray<string>;
+  map_image?: ArtifactRefLike | null;
+}
+
 export interface EvidenceManifestLike {
   evidence_version_id: string;
   relevance?: ReadonlyArray<RelevanceMappingLike>;
   citations?: ReadonlyArray<PublicSourceLike & { source_id: string }>;
+  signal_details?: ReadonlyArray<SignalCitationDetailLike>;
   source_outcomes?: ReadonlyArray<SourceOutcomeLike>;
   figures?: ReadonlyArray<EvidenceFigureLike>;
 }
@@ -68,6 +91,8 @@ export type EvidencePanelProps = {
   onSource: (id: string) => void;
   coverageCaption?: string;
   figureAltFallback?: string;
+  chartsTabLabel?: string;
+  sourcesTabLabel?: string;
 };
 
 export function formatEvidenceValues(
@@ -125,6 +150,8 @@ export default function EvidencePanel({
   onSource,
   coverageCaption = "Assessment coverage",
   figureAltFallback = "assessment values",
+  chartsTabLabel = "Charts and values",
+  sourcesTabLabel = "Sources",
 }: EvidencePanelProps) {
   const [tab, setTab] = useState("charts");
   const [all, setAll] = useState(false);
@@ -199,7 +226,7 @@ export default function EvidencePanel({
       <div className="toolbar" role="group" aria-label="Evidence views">
         {["charts", "sources"].map((t) => (
           <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>
-            {t === "charts" ? "Charts and values" : "Sources"}
+            {t === "charts" ? chartsTabLabel : sourcesTabLabel}
           </button>
         ))}
       </div>
@@ -296,6 +323,9 @@ export default function EvidencePanel({
           {visibleSources.map((a) => {
             const selected = a.source_id === selectedSource;
             const subtitle = formatSourceCardMeta(a);
+            const sigDetail = evidence?.signal_details?.find(
+              (d) => d.source_id === a.source_id,
+            );
             return (
               <section
                 key={a.source_id}
@@ -308,6 +338,44 @@ export default function EvidencePanel({
               >
                 <h3>{a.label ? `[${a.label}] ${a.title}` : a.title}</h3>
                 {subtitle && <p>{subtitle}</p>}
+                {sigDetail && (
+                  <div className="stack">
+                    <p className="field-hint">
+                      <strong>Geography:</strong> {sigDetail.geography} ·{" "}
+                      <strong>Signal:</strong> {sigDetail.signal}
+                      {sigDetail.magnitude_as_read
+                        ? ` (${sigDetail.magnitude_as_read})`
+                        : ""}
+                      {sigDetail.legend_class
+                        ? ` · Legend: ${sigDetail.legend_class}`
+                        : ""}{" "}
+                      · <strong>Confidence:</strong> {sigDetail.confidence}
+                    </p>
+                    {!!sigDetail.limitations?.length && (
+                      <p className="field-hint">
+                        Caveats: {sigDetail.limitations.join("; ")}
+                      </p>
+                    )}
+                    {sigDetail.map_image && (
+                      <details
+                        open={selected}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <summary>
+                          Map figure ({sigDetail.figure_id} ·{" "}
+                          {sigDetail.period_as_read})
+                        </summary>
+                        <img
+                          alt={`${sigDetail.figure_id} · ${sigDetail.geography}`}
+                          src={artifactUrl(
+                            session,
+                            sigDetail.map_image.artifact_id,
+                          )}
+                        />
+                      </details>
+                    )}
+                  </div>
+                )}
                 {a.url && (
                   <p>
                     <a

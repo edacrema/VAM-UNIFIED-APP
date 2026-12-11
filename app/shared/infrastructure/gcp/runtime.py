@@ -61,6 +61,7 @@ class ProductionProviders:
         *,
         profiles,
         source_policy,
+        profile_defaults=None,
         env_prefix: str = "MFI",
         schema_name: str = "mfi_structured_output",
     ):
@@ -85,14 +86,28 @@ class ProductionProviders:
         runtime_email = shared_env(environment, prefix, "RUNTIME_EMAIL")
         runtime_project = shared_env(environment, prefix, "RUNTIME_PROJECT")
         credential_provider = shared_env(environment, prefix, "CREDENTIAL_PROVIDER")
-        direct_required: tuple[str, ...] = ("RELIEFWEB_APPNAME", "SEERIST_API_KEY")
+        direct_required: tuple[str, ...] = (
+            ("RELIEFWEB_APPNAME", "SEERIST_API_KEY") if source_policy is not None else ()
+        )
         has_model = True
         if provider_name == "vertex_gemini":
             direct_required = direct_required + (
                 "VERTEX_PROJECT_ID",
                 "VERTEX_LOCATION",
-                "GEMINI_MODEL",
                 "GEMINI_PYTHON",
+            )
+            has_model = bool(
+                environment.get("GEMINI_MODEL")
+                or shared_env(environment, prefix, "MODEL")
+                or (
+                    profiles
+                    and all(
+                        environment.get(f"GEMINI_{prefix}_{suffix}_MODEL")
+                        or environment.get(f"GEMINI_{suffix}_MODEL")
+                        or shared_env(environment, prefix, f"{suffix}_MODEL")
+                        for suffix in profiles.values()
+                    )
+                )
             )
         elif provider_name == "vertex_maas":
             direct_required = direct_required + ("VERTEX_PROJECT_ID", "VERTEX_LOCATION")
@@ -133,10 +148,24 @@ class ProductionProviders:
             if not Path(environment["GEMINI_PYTHON"]).is_file():
                 raise ValueError("Isolated model SDK interpreter missing")
             # Legacy Gemini process adapters read process environment. Reject a different mapping.
+            model_env_keys = (
+                "GEMINI_MODEL",
+                f"{prefix}_MODEL",
+                "HITL_MODEL",
+                *(f"GEMINI_{prefix}_{suffix}_MODEL" for suffix in profiles.values()),
+                *(f"GEMINI_{suffix}_MODEL" for suffix in profiles.values()),
+                *(f"{prefix}_{suffix}_MODEL" for suffix in profiles.values()),
+                *(f"HITL_{suffix}_MODEL" for suffix in profiles.values()),
+            )
             if (
                 shared_env(os.environ, prefix, "RUNTIME_EMAIL") != runtime_email
                 or shared_env(os.environ, prefix, "RUNTIME_PROJECT") != runtime_project
                 or any(os.environ.get(key) != environment[key] for key in direct_required)
+                or any(
+                    os.environ.get(key) != environment.get(key)
+                    for key in model_env_keys
+                    if key in environment or key in os.environ
+                )
             ):
                 raise ValueError(
                     "Provider configuration must match the explicit process environment"
@@ -148,12 +177,16 @@ class ProductionProviders:
         try:
             if provider_name == "vertex_gemini":
                 self.model = ManagedGeminiProvider(
-                    profiles=profiles, runtime_email=runtime_email, env_prefix=prefix
+                    profiles=profiles,
+                    profile_defaults=profile_defaults,
+                    runtime_email=runtime_email,
+                    env_prefix=prefix,
                 )
             elif provider_name == "vertex_maas":
                 self.model = create_model_provider(
                     "vertex_maas",
                     profiles=profiles,
+                    profile_defaults=profile_defaults,
                     environment=environment,
                     token_provider=self.token,
                     env_prefix=prefix,
@@ -163,16 +196,18 @@ class ProductionProviders:
                 self.model = create_model_provider(
                     provider_name,
                     profiles=profiles,
+                    profile_defaults=profile_defaults,
                     environment=environment,
                     env_prefix=prefix,
                     schema_name=schema_name,
                 )
-            self.sources["reliefweb"] = ReliefWebRetriever(
-                environment["RELIEFWEB_APPNAME"], policy=source_policy
-            )
-            self.sources["seerist"] = SeeristRetriever(
-                environment["SEERIST_API_KEY"], policy=source_policy
-            )
+            if source_policy is not None:
+                self.sources["reliefweb"] = ReliefWebRetriever(
+                    environment["RELIEFWEB_APPNAME"], policy=source_policy
+                )
+                self.sources["seerist"] = SeeristRetriever(
+                    environment["SEERIST_API_KEY"], policy=source_policy
+                )
         except BaseException:
             self.close()
             raise
@@ -190,10 +225,21 @@ class ManagedGeminiProvider(GeminiProvider):
 
     runner = Path(__file__).with_name("managed_sdk_runner.py")
 
-    def __init__(self, *, profiles, runtime_email: str | None = None, env_prefix: str = "MFI"):
-        super().__init__(profiles=profiles)
-        self._runtime_email = runtime_email
+    def __init__(
+        self,
+        *,
+        profiles,
+        profile_defaults=None,
+        runtime_email: str | None = None,
+        env_prefix: str = "MFI",
+    ):
         self._env_prefix = validate_env_prefix(env_prefix)
+        super().__init__(
+            profiles=profiles,
+            profile_defaults=profile_defaults,
+            env_prefix=self._env_prefix,
+        )
+        self._runtime_email = runtime_email
 
     def child_configuration(self, mode):
         payload, _ = super().child_configuration(mode)

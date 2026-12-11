@@ -117,6 +117,7 @@ class VertexMaaSProvider(OpenAICompatibleProvider):
         profiles: Mapping[str, str],
         environment: Mapping[str, str] | None = None,
         profile_overrides: Mapping[str, ProviderProfile] | None = None,
+        profile_defaults: Mapping[str, Any] | None = None,
         token_provider: Callable[[], str | None] | None = None,
         transport: httpx.BaseTransport | None = None,
         env_prefix: str = "MFI",
@@ -135,6 +136,7 @@ class VertexMaaSProvider(OpenAICompatibleProvider):
             profiles=profiles,
             environment=env,
             profile_overrides=profile_overrides,
+            profile_defaults=profile_defaults,
             base_url=base_url,
             token_provider=resolved_token_provider,
             transport=transport,
@@ -142,8 +144,28 @@ class VertexMaaSProvider(OpenAICompatibleProvider):
             schema_name=schema_name,
         )
 
-    def _resolve_profile(self, suffix: str, env: Mapping[str, str]) -> ProviderProfile:
-        return resolve_neutral_profile(suffix, env, location=self._location, env_prefix=self.env_prefix)
+    def _resolve_profile(
+        self, suffix: str, env: Mapping[str, str], *, defaults: Any = None
+    ) -> ProviderProfile:
+        default_temp = (
+            float(defaults.default_temperature)
+            if defaults is not None and getattr(defaults, "default_temperature", None) is not None
+            else 0.0
+        )
+        default_effort = (
+            str(defaults.default_thinking_level)
+            if defaults is not None
+            and getattr(defaults, "default_thinking_level", None) is not None
+            else None
+        )
+        return resolve_neutral_profile(
+            suffix,
+            env,
+            default_temperature=default_temp,
+            default_reasoning_effort=default_effort,
+            location=self._location,
+            env_prefix=self.env_prefix,
+        )
 
 
 def inspect_vertex_maas(
@@ -151,10 +173,12 @@ def inspect_vertex_maas(
     profiles: Mapping[str, str],
     environment: Mapping[str, str] | None = None,
     env_prefix: str = "MFI",
+    profile_defaults: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Offline configuration check for vertex_maas; zero network calls."""
     env = os.environ if environment is None else environment
     prefix = validate_env_prefix(env_prefix)
+    defaults_map = dict(profile_defaults or {})
     project = (env.get("VERTEX_PROJECT_ID") or "").strip()
     location = (env.get("VERTEX_LOCATION") or "global").strip()
     try:
@@ -176,8 +200,28 @@ def inspect_vertex_maas(
             credentials_ok = False
 
     try:
-        for suffix in profiles.values():
-            resolve_neutral_profile(suffix, env, location=location, env_prefix=prefix)
+        for logical, suffix in profiles.items():
+            defaults = defaults_map.get(logical)
+            default_temp = (
+                float(defaults.default_temperature)
+                if defaults is not None
+                and getattr(defaults, "default_temperature", None) is not None
+                else 0.0
+            )
+            default_effort = (
+                str(defaults.default_thinking_level)
+                if defaults is not None
+                and getattr(defaults, "default_thinking_level", None) is not None
+                else None
+            )
+            resolve_neutral_profile(
+                suffix,
+                env,
+                default_temperature=default_temp,
+                default_reasoning_effort=default_effort,
+                location=location,
+                env_prefix=prefix,
+            )
         profiles_ok = True
     except ValueError:
         profiles_ok = False

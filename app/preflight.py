@@ -28,12 +28,15 @@ def _inspect_spec(
         ).strip()
         or backend
     )
-    return inspect_model_configuration(
-        profiles=spec.model_profiles,
-        provider=selected,
-        environment=environment,
-        env_prefix=spec.env_prefix,
-    )
+    kwargs: dict[str, Any] = {
+        "profiles": spec.model_profiles,
+        "provider": selected,
+        "environment": environment,
+        "env_prefix": spec.env_prefix,
+    }
+    if getattr(spec, "model_profile_defaults", None):
+        kwargs["profile_defaults"] = spec.model_profile_defaults
+    return inspect_model_configuration(**kwargs)
 
 
 def run_preflight(

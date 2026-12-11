@@ -24,7 +24,8 @@ def _isolated_legacy_market_client() -> TestClient:
     [
         ("/", 200),
         ("/health", 200),
-        ("/seasonal-outlook/info", 200),
+        ("/seasonal-outlook", 410),
+        ("/seasonal-outlook/info", 410),
         ("/market-monitor", 410),
         ("/market-monitor/info", 410),
         ("/market-monitor/health", 410),
@@ -32,6 +33,7 @@ def _isolated_legacy_market_client() -> TestClient:
         ("/market-monitor/no-such-endpoint", 410),
         ("/mfi-drafter/info", 410),
         ("/api/v1/market-bulletin/sessions", 503),
+        ("/api/v1/seasonal-outlook/sessions", 503),
     ],
 )
 def test_read_only_endpoints_status_codes(path, expected):
@@ -39,6 +41,8 @@ def test_read_only_endpoints_status_codes(path, expected):
     assert reply.status_code == expected
     if expected == 410 and path.startswith("/market-monitor"):
         assert reply.json()["code"] == "legacy_market_monitor_retired"
+    if expected == 410 and path.startswith("/seasonal-outlook"):
+        assert reply.json()["code"] == "legacy_seasonal_outlook_retired"
 
 
 def test_legacy_market_monitor_mutations_return_410_on_host_and_422_on_isolated_router():

@@ -16,7 +16,7 @@ from app.services.market_monitor.hitl.workspace import (
     read_evidence,
     readiness,
 )
-from app.shared.documents.rich_text.schema import SourceCitation
+from app.services.market_monitor.hitl.report_models import SourceCitation
 from app.shared.infrastructure.operation_runtime import OperationContext, now
 from app.shared.persistence.ports import StorageConflict
 from app.shared.persistence.records import record, require, update

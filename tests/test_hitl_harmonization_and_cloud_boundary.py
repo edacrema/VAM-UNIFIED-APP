@@ -503,6 +503,26 @@ def test_architecture_guards_enforce_app_root_cloud_neutrality_and_inert_imports
             findings = check_architecture.inspect_python(target, snippet)
             assert findings, f"Expected check_architecture to reject {snippet!r} in {target}"
 
+    # Symmetric AST guards across all 3 HITL drafter packages (Defect 6.5)
+    drafter_targets = (
+        "app/services/mfi_drafter/service.py",
+        "app/services/market_monitor/hitl/service.py",
+        "app/services/seasonal_outlook/service.py",
+    )
+    drafter_forbidden_snippets = (
+        "import sqlite3\n",
+        "import psycopg\n",
+        "from starlette.responses import Response\n",
+        "from app.mfi_host import build_packaged_app\n",
+        "import app.execution_server\n",
+        "import app.execution_http\n",
+        "import app.mfi_entrypoint\n",
+    )
+    for target in drafter_targets:
+        for snippet in drafter_forbidden_snippets:
+            findings = check_architecture.inspect_python(target, snippet)
+            assert findings, f"Expected check_architecture to reject {snippet!r} in {target}"
+
     # Verify inert imports without FastAPI on new/updated shared infrastructure modules
     script = """
 import builtins, socket, sqlite3, threading

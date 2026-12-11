@@ -110,7 +110,7 @@ class CanonicalDocument(Record):
 class SourceCitation(Record):
     source_id: UUID
     label: str = Field(pattern=r"^S[1-9][0-9]*$")
-    provider: Literal["reliefweb", "seerist"] = "reliefweb"
+    provider: Literal["reliefweb", "seerist", "seasonal_map"] = "reliefweb"
     title: str = Field(min_length=1, max_length=1000)
     source: str = Field(default="ReliefWeb", min_length=1, max_length=1000)
     published_date: date | None = None

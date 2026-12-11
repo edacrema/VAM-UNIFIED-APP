@@ -1,9 +1,25 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { getSeasonalSummary } from "../src/api/client";
+import { resolveRoute } from "../src/app/App";
+import {
+  ApiFailure,
+  confirmSeasonalEvidence,
+  createSeasonalSession,
+  getSeasonalEvidenceVersion,
+  getSeasonalInfo,
+  listSeasonalEvidenceVersions,
+  listSeasonalSessions,
+  seasonalArtifactUrl,
+  seasonalWorkspaceClient,
+  startSeasonalExtraction,
+  submitSeasonalEvidenceFeedback,
+} from "../src/features/seasonal-outlook/api";
 import {
   calendarFor,
   checklist,
   evidenceDiff,
   regionOption,
+  resolveLimits,
   seasonMode,
   seasonalLlmDiagnostics,
   suggestedProduct,
@@ -11,10 +27,16 @@ import {
 } from "../src/features/seasonal-outlook/seasonalHelpers";
 import type {
   PendingMapItem,
+  PublicOperation,
   SeasonalEvidenceDocument,
   SeasonalOperation,
   SeasonalRegion,
 } from "../src/features/seasonal-outlook/types";
+import { formatReferenceHeading } from "../src/shared-ui/sourceFormat";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const SAMPLE_REGION: SeasonalRegion = {
   region_id: "eastern_africa_yemen",
@@ -54,9 +76,7 @@ describe("Seasonal Outlook helpers", () => {
     expect(seasonMode(2, [3, 4, 5])).toBe("future_only");
     expect(seasonMode(6, [3, 4, 5])).toBe("past_only");
     expect(seasonMode(1, [3, 4, 5])).toBe("excluded");
-    // Wrap-around: rainy season starting in January -> December is future_only
     expect(seasonMode(12, [1, 2, 3])).toBe("future_only");
-    // Wrap-around: rainy season ending in December -> January is past_only
     expect(seasonMode(1, [10, 11, 12])).toBe("past_only");
   });
 
@@ -153,7 +173,7 @@ describe("Seasonal Outlook helpers", () => {
     });
   });
 
-  it("validates pending map uploads and skips already saved hashes", () => {
+  it("validates pending map uploads against both legacy and HITL 2.0 StagedMap shapes", () => {
     const fileA = new File([new Uint8Array([1, 2, 3])], "01_observed__a.png", {
       type: "image/png",
     });
@@ -189,16 +209,24 @@ describe("Seasonal Outlook helpers", () => {
       pending,
       [
         {
-          name: "01_observed__a.png",
-          object: {
-            key: "k1",
-            sha256: "hash_saved",
-            size: 3,
-            mime: "image/png",
-          },
+          map_index: 1,
+          figure_id: "f01",
+          filename: "01_observed__a.png",
           product: "observed",
-          issue_date: null,
+          product_label: "Observed rainfall (% of average)",
           note: "",
+          issue_date: null,
+          mime_type: "image/png",
+          byte_length: 3,
+          sha256: "hash_saved",
+          width: 800,
+          height: 600,
+          image: {
+            artifact_id: "art-1",
+            sha256: "hash_saved",
+            byte_length: 3,
+            mime_type: "image/png",
+          },
         },
       ],
       "2026-03-10",
@@ -208,8 +236,8 @@ describe("Seasonal Outlook helpers", () => {
     expect(res.errors[0]).toContain("cannot be later than report cutoff");
   });
 
-  it("aggregates LLM call diagnostics across seasonal operations", () => {
-    const ops: SeasonalOperation[] = [
+  it("aggregates LLM call diagnostics across both legacy and HITL 2.0 PublicOperation shapes", () => {
+    const legacyOps: SeasonalOperation[] = [
       {
         id: "op1",
         phase: "extract",
@@ -226,7 +254,7 @@ describe("Seasonal Outlook helpers", () => {
             stage: "extraction",
             status: "validated",
             duration_seconds: 4.2,
-            model: "gemini-2.5-pro",
+            model: "gemini-3.1-pro-preview",
           },
           {
             call_id: "c2",
@@ -238,12 +266,302 @@ describe("Seasonal Outlook helpers", () => {
         ],
       },
     ];
-    const diag = seasonalLlmDiagnostics(ops);
-    expect(diag).toMatchObject({
+    expect(seasonalLlmDiagnostics(legacyOps)).toMatchObject({
       succeeded_calls: 1,
       failed_calls: 1,
       contract_failed_calls: 1,
     });
-    expect(diag?.calls).toHaveLength(2);
+
+    const hitlOps: PublicOperation[] = [
+      {
+        operation_id: "op-hitl-1",
+        session_id: "sess-1",
+        request_id: "req-1",
+        kind: "prepare",
+        status: "awaiting_human",
+        attempt: 1,
+        timeout_seconds: 600,
+        created_at: "2026-09-16T10:00:00Z",
+        completed_stages: ["extraction", "review", "refinement"],
+        calls: [
+          {
+            call_id: "call-1",
+            operation_id: "op-hitl-1",
+            session_id: "sess-1",
+            stage: "extraction",
+            profile: "vision",
+            attempt: 1,
+            status: "validated",
+            started_at: "2026-09-16T10:00:01Z",
+            latency_ms: 3400,
+            request_artifact: {
+              artifact_id: "a1",
+              sha256: "s1",
+              byte_length: 10,
+              mime_type: "application/json",
+            },
+          },
+        ],
+      },
+    ];
+    const hitlDiag = seasonalLlmDiagnostics(hitlOps);
+    expect(hitlDiag?.succeeded_calls).toBe(1);
+    expect(hitlDiag?.calls?.[0]).toMatchObject({
+      node: "prepare",
+      operation: "extraction",
+      duration_ms: 3400,
+      model: "vision",
+    });
+  });
+
+  it("formats seasonal_map source citations with full ISO issue date", () => {
+    expect(
+      formatReferenceHeading({
+        label: "S1",
+        provider: "seasonal_map",
+        title: "Northern Kenya: Below-average rainfall (45-60%)",
+        source: "01_observed__chirps.png · observed · May 2026",
+        published_date: "2026-06-01",
+      }),
+    ).toBe(
+      "[S1] Northern Kenya: Below-average rainfall (45-60%) — 01_observed__chirps.png · observed · May 2026 (2026-06-01)",
+    );
+  });
+
+  it("resolves HITL 2.0 ServiceInfo max_* limits cleanly", () => {
+    const limits = resolveLimits({
+      service: "seasonal_outlook",
+      enabled: true,
+      regions: [],
+      products: {},
+      max_maps: 12,
+      max_image_bytes: 30_000_000,
+      max_total_bytes: 50_000_000,
+      max_image_pixels: 45_000_000,
+    });
+    expect(limits).toEqual({
+      maps: 12,
+      file_bytes: 30_000_000,
+      total_bytes: 50_000_000,
+      pixels: 45_000_000,
+    });
+  });
+});
+
+describe("Seasonal Outlook HITL 2.0 routing & API client", () => {
+  it("maps /seasonal-outlook and /seasonal-outlook/sessions/:id cleanly", () => {
+    expect(resolveRoute("/seasonal-outlook")).toEqual({
+      kind: "seasonal-outlook",
+      sessionIdFromPath: null,
+    });
+    expect(resolveRoute("/seasonal-outlook/sessions/so-sess-01")).toEqual({
+      kind: "seasonal-outlook",
+      sessionIdFromPath: "so-sess-01",
+    });
+    expect(
+      seasonalWorkspaceClient.sessionPath("so-sess-01"),
+    ).toBe("/api/v1/seasonal-outlook/sessions/so-sess-01");
+    expect(seasonalArtifactUrl("so-sess-01", "art-1")).toContain(
+      "/api/v1/seasonal-outlook/sessions/so-sess-01/artifacts/art-1",
+    );
+  });
+
+  it("targets /api/v1/seasonal-outlook/* exclusively and decodes HITL ErrorResponse envelopes", async () => {
+    const calls: Array<{ url: string; method: string; body?: unknown }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? "GET";
+        const body =
+          typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+        calls.push({ url, method, body });
+
+        if (url.endsWith("/api/v1/seasonal-outlook/info")) {
+          return new Response(
+            JSON.stringify({
+              service: "seasonal_outlook",
+              enabled: true,
+              regions: [SAMPLE_REGION],
+              products: {},
+            }),
+            { status: 200 },
+          );
+        }
+        if (
+          url.endsWith("/api/v1/seasonal-outlook/sessions") &&
+          method === "POST"
+        ) {
+          return new Response(
+            JSON.stringify({
+              schema_version: "1",
+              session_id: "so-1",
+              revision: 0,
+              region_id: "eastern_africa_yemen",
+              region_label: "Eastern Africa and Yemen",
+              report_date: "2026-06-15",
+              report_month: "2026-06",
+              status: "configuring",
+            }),
+            { status: 201 },
+          );
+        }
+        if (url.includes("/api/v1/seasonal-outlook/sessions?")) {
+          return new Response(
+            JSON.stringify({ schema_version: "1", sessions: [] }),
+            { status: 200 },
+          );
+        }
+        if (url.endsWith("/evidence-versions") && method === "GET") {
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+        if (url.endsWith("/evidence-versions/2") && method === "GET") {
+          return new Response(
+            JSON.stringify({
+              version_number: 2,
+              version_id: "v2",
+              stage: "refinement",
+              bundle: { maps: [] },
+              issue_resolutions: [
+                {
+                  issue_id: "f01__r001",
+                  decision: "corrected",
+                  visual_basis: "Legend explicitly prints 40-60% below average.",
+                },
+              ],
+              feedback_resolutions: [],
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.endsWith("/evidence-versions/3") && method === "GET") {
+          return new Response(
+            JSON.stringify({
+              version_number: 3,
+              version_id: "v3",
+              stage: "feedback",
+              bundle: { maps: [] },
+              issue_resolutions: [],
+              analyst_comments: "Tighten Northern Kenya range to 45-60%.",
+              feedback_resolutions: [
+                {
+                  analyst_quote: "Tighten Northern Kenya range to 45-60%",
+                  decision: "applied",
+                  explanation: "Confirmed 45-60% class on map legend.",
+                  evidence_ids: ["f01__extract__s001"],
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+        if (
+          url.endsWith("/extract") ||
+          url.endsWith("/evidence/feedback") ||
+          url.endsWith("/evidence/confirm")
+        ) {
+          return new Response(
+            JSON.stringify({
+              schema_version: "1",
+              operation_id: "op-1",
+              session_id: "so-1",
+              request_id: "req-1",
+              session_revision: 1,
+            }),
+            { status: 202 },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            error: {
+              schema_version: "1",
+              code: "invalid_region",
+              message: "Region is not supported",
+              retryable: false,
+              issues: [],
+            },
+          }),
+          { status: 422 },
+        );
+      }),
+    );
+
+    const summary = await getSeasonalSummary();
+    expect(summary.enabled).toBe(true);
+
+    const info = await getSeasonalInfo();
+    expect(info.regions).toHaveLength(1);
+
+    const created = await createSeasonalSession({
+      request_id: "req-c",
+      region_id: "eastern_africa_yemen",
+      report_date: "2026-06-15",
+      notes: "Test",
+    });
+    expect(created.session_id).toBe("so-1");
+
+    await listSeasonalSessions(null, 20);
+    await startSeasonalExtraction("so-1", {
+      request_id: "req-ext",
+      expected_session_revision: 0,
+      timeout_seconds: 600,
+    });
+    await listSeasonalEvidenceVersions("so-1");
+    const v2 = await getSeasonalEvidenceVersion("so-1", 2);
+    expect(v2.issue_resolutions[0]).toEqual({
+      issue_id: "f01__r001",
+      decision: "corrected",
+      visual_basis: "Legend explicitly prints 40-60% below average.",
+    });
+    const v3 = await getSeasonalEvidenceVersion("so-1", 3);
+    expect(v3.feedback_resolutions[0]).toEqual({
+      analyst_quote: "Tighten Northern Kenya range to 45-60%",
+      decision: "applied",
+      explanation: "Confirmed 45-60% class on map legend.",
+      evidence_ids: ["f01__extract__s001"],
+    });
+    await submitSeasonalEvidenceFeedback("so-1", {
+      request_id: "req-fb",
+      expected_session_revision: 1,
+      version_number: 2,
+      comments: "Check Northern Kenya legend",
+    });
+    await confirmSeasonalEvidence("so-1", {
+      request_id: "req-conf",
+      expected_session_revision: 2,
+      version_number: 3,
+      confirmed: true,
+    });
+
+    expect(
+      calls.every((c) => c.url.includes("/api/v1/seasonal-outlook/")),
+    ).toBe(true);
+    expect(
+      calls.some((c) => /\/seasonal-outlook\/(runs|info)/.test(c.url) && !c.url.includes("/api/v1/")),
+    ).toBe(false);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: {
+              schema_version: "1",
+              code: "ineligible_for_drafting",
+              message: "All uploaded maps are unreadable",
+              retryable: false,
+              issues: [],
+            },
+          }),
+          { status: 422 },
+        ),
+      ),
+    );
+    await expect(
+      createSeasonalSession({
+        region_id: "bad",
+        report_date: "2026-06-15",
+      }),
+    ).rejects.toThrow(ApiFailure);
   });
 });

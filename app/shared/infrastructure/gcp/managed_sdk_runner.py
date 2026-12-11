@@ -7,7 +7,7 @@ from google import genai
 from google.auth.compute_engine import Credentials
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from gcp.response_schema import count_envelope, vertex_schema
+from gcp.response_schema import count_envelope, seasonal_vertex_schema, vertex_schema
 from gemini.sdk_common import main
 
 
@@ -29,7 +29,9 @@ def create_client(payload, options):
     )
 
 
-def schema_config(schema):
+def schema_config(schema, schema_projection=None):
+    if schema_projection == "seasonal_vertex_v1":
+        return {"response_schema": seasonal_vertex_schema(schema)}
     return {"response_schema": vertex_schema(schema)}
 
 

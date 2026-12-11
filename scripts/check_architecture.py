@@ -24,10 +24,6 @@ VAM_LEGACY_PROVIDER_PATHS = {
     "app/shared/llm/vertex.py",
     "app/shared/llm/tracing.py",
     "app/shared/runs/store.py",
-    "app/services/seasonal_outlook/calls.py",
-    "app/services/seasonal_outlook/config.py",
-    "app/services/seasonal_outlook/storage.py",
-    "app/services/seasonal_outlook/exports.py",
 }
 APP_ROOT_FORBIDDEN_FACTORY_IMPORTS = {
     "app.shared.infrastructure.factory.packaged_providers",
@@ -54,9 +50,12 @@ ALLOWED_FASTAPI_ROUTERS = {
     "app/services/mfi_drafter/http.py",
     "app/services/market_monitor/router.py",
     "app/services/market_monitor/hitl/http.py",
-    "app/services/seasonal_outlook/router.py",
+    "app/services/seasonal_outlook/http.py",
 }
+HITL_MFI_DRAFTER_PREFIX = "app/services/mfi_drafter/"
 HITL_MARKET_BULLETIN_PREFIX = "app/services/market_monitor/hitl/"
+HITL_SEASONAL_OUTLOOK_PREFIX = "app/services/seasonal_outlook/"
+SEASONAL_MODEL_GATEWAY = "app/services/seasonal_outlook/model_gateway.py"
 HITL_PURE_MARKET_MONITOR_FILES = {
     "app/services/market_monitor/i18n.py",
     "app/services/market_monitor/basket_calculation.py",
@@ -77,6 +76,24 @@ HITL_DIRECT_IO_LIBRARIES = (
     "httpx",
     "sqlalchemy",
     "data_bridges_client",
+)
+HITL_FORBIDDEN_IO_AND_DB_LIBRARIES = (
+    *HITL_DIRECT_IO_LIBRARIES,
+    "sqlite3",
+    "psycopg",
+)
+FORBIDDEN_SERVICE_COMPOSITION_MODULES = (
+    "app.api",
+    "app.bootstrap",
+    "app.hitl_runtime",
+    "app.mfi_host",
+    "app.execution_server",
+    "app.execution_http",
+    "app.mfi_entrypoint",
+    "app.mfi_migrate",
+    "app.mfi_access",
+    "app.mfi_supervisor",
+    "app.shared.infrastructure.factory",
 )
 
 
@@ -115,10 +132,12 @@ def inspect_python(path: str, source: str) -> list[str]:
     shared = "/shared/" in f"/{rel}"
     app_root = rel.startswith("app/") and "/" not in rel.removeprefix("app/")
     node_area = "/nodes/" in f"/{rel}"
+    hitl_mfi_drafter = rel.startswith(HITL_MFI_DRAFTER_PREFIX)
     hitl_market_bulletin = (
         rel.startswith(HITL_MARKET_BULLETIN_PREFIX)
         or rel in HITL_PURE_MARKET_MONITOR_FILES
     )
+    hitl_seasonal_outlook = rel.startswith(HITL_SEASONAL_OUTLOOK_PREFIX)
     market_data_adapter = rel.startswith(MARKET_DATA_ADAPTER_PREFIX)
     module_parts = rel.removesuffix(".py").split("/")
     module_parts = (
@@ -156,8 +175,10 @@ def inspect_python(path: str, source: str) -> list[str]:
                     and isinstance(node.args[0].value, str)
                 ):
                     imports = [node.args[0].value]
-                elif hitl_market_bulletin or rel.startswith(
-                    ("app/services/mfi_drafter/", "app/shared/")
+                elif (
+                    hitl_market_bulletin
+                    or hitl_seasonal_outlook
+                    or rel.startswith(("app/services/mfi_drafter/", "app/shared/"))
                 ):
                     errors.append("computed dynamic import cannot be boundary-checked")
             if (
@@ -165,12 +186,23 @@ def inspect_python(path: str, source: str) -> list[str]:
                 and (
                     rel.startswith("app/services/mfi_drafter/")
                     or hitl_market_bulletin
+                    or hitl_seasonal_outlook
                 )
                 and isinstance(func, ast.Attribute)
                 and func.attr
                 in {"generate", "generate_content", "count_tokens", "invoke_model"}
             ):
                 errors.append("node calls a provider directly; use shared LLM client")
+            if (
+                hitl_seasonal_outlook
+                and rel != SEASONAL_MODEL_GATEWAY
+                and isinstance(func, ast.Attribute)
+                and func.attr
+                in {"generate", "generate_content", "count_tokens", "invoke_model"}
+            ):
+                errors.append(
+                    "Seasonal Outlook module calls ModelProvider directly outside model_gateway.py"
+                )
             if app_root and any(
                 kw.arg == "runtime_mode"
                 and isinstance(kw.value, ast.Constant)
@@ -210,6 +242,13 @@ def inspect_python(path: str, source: str) -> list[str]:
                 )
             ):
                 errors.append("MFI HITL boundary imports legacy VAM module or sibling drafter")
+            if hitl_mfi_drafter and any(
+                name == lib or name.startswith(lib + ".")
+                for lib in HITL_FORBIDDEN_IO_AND_DB_LIBRARIES
+            ):
+                errors.append(
+                    "HITL MFI Drafter boundary imports direct HTTP, SQL, or external data client"
+                )
             if hitl_market_bulletin:
                 if any(
                     name == forbidden or name.startswith(forbidden + ".")
@@ -234,7 +273,7 @@ def inspect_python(path: str, source: str) -> list[str]:
                     )
                 if any(
                     name == lib or name.startswith(lib + ".")
-                    for lib in HITL_DIRECT_IO_LIBRARIES
+                    for lib in HITL_FORBIDDEN_IO_AND_DB_LIBRARIES
                 ):
                     errors.append(
                         "HITL Market Bulletin boundary imports direct HTTP, SQL, or external data client"
@@ -256,6 +295,35 @@ def inspect_python(path: str, source: str) -> list[str]:
                 ) and not _is_allowed_hitl_market_monitor_import(name):
                     errors.append(
                         "HITL Market Bulletin boundary imports legacy market_monitor module"
+                    )
+            if hitl_seasonal_outlook:
+                if any(
+                    name == forbidden or name.startswith(forbidden + ".")
+                    for forbidden in (
+                        "app.shared.llm.client",
+                        "app.shared.llm.errors",
+                        "app.shared.llm.profiles",
+                        "app.shared.llm.protocol",
+                        "app.shared.llm.schema",
+                        "app.shared.llm.settings",
+                        "app.shared.llm.tracing",
+                        "app.shared.llm.vertex",
+                        "app.shared.cloud",
+                        "app.shared.runs",
+                        "app.services.mfi_drafter",
+                        "app.services.market_monitor",
+                        "app.services.price_cache",
+                    )
+                ):
+                    errors.append(
+                        "HITL Seasonal Outlook boundary imports legacy VAM module or sibling service"
+                    )
+                if any(
+                    name == lib or name.startswith(lib + ".")
+                    for lib in HITL_FORBIDDEN_IO_AND_DB_LIBRARIES
+                ):
+                    errors.append(
+                        "HITL Seasonal Outlook boundary imports direct HTTP, SQL, or external data client"
                     )
             if (
                 rel.startswith(
@@ -298,15 +366,16 @@ def inspect_python(path: str, source: str) -> list[str]:
             if (
                 "/services/" in f"/{rel}"
                 and rel not in ALLOWED_FASTAPI_ROUTERS
-                and (name == "fastapi" or name.startswith("fastapi."))
+                and (
+                    name in {"fastapi", "starlette"}
+                    or name.startswith(("fastapi.", "starlette."))
+                )
             ):
                 errors.append("application service depends on HTTP framework")
-            if rel.startswith("app/services/") and name in {
-                "app.api",
-                "app.bootstrap",
-                "app.hitl_runtime",
-                "app.shared.infrastructure.factory",
-            }:
+            if rel.startswith("app/services/") and any(
+                name == mod or name.startswith(mod + ".")
+                for mod in FORBIDDEN_SERVICE_COMPOSITION_MODULES
+            ):
                 errors.append("service imports application composition or adapter selection")
             if (
                 not provider_area

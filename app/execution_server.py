@@ -75,9 +75,13 @@ def compose_execution(
     cache_max_bytes: int = 0,
     spec: HitlServiceSpec | None = None,
 ):
-    if model is None or set(sources) != {"reliefweb", "seerist"}:
-        raise ValueError("Explicit model and both source providers required")
     active_spec = spec or mfi_service_spec()
+    if model is None:
+        raise ValueError("Explicit model and both source providers required")
+    if active_spec.source_policy is not None and set(sources) != {"reliefweb", "seerist"}:
+        raise ValueError("Explicit model and both source providers required")
+    if active_spec.source_policy is None and sources:
+        raise ValueError("Service forbids external article source providers")
     persistence = None
     try:
         persistence = compose_prototype_persistence(
@@ -123,6 +127,19 @@ def create_server(
     if role not in {"api", "worker", "reconciler"}:
         raise ValueError("Unknown server role")
     active_spec = spec or mfi_service_spec()
+    task_deadline = getattr(getattr(config, "tasks", None), "dispatch_deadline", None)
+    if (
+        config.host_timeout != active_spec.host_timeout_seconds
+        or active_spec.delivery_budget_seconds >= config.host_timeout
+        or (
+            task_deadline is not None
+            and (
+                task_deadline != active_spec.task_dispatch_deadline_seconds
+                or not (config.host_timeout < task_deadline <= 1800)
+            )
+        )
+    ):
+        raise ValueError("Server timing configuration does not match HITL service contract")
     objects, tasks = execution_transports(config, storage_token, tasks_token)
     execution = compose_execution(
         config.database,

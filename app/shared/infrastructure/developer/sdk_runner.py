@@ -27,7 +27,7 @@ def create_client(payload, options):
     )
 
 
-def schema_config(schema):
+def schema_config(schema, _schema_projection=None):
     return {"response_json_schema": developer_schema(schema)}
 
 

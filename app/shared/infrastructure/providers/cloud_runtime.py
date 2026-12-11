@@ -46,8 +46,17 @@ class CloudServerConfig:
         environment: Mapping[str, str],
         *,
         env_prefix: str = "MFI",
+        host_timeout: int = 295,
+        dispatch_deadline: int = 300,
     ) -> CloudServerConfig:
         prefix = validate_env_prefix(env_prefix)
+        if (
+            type(dispatch_deadline) is not int
+            or not (15 <= dispatch_deadline <= 1800)
+            or type(host_timeout) is not int
+            or (dispatch_deadline - host_timeout < 5)
+        ):
+            raise ValueError("Unsupported worker time/concurrency contract")
         worker_principal = service_env(environment, prefix, "WORKER_PRINCIPAL") or service_env(
             environment, prefix, "WORKER_EMAIL"
         )
@@ -90,6 +99,7 @@ class CloudServerConfig:
             reconciler_subject=service_env(environment, prefix, "RECONCILER_SUBJECT"),
             reconciler_audience=service_env(environment, prefix, "RECONCILER_AUDIENCE"),
             frontend_origin=environment["FRONTEND_ORIGIN"],
+            host_timeout=host_timeout,
             artifact_cache_ttl_seconds=float(
                 service_env(environment, prefix, "ARTIFACT_CACHE_TTL_SECONDS", "0")
             ),
@@ -100,7 +110,12 @@ class CloudServerConfig:
         )
 
     def __post_init__(self) -> None:
-        if (self.host_timeout, self.shutdown_grace, self.concurrency) != (295, 8, 1):
+        if (
+            type(self.host_timeout) is not int
+            or self.shutdown_grace != 8
+            or self.concurrency != 1
+            or not (295 <= self.host_timeout <= 1795)
+        ):
             raise ValueError("Unsupported worker time/concurrency contract")
         if self.artifact_cache_ttl_seconds < 0 or self.artifact_cache_max_bytes < 0:
             raise ValueError("Invalid artifact cache bounds")
@@ -150,6 +165,7 @@ class CloudProviders:
         *,
         profiles,
         source_policy,
+        profile_defaults=None,
         env_prefix: str = "MFI",
         schema_name: str = "mfi_structured_output",
     ) -> None:
@@ -162,7 +178,9 @@ class CloudProviders:
             raise ValueError(
                 f"CloudProviders requires {prefix}_MODEL_PROVIDER in aws_bedrock, openai_compatible, vertex_maas"
             )
-        if not environment.get("RELIEFWEB_APPNAME") or not environment.get("SEERIST_API_KEY"):
+        if source_policy is not None and (
+            not environment.get("RELIEFWEB_APPNAME") or not environment.get("SEERIST_API_KEY")
+        ):
             raise ValueError("Incomplete explicit source provider configuration")
         self.closed = False
         self.sources = {}
@@ -170,16 +188,18 @@ class CloudProviders:
             self.model = create_model_provider(
                 provider_name,
                 profiles=profiles,
+                profile_defaults=profile_defaults,
                 environment=environment,
                 env_prefix=prefix,
                 schema_name=schema_name,
             )
-            self.sources["reliefweb"] = ReliefWebRetriever(
-                environment["RELIEFWEB_APPNAME"], policy=source_policy
-            )
-            self.sources["seerist"] = SeeristRetriever(
-                environment["SEERIST_API_KEY"], policy=source_policy
-            )
+            if source_policy is not None:
+                self.sources["reliefweb"] = ReliefWebRetriever(
+                    environment["RELIEFWEB_APPNAME"], policy=source_policy
+                )
+                self.sources["seerist"] = SeeristRetriever(
+                    environment["SEERIST_API_KEY"], policy=source_policy
+                )
         except BaseException:
             self.close()
             raise
