@@ -134,7 +134,7 @@ substitutions:
   _NAME_PREFIX: vam-unified-v2
   _MB_DEPLOY_ENABLED: "true"
   _MB_NAME_PREFIX: vam-mb-v2
-  _SO_DEPLOY_ENABLED: "false"
+  _SO_DEPLOY_ENABLED: "true"
   _SO_NAME_PREFIX: vam-so-v2
   _API_BASE_URL: https://vam-unified-v2-api-700809585638.europe-west3.run.app
   _WEB_BASE_URL: https://vam-unified-v2-web-700809585638.europe-west3.run.app
