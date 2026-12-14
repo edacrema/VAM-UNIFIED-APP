@@ -54,9 +54,9 @@ from app.mfi_host import (
     configure_optional_mfi,
     create_api,
 )
-from app.services.market_monitor.hitl import service as mb_service
-from app.services.market_monitor.hitl.source_policy import RETAINED_LIMIT, SOURCE_POLICY
-from app.services.market_monitor.hitl.worker import register as register_mb_worker
+from app.services.market_monitor import service as mb_service
+from app.services.market_monitor.source_policy import RETAINED_LIMIT, SOURCE_POLICY
+from app.services.market_monitor.worker import register as register_mb_worker
 from app.services.mfi_drafter.worker import build_handlers as build_mfi_handlers
 from app.services.price_cache.migrations import apply_migrations
 from app.services.price_cache.sql_repository import SqlPriceCacheRepository
@@ -821,7 +821,7 @@ def test_packaged_market_bulletin_roles_oidc_access_boundary_and_machine_executi
             model=model,
         )
         execution = Execution(persistence, tasks, runtime, shared_outbox, spec=spec)
-        from app.services.market_monitor.hitl.worker import build_handlers as mb_build_handlers
+        from app.services.market_monitor.worker import build_handlers as mb_build_handlers
 
         execution.delivery.handlers.clear()
         execution.delivery.handlers.update(

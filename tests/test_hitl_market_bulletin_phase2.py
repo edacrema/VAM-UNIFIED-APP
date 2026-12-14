@@ -18,23 +18,23 @@ import pytest
 from langgraph.types import Command
 from sqlalchemy import create_engine
 
-from app.services.market_monitor.hitl import service as mb_service
-from app.services.market_monitor.hitl import workspace as mb_workspace
-from app.services.market_monitor.hitl.contracts import ContractError
-from app.services.market_monitor.hitl.graph import preparation_graph
-from app.services.market_monitor.hitl.identity import (
+from app.services.market_monitor import service as mb_service
+from app.services.market_monitor import workspace as mb_workspace
+from app.services.market_monitor.contracts import ContractError
+from app.services.market_monitor.graph import preparation_graph
+from app.services.market_monitor.identity import (
     evidence_version_uuid,
     operation_uuid,
     session_uuid,
     unit_uuid,
 )
-from app.services.market_monitor.hitl.render_worker import (
+from app.services.market_monitor.render_worker import (
     RenderWorker,
     build_worker_job,
     render,
 )
-from app.services.market_monitor.hitl.runtime import MarketBulletinRuntime
-from app.services.market_monitor.hitl.schemas import (
+from app.services.market_monitor.runtime import MarketBulletinRuntime
+from app.services.market_monitor.schemas import (
     CreateSessionCommand,
     FailedSourceVersion,
     RetryOperationCommand,
@@ -43,20 +43,20 @@ from app.services.market_monitor.hitl.schemas import (
     UnitStatus,
     ValidateScopeCommand,
 )
-from app.services.market_monitor.hitl.source_policy import (
+from app.services.market_monitor.source_policy import (
     QUERY_POLICY_VERSION,
     RETAINED_LIMIT,
     SOURCE_POLICY,
     retrieval_window_for_period,
 )
-from app.services.market_monitor.hitl.source_service import read_sources
-from app.services.market_monitor.hitl.storage_policy import (
+from app.services.market_monitor.source_service import read_sources
+from app.services.market_monitor.storage_policy import (
     ARTIFACT_ID_PREFIX,
     CHECKPOINT_POLICY,
     PREPARATION_NAMESPACE,
     STORAGE_POLICY,
 )
-from app.services.market_monitor.hitl.worker import (
+from app.services.market_monitor.worker import (
     checkpoint_owner,
     register,
 )
@@ -1623,16 +1623,16 @@ def test_phase2_architecture_boundaries_and_inert_imports() -> None:
 
     probe = (
         "import sys; "
-        "import app.services.market_monitor.hitl.preparation; "
-        "import app.services.market_monitor.hitl.preparation_service; "
-        "import app.services.market_monitor.hitl.render_worker; "
-        "import app.services.market_monitor.hitl.source_policy; "
-        "import app.services.market_monitor.hitl.source_schemas; "
-        "import app.services.market_monitor.hitl.source_service; "
-        "import app.services.market_monitor.hitl.workspace; "
-        "import app.services.market_monitor.hitl.graph; "
-        "import app.services.market_monitor.hitl.worker; "
-        "import app.services.market_monitor.hitl.service; "
+        "import app.services.market_monitor.preparation; "
+        "import app.services.market_monitor.preparation_service; "
+        "import app.services.market_monitor.render_worker; "
+        "import app.services.market_monitor.source_policy; "
+        "import app.services.market_monitor.source_schemas; "
+        "import app.services.market_monitor.source_service; "
+        "import app.services.market_monitor.workspace; "
+        "import app.services.market_monitor.graph; "
+        "import app.services.market_monitor.worker; "
+        "import app.services.market_monitor.service; "
         "assert 'matplotlib.pyplot' not in sys.modules; "
         "assert 'fastapi' not in sys.modules; "
         "assert 'app.services.price_cache' not in sys.modules; "

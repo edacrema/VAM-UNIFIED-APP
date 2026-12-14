@@ -1,1 +1,1 @@
-"""Report documents: the blocks a report is made of (blocks.py) and their Word rendering (docx.py)."""
+"""Report documents: canonical block types (``blocks.py``) and rich-text codec/DOCX rendering (``rich_text/``)."""

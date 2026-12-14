@@ -16,15 +16,6 @@ VENDOR = (
     "anthropic",
 )
 PROVIDER_AREAS = ("gcp", "developer", "gemini", "providers")
-VAM_LEGACY_PROVIDER_PATHS = {
-    "app/shared/cloud.py",
-    "app/shared/config.py",
-    "app/shared/llm/errors.py",
-    "app/shared/llm/settings.py",
-    "app/shared/llm/vertex.py",
-    "app/shared/llm/tracing.py",
-    "app/shared/runs/store.py",
-}
 APP_ROOT_FORBIDDEN_FACTORY_IMPORTS = {
     "app.shared.infrastructure.factory.packaged_providers",
     "app.shared.infrastructure.factory.execution_tasks_config",
@@ -48,28 +39,13 @@ APP_ROOT_FORBIDDEN_CLOUD_TOKENS = (
 ALLOWED_FASTAPI_ROUTERS = {
     "app/services/mfi_drafter/router.py",
     "app/services/mfi_drafter/http.py",
-    "app/services/market_monitor/router.py",
-    "app/services/market_monitor/hitl/http.py",
+    "app/services/market_monitor/http.py",
     "app/services/seasonal_outlook/http.py",
 }
 HITL_MFI_DRAFTER_PREFIX = "app/services/mfi_drafter/"
-HITL_MARKET_BULLETIN_PREFIX = "app/services/market_monitor/hitl/"
+HITL_MARKET_BULLETIN_PREFIX = "app/services/market_monitor/"
 HITL_SEASONAL_OUTLOOK_PREFIX = "app/services/seasonal_outlook/"
 SEASONAL_MODEL_GATEWAY = "app/services/seasonal_outlook/model_gateway.py"
-HITL_PURE_MARKET_MONITOR_FILES = {
-    "app/services/market_monitor/i18n.py",
-    "app/services/market_monitor/basket_calculation.py",
-    "app/services/market_monitor/features.py",
-    "app/services/market_monitor/price_backfill.py",
-    "app/services/market_monitor/basket_ui.py",
-}
-HITL_PURE_MARKET_MONITOR_MODULES = (
-    "app.services.market_monitor.i18n",
-    "app.services.market_monitor.basket_calculation",
-    "app.services.market_monitor.features",
-    "app.services.market_monitor.price_backfill",
-    "app.services.market_monitor.basket_ui",
-)
 MARKET_DATA_ADAPTER_PREFIX = "app/shared/infrastructure/market_data/"
 HITL_DIRECT_IO_LIBRARIES = (
     "requests",
@@ -103,17 +79,6 @@ def _is_price_cache_module(name: str) -> bool:
     )
 
 
-def _is_allowed_hitl_market_monitor_import(name: str) -> bool:
-    if name == "app.services.market_monitor.hitl" or name.startswith(
-        "app.services.market_monitor.hitl."
-    ):
-        return True
-    return any(
-        name == mod or name.startswith(mod + ".")
-        for mod in HITL_PURE_MARKET_MONITOR_MODULES
-    )
-
-
 def _normalize_rel(path: str) -> str:
     clean = path.replace("\\", "/")
     if clean.startswith("backend/"):
@@ -125,18 +90,14 @@ def inspect_python(path: str, source: str) -> list[str]:
     rel = _normalize_rel(path)
     errors = []
     tree = ast.parse(source)
-    provider_area = (
-        any(f"/shared/infrastructure/{area}/" in f"/{rel}" for area in PROVIDER_AREAS)
-        or rel in VAM_LEGACY_PROVIDER_PATHS
+    provider_area = any(
+        f"/shared/infrastructure/{area}/" in f"/{rel}" for area in PROVIDER_AREAS
     )
     shared = "/shared/" in f"/{rel}"
     app_root = rel.startswith("app/") and "/" not in rel.removeprefix("app/")
     node_area = "/nodes/" in f"/{rel}"
     hitl_mfi_drafter = rel.startswith(HITL_MFI_DRAFTER_PREFIX)
-    hitl_market_bulletin = (
-        rel.startswith(HITL_MARKET_BULLETIN_PREFIX)
-        or rel in HITL_PURE_MARKET_MONITOR_FILES
-    )
+    hitl_market_bulletin = rel.startswith(HITL_MARKET_BULLETIN_PREFIX)
     hitl_seasonal_outlook = rel.startswith(HITL_SEASONAL_OUTLOOK_PREFIX)
     market_data_adapter = rel.startswith(MARKET_DATA_ADAPTER_PREFIX)
     module_parts = rel.removesuffix(".py").split("/")
@@ -277,24 +238,6 @@ def inspect_python(path: str, source: str) -> list[str]:
                 ):
                     errors.append(
                         "HITL Market Bulletin boundary imports direct HTTP, SQL, or external data client"
-                    )
-                if name == "app.services.market_monitor":
-                    if not (
-                        isinstance(node, ast.ImportFrom)
-                        and len(imports) > 1
-                        and all(
-                            _is_allowed_hitl_market_monitor_import(item)
-                            for item in imports[1:]
-                        )
-                    ):
-                        errors.append(
-                            "HITL Market Bulletin boundary imports legacy market_monitor module"
-                        )
-                elif name.startswith(
-                    "app.services.market_monitor."
-                ) and not _is_allowed_hitl_market_monitor_import(name):
-                    errors.append(
-                        "HITL Market Bulletin boundary imports legacy market_monitor module"
                     )
             if hitl_seasonal_outlook:
                 if any(

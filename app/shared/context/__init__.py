@@ -1,1 +1,1 @@
-"""Context for the reports: the Seerist and ReliefWeb retrievers (retrievers.py) and the documents gathered from them (news.py)."""
+"""Context for the reports: article models and ReliefWeb/Seerist retrievers in ``articles/``."""

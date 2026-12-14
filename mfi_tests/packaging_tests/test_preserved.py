@@ -1,97 +1,34 @@
-"""Preserved portions of mixed VAM tests plus shared-schema/runtime equivalence."""
+"""Preserved model boundary and shared-schema/runtime equivalence checks."""
 
 import ast
-import io
-import json
 import os
 import runpy
 from pathlib import Path
 
-from docx import Document
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 
-def _legacy_market_host() -> FastAPI:
-    from app.services.market_monitor.router import router as market_monitor_router
-
-    host = FastAPI()
-    host.include_router(market_monitor_router, prefix="/market-monitor")
-    return host
-
-
-def test_market_docx_transports(monkeypatch):
-    from app.api import app
-    from app.shared.runs import report_runs
-    from app.shared.runs.store import MemoryStore
-
-    assert TestClient(app).get("/market-monitor/info").status_code == 410
-
-    monkeypatch.setattr(report_runs, "_STORE", MemoryStore("runs", missing="Run not found"))
-    report_runs.create_run("export-run", service="market-monitor")
-    report_runs.set_run_completed(
-        "export-run",
-        result={
-            "country": "Testland",
-            "time_period": "2025-01",
-            "language": "en",
-            "report_draft_sections": {"HIGHLIGHTS": "Text."},
-            "visualizations": {},
-        },
-    )
-    isolated = _legacy_market_host()
-    http = TestClient(isolated).post("/market-monitor/export-docx/export-run", json={})
-    local = TestClient(isolated).post("/market-monitor/export-docx/export-run", json={})
-    # Exact preserved assertions from the mixed legacy test.
-    assert http.status_code == local.status_code == 200
-    assert local.headers["Content-Type"] == http.headers["content-type"]
-    texts = [
-        [p.text for p in Document(io.BytesIO(reply.content)).paragraphs] for reply in (http, local)
-    ]
-    assert texts[0] == texts[1] and texts[0]
-
-
-def test_market_observability(monkeypatch):
+def test_legacy_market_monitor_endpoints_are_retired():
     from app.api import app
 
-    assert TestClient(app).get("/market-monitor/info").status_code == 410
-    monkeypatch.setenv("LLM_TRACE_PAYLOADS", "true")
-    monkeypatch.setenv("LLM_TRACE_GCS_URI", "gs://private-secret-bucket/traces")
-    isolated = _legacy_market_host()
     for path in ("/market-monitor/info", "/market-monitor/health"):
-        payload = TestClient(isolated).get(path).json()
-        config = payload["llm_observability"]
-        assert config["payload_capture_enabled"] is True
-        assert config["payload_storage_configured"] is True
-        assert config["retention_days"] == 30
-        assert "private-secret-bucket" not in json.dumps(payload)
+        reply = TestClient(app).get(path)
+        assert reply.status_code == 410
+        assert reply.json()["code"] == "legacy_market_monitor_retired"
 
 
 def test_preserved_model_boundaries():
     root = Path(os.environ["MFI_PACKAGING_TREE"])
-    mm = [
-        root / "app/services/market_monitor/graph.py",
-        root / "app/services/market_monitor/service.py",
-        *sorted((root / "app/services/market_monitor/nodes").glob("*.py")),
-    ]
-    for path in mm:
-        direct_invocations = [
-            line.strip()
-            for line in path.read_text(encoding="utf-8").splitlines()
-            if ".invoke(" in line and "agent.invoke(" not in line
-        ]
-        assert direct_invocations == []
-    # The combined interpreter may contain Google SDKs for existing VAM
-    # services. HITL domain still cannot import or choose them.
+    # HITL domains cannot import or choose cloud/vendor SDKs directly.
     forbidden = ("google", "vertexai", "langchain_google_vertexai")
-    hitl_packages = [root / "app/services/mfi_drafter"]
-    for extra_pkg in (
-        root / "app/services/market_monitor/hitl",
+    hitl_packages = [
+        root / "app/services/mfi_drafter",
+        root / "app/services/market_monitor",
         root / "app/services/seasonal_outlook",
-    ):
-        if extra_pkg.is_dir():
-            hitl_packages.append(extra_pkg)
+    ]
     for pkg_dir in hitl_packages:
+        if not pkg_dir.is_dir():
+            continue
         for path in pkg_dir.rglob("*.py"):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 if isinstance(node, ast.Import):
@@ -112,7 +49,7 @@ def test_preserved_model_boundaries():
             )
             if model_import:
                 relative = path.relative_to(root).as_posix()
-                assert relative.startswith("app/shared/llm/") or relative in permitted, relative
+                assert relative in permitted, relative
 
 
 def test_reused_shared_modules_match_runtime_contract():

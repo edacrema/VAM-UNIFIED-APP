@@ -36,16 +36,22 @@ def test_new_namespace_imports_and_freed_vam_paths():
         "infrastructure.ports",
     ):
         assert importlib.util.find_spec("app.shared." + name) is None, name
-    for vam_shared in (
-        "cloud",
+    for retained_shared in (
         "config",
-        "runs.store",
+        "countries",
+        "documents.blocks",
+    ):
+        assert importlib.util.find_spec("app.shared." + retained_shared) is not None, retained_shared
+    for retired_legacy in (
+        "cloud",
+        "util",
+        "runs",
         "llm.client",
         "context.news",
         "context.retrievers",
         "documents.docx",
     ):
-        assert importlib.util.find_spec("app.shared." + vam_shared) is not None, vam_shared
+        assert importlib.util.find_spec("app.shared." + retired_legacy) is None, retired_legacy
 
 
 def test_baseline_only_authorizes_enumerated_relocated_names():

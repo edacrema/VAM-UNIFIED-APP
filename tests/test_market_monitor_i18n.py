@@ -6,9 +6,7 @@ from app.services.market_monitor.i18n import (
     resolve_report_language,
     t,
 )
-from app.services.market_monitor.prompts import assert_prompt_manifest_valid
-from app.services.market_monitor import modules as mm_modules
-from app.services.market_monitor.report_blocks import build_market_monitor_report_blocks
+from app.services.market_monitor.prompt_policy import assert_hitl_prompt_manifest_valid
 
 
 def test_report_language_auto_defaults_and_explicit_override():
@@ -23,7 +21,7 @@ def test_report_language_auto_defaults_and_explicit_override():
 
 
 def test_prompt_manifest_is_complete_and_synced():
-    assert_prompt_manifest_valid()
+    assert_hitl_prompt_manifest_valid()
 
 
 def test_babel_formatting_helpers_for_supported_languages():
@@ -65,33 +63,6 @@ def test_generated_text_normalizer_preserves_protected_tokens():
     assert "Original ReliefWeb 2026 title" in normalized
 
 
-def test_market_monitor_blocks_localize_headings_and_captions():
-    blocks = build_market_monitor_report_blocks(
-        {
-            "country": "Democratic Republic of the Congo",
-            "time_period": "2026-05",
-            "language": "fr",
-            "report_draft_sections": {
-                "HIGHLIGHTS": "Texte.",
-                "MARKET_OVERVIEW": "Texte.",
-                "COMMODITY_ANALYSIS": "Texte.",
-                "REGIONAL_HIGHLIGHTS": "Texte.",
-            },
-            "module_sections": {"exchange_rate": "Texte module."},
-            "visualizations": {"food_basket_trend": "base64"},
-        }
-    )
-
-    headings = [block.text for block in blocks if block.type == "heading"]
-    captions = [block.caption for block in blocks if block.type == "figure"]
-
-    assert "Suivi des marches - Democratic Republic of the Congo - mai 2026" in headings
-    assert "Points saillants" in headings
-    assert "Apercu du marche" in headings
-    assert "Analyse du taux de change" in headings
-    assert "Evolution du cout du panier alimentaire" in captions
-
-
 def test_phase5_basket_chart_and_table_labels_are_localized():
     assert t("en", "section.BASKET_DEFINITIONS") == "Basket Definitions"
     assert t("fr", "basket.scope.selected_regions_named", regions="Nord, Sud") == (
@@ -105,32 +76,3 @@ def test_phase5_basket_chart_and_table_labels_are_localized():
         scope="Nacional",
         country="Guatemala",
     ) == "Tendencia del costo de Canasta urbana - Nacional - Guatemala"
-
-
-def test_deterministic_fuel_narrative_localizes_french_numbers_and_terms():
-    module = mm_modules.FuelEnergyModule()
-    state = {
-            "country": "Democratic Republic of the Congo",
-            "time_period": "2026-06",
-            "language": "fr",
-            "fuel_energy_data": {
-                "available": True,
-                "unit": "CDF/Litre",
-                "series": [
-                    {
-                        "kind": "diesel",
-                        "label": "Diesel",
-                        "current_price": 1120,
-                        "mom_change_pct": 1.8,
-                        "yoy_change_pct": 12.0,
-                        "latest_month": "2026-06",
-                    }
-                ],
-                "regional_disparities": [],
-            },
-        }
-
-    narrative = module._fallback_narrative(state, state["fuel_energy_data"])
-    assert "1 120,0 CDF/Litre" in narrative
-    assert "1,8 %" in narrative
-    assert "juin 2026" in narrative

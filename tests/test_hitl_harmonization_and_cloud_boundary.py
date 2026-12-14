@@ -481,11 +481,15 @@ def test_preflight_supports_service_parameter_and_preserves_mfi_default(
 def test_architecture_guards_enforce_app_root_cloud_neutrality_and_inert_imports(
     tmp_path: Path,
 ) -> None:
-    assert "app/services/price_cache/config.py" not in check_architecture.VAM_LEGACY_PROVIDER_PATHS
-    assert (
-        "app/services/price_cache/sql_repository.py"
-        not in check_architecture.VAM_LEGACY_PROVIDER_PATHS
-    )
+    assert not hasattr(check_architecture, "VAM_LEGACY_PROVIDER_PATHS")
+    for non_provider in (
+        "app/services/price_cache/config.py",
+        "app/services/price_cache/sql_repository.py",
+        "app/shared/config.py",
+    ):
+        assert "Vendor SDK outside model adapter boundary" in check_architecture.inspect_python(
+            non_provider, "import google.auth\n"
+        )
     assert check_architecture.check() == []
 
     forbidden_snippets = (
@@ -506,7 +510,7 @@ def test_architecture_guards_enforce_app_root_cloud_neutrality_and_inert_imports
     # Symmetric AST guards across all 3 HITL drafter packages (Defect 6.5)
     drafter_targets = (
         "app/services/mfi_drafter/service.py",
-        "app/services/market_monitor/hitl/service.py",
+        "app/services/market_monitor/service.py",
         "app/services/seasonal_outlook/service.py",
     )
     drafter_forbidden_snippets = (

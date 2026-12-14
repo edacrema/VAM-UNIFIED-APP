@@ -1,9 +1,6 @@
-from types import SimpleNamespace
-
 import pandas as pd
 import pytest
 
-from app.services.market_monitor import data_loader
 from app.services.market_monitor.basket_calculation import (
     BasketCalculationSpec,
     BasketScopeValidationError,
@@ -295,22 +292,6 @@ def test_matching_unit_rows_are_still_preferred_for_costs():
     assert not any("do not match the configured unit" in warning for warning in result.warnings)
 
 
-def test_secondary_only_components_do_not_drive_optional_module_ordering():
-    primary = _spec("primary")
-    secondary = _spec(
-        "secondary",
-        items=[
-            {"commodity_id": 2, "commodity_name": "Rice", "weight_quantity": 1},
-            {"commodity_id": 1, "commodity_name": "Maize", "weight_quantity": 1},
-        ],
-    )
-
-    assert data_loader._primary_driven_optional_module_names(
-        ["Maize", "Rice", "Salt"],
-        [primary, secondary],
-    ) == ["Maize", "Salt"]
-
-
 def test_vectorized_series_matches_per_cell_reference():
     """The grouped-aggregation index must reproduce _component_mean_price
     cell-by-cell across unit preference, name fallback, unit-agnostic
@@ -447,83 +428,3 @@ def test_large_series_completes_quickly():
     assert summary["Complete"].astype(bool).all()
     assert len(summary) == len(months)
     assert elapsed < 15, f"basket series took {elapsed:.1f}s for a 28.8k-row frame"
-
-
-def _monthly_row(commodity_id, name, month, region, price):
-    return SimpleNamespace(
-        price_flag="actual",
-        price=price,
-        price_date=pd.Timestamp(f"{month}-01").date(),
-        commodity_name=name,
-        commodity_id=commodity_id,
-        price_type_name="Retail",
-        admin1_name=region,
-        admin2_name=None,
-        market_name=region,
-        market_id=commodity_id * 10 + (1 if region == "Region A" else 2),
-        commodity_unit_id=100,
-        commodity_unit_name="kg",
-        currency_name="Currency",
-        currency_code="CUR",
-        observations=1,
-        data_source="test",
-    )
-
-
-class _ReportabilityRepo:
-    def __init__(self, rows):
-        self.rows = rows
-
-    def get_price_window(self, *_args, commodity_ids=None, **_kwargs):
-        ids = set(commodity_ids or [])
-        return [row for row in self.rows if row.commodity_id in ids]
-
-
-def test_joint_reportability_uses_run_region_intersection_and_effective_aliases():
-    rows = []
-    for month in ("2025-01", "2025-02"):
-        for region in ("Region A", "Region B"):
-            rows.append(_monthly_row(1, "Maize", month, region, 10))
-            if not (month == "2025-02" and region == "Region B"):
-                rows.append(_monthly_row(2, "Beans", month, region, 5))
-    primary = _spec("primary")
-    secondary = _spec(
-        "secondary",
-        scope="selected_regions",
-        regions=["Region A", "Region B"],
-        items=[{"commodity_id": 2, "commodity_name": "Beans", "databridges_unit_id": 100, "weight_quantity": 1}],
-    )
-    availability = SimpleNamespace(
-        cache_version_id="cache-v1",
-        date_start=pd.Timestamp("2025-01-01").date(),
-        date_end=pd.Timestamp("2025-02-01").date(),
-        admin1_names=["Region A", "Region B"],
-    )
-
-    all_regions = data_loader._build_role_aware_reportable_months_payload(
-        canonical="Testland",
-        iso3="TST",
-        repo=_ReportabilityRepo(rows),
-        availability=availability,
-        specs=[primary, secondary],
-        secondary_included=True,
-        run_regions=["Region A", "Region B"],
-    )
-    region_a = data_loader._build_role_aware_reportable_months_payload(
-        canonical="Testland",
-        iso3="TST",
-        repo=_ReportabilityRepo(rows),
-        availability=availability,
-        specs=[primary, secondary],
-        secondary_included=True,
-        run_regions=["Region A"],
-    )
-
-    assert all_regions["primary_reportable_months"] == ["2025-01", "2025-02"]
-    assert all_regions["secondary_reportable_months"] == ["2025-01"]
-    assert all_regions["joint_reportable_months"] == ["2025-01"]
-    assert all_regions["reportable_months"] == ["2025-01"]
-    assert all_regions["missing_by_basket_and_month"]["secondary"]["months"]["2025-02"] == [
-        {"region": "Region B", "scope_label": "Region B", "missing_component_names": ["Beans"]}
-    ]
-    assert region_a["joint_reportable_months"] == ["2025-01", "2025-02"]

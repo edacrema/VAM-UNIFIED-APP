@@ -19,17 +19,16 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import create_engine, text
 
-from app.services.market_monitor.food_basket import SqlCountryFoodBasketRepository
-from app.services.market_monitor.hitl import service as mb_service
-from app.services.market_monitor.hitl.analysis import build_market_bulletin_analysis
-from app.services.market_monitor.hitl.analytical_schemas import MBAnalysisConfig
-from app.services.market_monitor.hitl.contracts import ContractError, validate_unit_plan
-from app.services.market_monitor.hitl.facts import (
+from app.services.market_monitor import service as mb_service
+from app.services.market_monitor.analysis import build_market_bulletin_analysis
+from app.services.market_monitor.analytical_schemas import MBAnalysisConfig
+from app.services.market_monitor.contracts import ContractError, validate_unit_plan
+from app.services.market_monitor.facts import (
     build_basket_definitions_table,
     build_figure_jobs,
     plan_review_units,
 )
-from app.services.market_monitor.hitl.identity import (
+from app.services.market_monitor.identity import (
     artifact_uuid,
     confirmation_uuid,
     evidence_version_uuid,
@@ -38,14 +37,14 @@ from app.services.market_monitor.hitl.identity import (
     unit_uuid,
     validated_scope_uuid,
 )
-from app.services.market_monitor.hitl.ports import (
+from app.services.market_monitor.ports import (
     BasketStorePort,
     FxFallbackPort,
     PriceDataPort,
 )
-from app.services.market_monitor.hitl.runtime import MarketBulletinRuntime
-from app.services.market_monitor.hitl.schemas import ValidateScopeCommand
-from app.services.market_monitor.hitl.storage_policy import (
+from app.services.market_monitor.runtime import MarketBulletinRuntime
+from app.services.market_monitor.schemas import ValidateScopeCommand
+from app.services.market_monitor.storage_policy import (
     ARTIFACT_ID_PREFIX,
     CHECKPOINT_POLICY,
     MB_APPLICATION_ID,
@@ -402,47 +401,47 @@ def test_architecture_guard_enforces_strict_hitl_market_bulletin_boundary() -> N
 
     forbidden_samples = [
         (
-            "app/services/market_monitor/hitl/bad_price_cache.py",
+            "app/services/market_monitor/bad_price_cache.py",
             "from app.services.price_cache.schemas import CacheStatus\n",
             "HITL Market Bulletin boundary imports legacy VAM module or sibling service",
         ),
         (
-            "app/services/market_monitor/hitl/bad_mfi.py",
+            "app/services/market_monitor/bad_mfi.py",
             "from app.services.mfi_drafter.schemas import Session\n",
             "HITL Market Bulletin boundary imports legacy VAM module or sibling service",
         ),
         (
-            "app/services/market_monitor/hitl/bad_runs.py",
+            "app/services/market_monitor/bad_runs.py",
             "from app.shared.runs import store\n",
             "HITL Market Bulletin boundary imports legacy VAM module or sibling service",
         ),
         (
-            "app/services/market_monitor/hitl/bad_llm.py",
+            "app/services/market_monitor/bad_llm.py",
             "from app.shared.llm.client import generate_text\n",
             "HITL Market Bulletin boundary imports legacy VAM module or sibling service",
         ),
         (
-            "app/services/market_monitor/hitl/bad_requests.py",
+            "app/services/market_monitor/bad_requests.py",
             "import requests\n",
             "HITL Market Bulletin boundary imports direct HTTP, SQL, or external data client",
         ),
         (
-            "app/services/market_monitor/hitl/bad_httpx.py",
+            "app/services/market_monitor/bad_httpx.py",
             "import httpx\n",
             "HITL Market Bulletin boundary imports direct HTTP, SQL, or external data client",
         ),
         (
-            "app/services/market_monitor/hitl/bad_sql.py",
+            "app/services/market_monitor/bad_sql.py",
             "import sqlalchemy\n",
             "HITL Market Bulletin boundary imports direct HTTP, SQL, or external data client",
         ),
         (
-            "app/services/market_monitor/hitl/bad_legacy_mm.py",
-            "from app.services.market_monitor.data_loader import MarketDataLoader\n",
-            "HITL Market Bulletin boundary imports legacy market_monitor module",
+            "app/services/market_monitor/bad_cloud.py",
+            "from app.shared.cloud import storage_client\n",
+            "HITL Market Bulletin boundary imports legacy VAM module or sibling service",
         ),
         (
-            "app/services/market_monitor/hitl/bad_fastapi.py",
+            "app/services/market_monitor/bad_fastapi.py",
             "from fastapi import APIRouter\n",
             "application service depends on HTTP framework",
         ),
@@ -454,7 +453,7 @@ def test_architecture_guard_enforces_strict_hitl_market_bulletin_boundary() -> N
     # Thin HTTP adapter path is explicitly allowed to import FastAPI when added in Phase 5
     assert (
         check_architecture.inspect_python(
-            "app/services/market_monitor/hitl/http.py",
+            "app/services/market_monitor/http.py",
             "from fastapi import APIRouter\n",
         )
         == []
@@ -470,7 +469,7 @@ def test_architecture_guard_enforces_strict_hitl_market_bulletin_boundary() -> N
     )
     assert "shared imports product service" in check_architecture.inspect_python(
         "app/shared/infrastructure/market_data/bad_back_import.py",
-        "from app.services.market_monitor.hitl.ports import PriceDataPort\n",
+        "from app.services.market_monitor.ports import PriceDataPort\n",
     )
     assert "shared imports product service" in check_architecture.inspect_python(
         "app/shared/persistence/bad_price_cache.py",
@@ -495,19 +494,19 @@ def _forbid_mkdir(self, *args, **kwargs):
 pathlib.Path.mkdir = _forbid_mkdir
 
 modules = [
-    "app.services.market_monitor.hitl.storage_policy",
-    "app.services.market_monitor.hitl.identity",
-    "app.services.market_monitor.hitl.ports",
-    "app.services.market_monitor.hitl.runtime",
-    "app.services.market_monitor.hitl.schemas",
-    "app.services.market_monitor.hitl.contracts",
-    "app.services.market_monitor.hitl.catalog_service",
-    "app.services.market_monitor.hitl.scope_validation",
-    "app.services.market_monitor.hitl.analytical_schemas",
-    "app.services.market_monitor.hitl.analysis",
-    "app.services.market_monitor.hitl.facts",
-    "app.services.market_monitor.hitl.table_projection",
-    "app.services.market_monitor.hitl.service",
+    "app.services.market_monitor.storage_policy",
+    "app.services.market_monitor.identity",
+    "app.services.market_monitor.ports",
+    "app.services.market_monitor.runtime",
+    "app.services.market_monitor.schemas",
+    "app.services.market_monitor.contracts",
+    "app.services.market_monitor.catalog_service",
+    "app.services.market_monitor.scope_validation",
+    "app.services.market_monitor.analytical_schemas",
+    "app.services.market_monitor.analysis",
+    "app.services.market_monitor.facts",
+    "app.services.market_monitor.table_projection",
+    "app.services.market_monitor.service",
 ]
 for mod in modules:
     __import__(mod)
@@ -598,29 +597,118 @@ def test_protocol_ports_autospec_and_identity_isolation() -> None:
 
 def test_sql_basket_store_adapter_legacy_compatibility_and_lifecycle(tmp_path: Path) -> None:
     engine, _repo, _ = _seed_sqlite_price_cache(tmp_path)
-    legacy_repo = SqlCountryFoodBasketRepository(engine=engine)
     adapter = SqlBasketStoreAdapter(engine=engine)
 
-    # Save primary basket through legacy repository and read through neutral adapter
-    legacy_saved = legacy_repo.save_basket(
-        "SDN",
-        role="primary",
-        basket_name="MEB",
-        scope_type="national",
-        items=[
-            {"commodity_id": 101, "weight_quantity": 90.0},
-            {"commodity_id": 102, "weight_quantity": 15.0},
-        ],
-        created_by_user_id="legacy_editor",
-    )
+    # Seed a pre-existing v1 primary basket row directly in SQL and verify neutral adapter reads it
+    legacy_version_id = str(uuid4())
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                """
+                INSERT INTO country_food_basket_versions (
+                    basket_version_id,
+                    country_iso3,
+                    basket_role,
+                    basket_name,
+                    short_description,
+                    scope_type,
+                    version_number,
+                    status,
+                    created_at,
+                    created_by_user_id,
+                    cache_version_id_at_creation,
+                    change_note
+                ) VALUES (
+                    :vid,
+                    'SDN',
+                    'primary',
+                    'MEB',
+                    NULL,
+                    'national',
+                    1,
+                    'active',
+                    '2026-01-01T00:00:00+00:00',
+                    'legacy_editor',
+                    NULL,
+                    'legacy seed'
+                )
+                """
+            ),
+            {"vid": legacy_version_id},
+        )
+        for item_order, (commodity_id, commodity_name, unit_id, unit_name, weight) in enumerate(
+            (
+                (101, "Sorghum", 1, "KG", 90.0),
+                (102, "Lentils", 1, "KG", 15.0),
+            ),
+            start=1,
+        ):
+            conn.execute(
+                text(
+                    """
+                    INSERT INTO country_food_basket_items (
+                        basket_item_id,
+                        basket_version_id,
+                        commodity_id,
+                        commodity_name_snapshot,
+                        databridges_unit_id,
+                        databridges_unit,
+                        weight_quantity,
+                        sort_order,
+                        item_note
+                    ) VALUES (
+                        :iid,
+                        :vid,
+                        :cid,
+                        :cname,
+                        :uid,
+                        :uname,
+                        :weight,
+                        :sort_order,
+                        NULL
+                    )
+                    """
+                ),
+                {
+                    "iid": str(uuid4()),
+                    "vid": legacy_version_id,
+                    "cid": commodity_id,
+                    "cname": commodity_name,
+                    "uid": unit_id,
+                    "uname": unit_name,
+                    "weight": weight,
+                    "sort_order": item_order,
+                },
+            )
+        conn.execute(
+            text(
+                """
+                INSERT INTO country_food_basket_current (
+                    country_iso3,
+                    basket_role,
+                    active_basket_version_id,
+                    updated_at,
+                    updated_by_user_id
+                ) VALUES (
+                    'SDN',
+                    'primary',
+                    :vid,
+                    '2026-01-01T00:00:00+00:00',
+                    'legacy_editor'
+                )
+                """
+            ),
+            {"vid": legacy_version_id},
+        )
+
     from_adapter = adapter.get_baskets("SDN")
     assert from_adapter["primary"] is not None
-    assert from_adapter["primary"]["basket_version_id"] == legacy_saved.basket_version_id
+    assert from_adapter["primary"]["basket_version_id"] == legacy_version_id
     assert from_adapter["primary"]["version_number"] == 1
     assert [i["commodity_id"] for i in from_adapter["primary"]["items"]] == [101, 102]
     assert from_adapter["secondary"] is None
 
-    # Save secondary selected_regions basket through new adapter and verify legacy repo reads it
+    # Save secondary selected_regions basket through adapter and verify persistence
     sec_v1 = adapter.save_basket(
         "SDN",
         "secondary",
@@ -636,10 +724,10 @@ def test_sql_basket_store_adapter_legacy_compatibility_and_lifecycle(tmp_path: P
             "created_by_user_id": "co_analyst",
         },
     )
-    legacy_pair = legacy_repo.get_active_baskets("SDN")
-    assert legacy_pair["secondary"] is not None
-    assert legacy_pair["secondary"].basket_version_id == sec_v1["basket_version_id"]
-    assert list(legacy_pair["secondary"].regions) == ["Khartoum", "Kassala"]
+    reloaded_pair = adapter.get_baskets("SDN")
+    assert reloaded_pair["secondary"] is not None
+    assert reloaded_pair["secondary"]["basket_version_id"] == sec_v1["basket_version_id"]
+    assert list(reloaded_pair["secondary"]["regions"]) == ["Khartoum", "Kassala"]
 
     # Supersede primary basket -> country-wide monotonic version_number=3 active, v1 superseded
     prim_v2 = adapter.save_basket(

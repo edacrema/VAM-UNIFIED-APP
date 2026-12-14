@@ -18,16 +18,16 @@ import pytest
 from langgraph.types import Command
 from sqlalchemy import create_engine
 
-from app.services.market_monitor.hitl import prompt_policy
-from app.services.market_monitor.hitl import service as mb_service
-from app.services.market_monitor.hitl import workspace as mb_workspace
-from app.services.market_monitor.hitl.contracts import ContractError
-from app.services.market_monitor.hitl.drafting import DraftOutput
-from app.services.market_monitor.hitl.graph import full_review_graph
-from app.services.market_monitor.hitl.model_contracts import MODEL_PROFILES
-from app.services.market_monitor.hitl.render_worker import render
-from app.services.market_monitor.hitl.runtime import MarketBulletinRuntime
-from app.services.market_monitor.hitl.schemas import (
+from app.services.market_monitor import prompt_policy
+from app.services.market_monitor import service as mb_service
+from app.services.market_monitor import workspace as mb_workspace
+from app.services.market_monitor.contracts import ContractError
+from app.services.market_monitor.drafting import DraftOutput
+from app.services.market_monitor.graph import full_review_graph
+from app.services.market_monitor.model_contracts import MODEL_PROFILES
+from app.services.market_monitor.render_worker import render
+from app.services.market_monitor.runtime import MarketBulletinRuntime
+from app.services.market_monitor.schemas import (
     ConfirmUnitCommand,
     CreateSessionCommand,
     FailedSourceVersion,
@@ -42,17 +42,17 @@ from app.services.market_monitor.hitl.schemas import (
     UnitStatus,
     ValidateScopeCommand,
 )
-from app.services.market_monitor.hitl.source_policy import (
+from app.services.market_monitor.source_policy import (
     RETAINED_LIMIT,
     SOURCE_POLICY,
 )
-from app.services.market_monitor.hitl.storage_policy import (
+from app.services.market_monitor.storage_policy import (
     ARTIFACT_ID_PREFIX,
     CHECKPOINT_POLICY,
     FULL_REVIEW_NAMESPACE,
     STORAGE_POLICY,
 )
-from app.services.market_monitor.hitl.worker import register
+from app.services.market_monitor.worker import register
 from app.services.price_cache.migrations import apply_migrations
 from app.services.price_cache.sql_repository import SqlPriceCacheRepository
 from app.shared.context.articles.retrievers import (
@@ -2100,17 +2100,17 @@ def test_phase3_architecture_boundaries_and_inert_imports() -> None:
 
     probe = (
         "import sys; "
-        "import app.services.market_monitor.hitl.model_contracts; "
-        "import app.services.market_monitor.hitl.prompt_policy; "
-        "import app.services.market_monitor.hitl.evidence; "
-        "import app.services.market_monitor.hitl.draft_inputs; "
-        "import app.services.market_monitor.hitl.dependencies; "
-        "import app.services.market_monitor.hitl.revisions; "
-        "import app.services.market_monitor.hitl.review_flow; "
-        "import app.services.market_monitor.hitl.drafting; "
-        "import app.services.market_monitor.hitl.graph; "
-        "import app.services.market_monitor.hitl.worker; "
-        "import app.services.market_monitor.hitl.service; "
+        "import app.services.market_monitor.model_contracts; "
+        "import app.services.market_monitor.prompt_policy; "
+        "import app.services.market_monitor.evidence; "
+        "import app.services.market_monitor.draft_inputs; "
+        "import app.services.market_monitor.dependencies; "
+        "import app.services.market_monitor.revisions; "
+        "import app.services.market_monitor.review_flow; "
+        "import app.services.market_monitor.drafting; "
+        "import app.services.market_monitor.graph; "
+        "import app.services.market_monitor.worker; "
+        "import app.services.market_monitor.service; "
         "assert 'matplotlib.pyplot' not in sys.modules; "
         "assert 'fastapi' not in sys.modules; "
         "assert 'app.services.price_cache' not in sys.modules; "
@@ -2127,8 +2127,8 @@ def test_phase3_architecture_boundaries_and_inert_imports() -> None:
 
 
 def test_multi_province_regional_series_compaction_and_draft_budget() -> None:
-    from app.services.market_monitor.hitl.drafting import DraftConfiguration
-    from app.services.market_monitor.hitl.evidence import _project_regional_basket_series
+    from app.services.market_monitor.drafting import DraftConfiguration
+    from app.services.market_monitor.evidence import _project_regional_basket_series
 
     cfg = DraftConfiguration(template_version="mb-draft-en-v1+integrated-context-v1")
     assert cfg.max_input_characters == 600_000

@@ -10,22 +10,22 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 # Standalone root command resolves the independently runnable backend first.
-from app.services.market_monitor.hitl.http import (
+from app.services.market_monitor.http import (
     MarketBulletinHttpConfig,
     create_market_bulletin_app,
 )
-from app.services.market_monitor.hitl.http import (
+from app.services.market_monitor.http import (
     canonical_openapi as canonical_market_bulletin_openapi,
 )
-from app.services.market_monitor.hitl.ports import (
+from app.services.market_monitor.ports import (
     BasketStorePort,
     FxFallbackPort,
     PriceDataPort,
 )
-from app.services.market_monitor.hitl.runtime import (
+from app.services.market_monitor.runtime import (
     MarketBulletinRuntime,
 )
-from app.services.market_monitor.hitl.storage_policy import (
+from app.services.market_monitor.storage_policy import (
     SessionRepository as MarketBulletinSessionRepository,
 )
 from app.services.mfi_drafter.http import (

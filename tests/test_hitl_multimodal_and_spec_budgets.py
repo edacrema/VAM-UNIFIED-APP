@@ -103,7 +103,7 @@ def test_source_citation_supports_seasonal_map_without_altering_peer_openapi(
 
     # Verify both MFI and Market Bulletin OpenAPI contracts remain byte-identical.
     from app.hitl_runtime import compose_local_service, market_bulletin_service_spec
-    from app.services.market_monitor.hitl.http import (
+    from app.services.market_monitor.http import (
         MarketBulletinHttpConfig,
         canonical_openapi as mb_canonical_openapi,
         create_market_bulletin_app,

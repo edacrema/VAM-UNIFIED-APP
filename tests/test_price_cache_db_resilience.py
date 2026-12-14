@@ -11,7 +11,7 @@ from sqlalchemy import event, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
 
-from app.services.market_monitor.food_basket import SqlCountryFoodBasketRepository
+from app.shared.infrastructure.market_data.basket_adapter import SqlBasketStoreAdapter
 from app.services.price_cache import db_resilience, sql_repository
 from app.services.price_cache.config import load_price_cache_config
 from app.services.price_cache.db_resilience import retry_disconnected_read
@@ -478,10 +478,15 @@ def test_price_cache_multi_query_read_restarts_completely(tmp_path: Path) -> Non
 
 def test_basket_multi_query_read_restarts_completely(monkeypatch, tmp_path: Path) -> None:
     price_repository = _sqlite_repository(tmp_path)
-    repository = SqlCountryFoodBasketRepository(price_repository.engine)
+    repository = SqlBasketStoreAdapter(engine=price_repository.engine)
     saved = repository.save_basket(
         "SSD",
-        items=[{"commodity_id": 1, "weight_quantity": 1}],
+        "primary",
+        {
+            "basket_name": "MEB",
+            "scope_type": "national",
+            "items": [{"commodity_id": 1, "weight_quantity": 1}],
+        },
     )
     basket_query_calls = 0
     original_get_regions = repository._get_regions
@@ -499,20 +504,20 @@ def test_basket_multi_query_read_restarts_completely(monkeypatch, tmp_path: Path
         if "FROM country_food_basket_current" in " ".join(str(statement).split()):
             basket_query_calls += 1
 
-    def fail_regions_once(basket_version_id: str) -> list[str]:
+    def fail_regions_once(conn, basket_version_id: str) -> list[str]:
         nonlocal regions_calls
         regions_calls += 1
         if regions_calls == 1:
             raise _disconnect_error()
-        return original_get_regions(basket_version_id)
+        return original_get_regions(conn, basket_version_id)
 
     event.listen(price_repository.engine, "before_cursor_execute", count_basket_query)
     monkeypatch.setattr(repository, "_get_regions", fail_regions_once)
 
-    reloaded = repository.get_active_basket("SSD")
+    reloaded = repository.get_baskets("SSD")["primary"]
 
     assert reloaded is not None
-    assert reloaded.basket_version_id == saved.basket_version_id
+    assert reloaded["basket_version_id"] == saved["basket_version_id"]
     assert basket_query_calls == 2
 
 
@@ -533,10 +538,9 @@ def test_read_methods_are_protected_and_mutations_are_not() -> None:
         "get_cache_refresh",
     )
     basket_reads = (
-        "get_active_basket",
-        "get_active_baskets",
+        "get_baskets",
         "get_basket_version",
-        "list_basket_history",
+        "list_history",
         "_get_price_row_unit",
     )
     mutations = (
@@ -544,9 +548,8 @@ def test_read_methods_are_protected_and_mutations_are_not() -> None:
         (SqlPriceCacheRepository, "publish_cache_version"),
         (SqlPriceCacheRepository, "acquire_refresh_lock"),
         (SqlPriceCacheRepository, "release_refresh_lock"),
-        (SqlCountryFoodBasketRepository, "save_basket"),
-        (SqlCountryFoodBasketRepository, "archive_basket"),
-        (SqlCountryFoodBasketRepository, "archive_secondary_basket"),
+        (SqlBasketStoreAdapter, "save_basket"),
+        (SqlBasketStoreAdapter, "archive_secondary"),
     )
 
     assert all(
@@ -554,7 +557,7 @@ def test_read_methods_are_protected_and_mutations_are_not() -> None:
         for name in price_reads
     )
     assert all(
-        hasattr(getattr(SqlCountryFoodBasketRepository, name), "__wrapped__")
+        hasattr(getattr(SqlBasketStoreAdapter, name), "__wrapped__")
         for name in basket_reads
     )
     assert all(

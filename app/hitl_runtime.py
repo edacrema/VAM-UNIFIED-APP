@@ -118,7 +118,7 @@ def _mount_mfi_http(host, service) -> None:
 
 
 def _create_mb_http(runtime, runtime_mode: str, frontend_origin: str | None):
-    from app.services.market_monitor.hitl.http import (
+    from app.services.market_monitor.http import (
         MarketBulletinHttpConfig,
         create_market_bulletin_app,
     )
@@ -129,13 +129,13 @@ def _create_mb_http(runtime, runtime_mode: str, frontend_origin: str | None):
 
 
 def _mount_mb_http(host, service) -> None:
-    from app.services.market_monitor.hitl.http import mount_market_bulletin
+    from app.services.market_monitor.http import mount_market_bulletin
 
     mount_market_bulletin(host, service)
 
 
 def _build_mb_runtime(**kwargs: Any):
-    from app.services.market_monitor.hitl.runtime import MarketBulletinRuntime
+    from app.services.market_monitor.runtime import MarketBulletinRuntime
     from app.shared.infrastructure.market_data import (
         PriceCacheDataAdapter,
         SqlBasketStoreAdapter,
@@ -225,16 +225,16 @@ def mfi_service_spec() -> HitlServiceSpec:
 
 
 def market_bulletin_service_spec() -> HitlServiceSpec:
-    from app.services.market_monitor.hitl.model_contracts import MODEL_PROFILES
-    from app.services.market_monitor.hitl.source_policy import SOURCE_POLICY
-    from app.services.market_monitor.hitl.storage_policy import (
+    from app.services.market_monitor.model_contracts import MODEL_PROFILES
+    from app.services.market_monitor.source_policy import SOURCE_POLICY
+    from app.services.market_monitor.storage_policy import (
         ARTIFACT_ID_PREFIX,
         CHECKPOINT_POLICY,
         MB_NAMESPACES,
         STORAGE_POLICY,
         STRUCTURED_SCHEMA_NAME,
     )
-    from app.services.market_monitor.hitl.worker import build_handlers
+    from app.services.market_monitor.worker import build_handlers
 
     return HitlServiceSpec(
         service_id="market_bulletin",

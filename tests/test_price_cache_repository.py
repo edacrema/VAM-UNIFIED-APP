@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import create_engine as create_sqlalchemy_engine
 from sqlalchemy import inspect, text
 
-from app.services.market_monitor.food_basket import BasketRole, SqlCountryFoodBasketRepository
+from app.shared.infrastructure.market_data.basket_adapter import SqlBasketStoreAdapter
 from app.services.price_cache.config import load_price_cache_config
 from app.services.price_cache.fixtures import seed_cache_snapshot
 from app.services.price_cache.migrations import (
@@ -312,23 +312,26 @@ def test_postgres_migration_005_upgrade_and_role_aware_repository_contract():
         assert apply_migrations(engine, "postgres") == ["005_second_food_basket"]
         repo = SqlPriceCacheRepository(engine)
         seed_cache_snapshot(repo)
-        basket_repo = SqlCountryFoodBasketRepository(engine)
-        primary = basket_repo.get_active_basket("SSD", BasketRole.PRIMARY)
+        basket_repo = SqlBasketStoreAdapter(engine=engine)
+        primary = basket_repo.get_baskets("SSD")["primary"]
         secondary = basket_repo.save_basket(
             "SSD",
-            role=BasketRole.SECONDARY,
-            basket_name="Pastoral Basket",
-            short_description="Pastoral household affordability proxy.",
-            items=[{"commodity_id": 2, "weight_quantity": 3}],
+            "secondary",
+            {
+                "basket_name": "Pastoral Basket",
+                "short_description": "Pastoral household affordability proxy.",
+                "scope_type": "national",
+                "items": [{"commodity_id": 2, "weight_quantity": 3}],
+            },
         )
 
         assert primary is not None
-        assert primary.basket_version_id == "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
-        assert primary.basket_name == "MEB"
-        assert primary.version_number == 1
-        assert secondary.version_number == 2
-        assert basket_repo.get_active_baskets("SSD")["primary"].basket_version_id == primary.basket_version_id
-        assert basket_repo.get_active_baskets("SSD")["secondary"].basket_version_id == secondary.basket_version_id
+        assert primary["basket_version_id"] == "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+        assert primary["basket_name"] == "MEB"
+        assert primary["version_number"] == 1
+        assert secondary["version_number"] == 2
+        assert basket_repo.get_baskets("SSD")["primary"]["basket_version_id"] == primary["basket_version_id"]
+        assert basket_repo.get_baskets("SSD")["secondary"]["basket_version_id"] == secondary["basket_version_id"]
     finally:
         engine.dispose()
         with admin_engine.begin() as conn:

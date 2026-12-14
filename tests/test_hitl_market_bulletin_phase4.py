@@ -27,19 +27,19 @@ from sqlalchemy import create_engine
 import main
 from app.hitl_runtime import market_bulletin_service_spec, registered_hitl_specs
 from app.mfi_host import configure_optional_hitl_service, configure_optional_mfi
-from app.services.market_monitor.hitl import service as mb_service
-from app.services.market_monitor.hitl.contracts import ContractError
-from app.services.market_monitor.hitl.drafting import DraftOutput
-from app.services.market_monitor.hitl.http import (
+from app.services.market_monitor import service as mb_service
+from app.services.market_monitor.contracts import ContractError
+from app.services.market_monitor.drafting import DraftOutput
+from app.services.market_monitor.http import (
     MarketBulletinHttpConfig,
     create_market_bulletin_app,
     mount_market_bulletin,
 )
-from app.services.market_monitor.hitl.model_contracts import MODEL_PROFILES
-from app.services.market_monitor.hitl.render_worker import render as render_chart_job
-from app.services.market_monitor.hitl.report_docx import render_report_docx
-from app.services.market_monitor.hitl.runtime import MarketBulletinRuntime
-from app.services.market_monitor.hitl.schemas import (
+from app.services.market_monitor.model_contracts import MODEL_PROFILES
+from app.services.market_monitor.render_worker import render as render_chart_job
+from app.services.market_monitor.report_docx import render_report_docx
+from app.services.market_monitor.runtime import MarketBulletinRuntime
+from app.services.market_monitor.schemas import (
     Command,
     ConfirmUnitCommand,
     CreateSessionCommand,
@@ -54,16 +54,16 @@ from app.services.market_monitor.hitl.schemas import (
     StartDraftCommand,
     ValidateScopeCommand,
 )
-from app.services.market_monitor.hitl.source_policy import (
+from app.services.market_monitor.source_policy import (
     RETAINED_LIMIT,
     SOURCE_POLICY,
 )
-from app.services.market_monitor.hitl.storage_policy import (
+from app.services.market_monitor.storage_policy import (
     ARTIFACT_ID_PREFIX,
     CHECKPOINT_POLICY,
     STORAGE_POLICY,
 )
-from app.services.market_monitor.hitl.worker import register
+from app.services.market_monitor.worker import register
 from app.services.market_monitor.i18n import format_month_label, t
 from app.services.price_cache.migrations import apply_migrations
 from app.services.price_cache.sql_repository import SqlPriceCacheRepository
@@ -1944,13 +1944,13 @@ with patch.object(Path, 'mkdir', forbidden), \
      patch.object(threading.Thread, 'start', forbidden), \
      patch.object(socket, 'getaddrinfo', forbidden), \
      patch.object(dotenv, 'load_dotenv', forbidden):
-    from app.services.market_monitor.hitl import (
+    from app.services.market_monitor import (
         report_models,
         report_docx,
         report_service,
         http,
     )
-    from app.services.market_monitor.hitl.nodes import assemble_report
+    from app.services.market_monitor.nodes import assemble_report
     from app.hitl_runtime import market_bulletin_service_spec
     spec = market_bulletin_service_spec()
     assert spec.service_id == 'market_bulletin'

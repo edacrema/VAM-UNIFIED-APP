@@ -1,26 +1,30 @@
-"""The model client of a Market Monitor run, recording into the run's trace; tests replace llm_provider."""
+"""Explicit application dependencies for the HITL Market Bulletin service."""
+
 from __future__ import annotations
 
-from typing import Dict, Any
+from dataclasses import dataclass
 
-from app.shared.llm import (
-    LLMClient,
-    current_tracer,
-    default_provider,
-    market_monitor_profile,
+from app.services.market_monitor.ports import (
+    BasketStorePort,
+    FxFallbackPort,
+    PriceDataPort,
 )
+from app.services.market_monitor.storage_policy import SessionRepository
+from app.shared.infrastructure.execution import OperationExecutor
+from app.shared.infrastructure.telemetry import Telemetry
+from app.shared.llm.structured_types import ModelProvider
+from app.shared.persistence.ports import ArtifactStore, CheckpointFactory
 
 
-def llm_provider():
-    """The provider Market Monitor's calls go through; tests replace it."""
-    return default_provider()
-
-
-def llm_client(state: Dict[str, Any]) -> LLMClient:
-    """The model client of this report run, recording into the run's trace."""
-    tracer = current_tracer(
-        service="market-monitor",
-        run_id=str(state.get("run_id") or "market-monitor-direct"),
-        initial=state.get("llm_diagnostics"),
-    )
-    return LLMClient(market_monitor_profile(), tracer=tracer, provider=llm_provider())
+@dataclass(frozen=True)
+class MarketBulletinRuntime:
+    repository: SessionRepository
+    artifacts: ArtifactStore
+    checkpoints: CheckpointFactory
+    executor: OperationExecutor
+    sources: dict
+    price_data: PriceDataPort
+    baskets: BasketStorePort
+    fx_fallback: FxFallbackPort | None = None
+    model: ModelProvider | None = None
+    telemetry: Telemetry | None = None
