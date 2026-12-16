@@ -20,24 +20,23 @@ ROOT = Path(__file__).resolve().parents[1]
 # --- MFI Prompt Policy & 4b-v2-Gated Evidence Projection ---
 
 
-def test_mfi_prompt_policy_defaults_to_v1_and_supports_opt_in_v2():
-    assert mfi_prompt_policy.VERSION == "mfi-prompt-4b-v1"
-    assert mfi_prompt_policy.default_version({}) == "mfi-prompt-4b-v1"
-    assert (
-        mfi_prompt_policy.default_version({"MFI_PROMPT_VERSION": "mfi-prompt-4b-v2"})
-        == "mfi-prompt-4b-v2"
-    )
-    with pytest.raises(StorageConflict, match="unsupported_prompt_version"):
-        mfi_prompt_policy.default_version({"MFI_PROMPT_VERSION": "mfi-prompt-4b-v99"})
+def test_mfi_prompt_policy_defaults_to_v2_without_env_toggle_and_retains_v1_compat():
+    assert mfi_prompt_policy.VERSION == "mfi-prompt-4b-v2"
+    assert not hasattr(mfi_prompt_policy, "PROMPT_VERSION_ENV_VAR")
+    assert not hasattr(mfi_prompt_policy, "default_version")
 
     assert mfi_prompt_policy.family_for({"prompt_version": "mfi-prompt-4b-v1"}) == "mfi-prompt-4b-v1"
     assert mfi_prompt_policy.family_for({"prompt_version": "mfi-prompt-4b-v2"}) == "mfi-prompt-4b-v2"
     assert mfi_prompt_policy.family_for({"prompt_version": None}) is None
+    with pytest.raises(StorageConflict, match="unsupported_prompt_version"):
+        mfi_prompt_policy.family_for({"prompt_version": "mfi-prompt-4b-v99"})
     assert mfi_prompt_policy.uses_v2_evidence("mfi-prompt-4b-v1") is False
     assert mfi_prompt_policy.uses_v2_evidence("mfi-prompt-4b-v2") is True
 
+    default_tmpl = mfi_prompt_policy.template(full=True, integrated=True)
     v1_tmpl = mfi_prompt_policy.template(full=True, integrated=True, version="mfi-prompt-4b-v1")
     v2_tmpl = mfi_prompt_policy.template(full=True, integrated=True, version="mfi-prompt-4b-v2")
+    assert default_tmpl == v2_tmpl
     assert v1_tmpl.startswith("mfi-prompt-4b-v1/")
     assert v2_tmpl.startswith("mfi-prompt-4b-v2/")
     assert mfi_prompt_policy.identity(v1_tmpl)["prompt_version"] == "mfi-prompt-4b-v1"
@@ -199,17 +198,22 @@ def test_mb_both_prompt_manifests_pass_strict_36_file_sha256_parity():
     mb_prompt_policy.assert_hitl_prompt_manifest_valid()
 
 
-def test_mb_prompt_family_defaults_aliases_and_identity_roundtrip():
-    assert mb_prompt_policy.default_prompt_family({}) == "mb-prompt-v1"
-    assert (
-        mb_prompt_policy.default_prompt_family({"MB_PROMPT_FAMILY": "mb-prompt-v2"})
-        == "mb-prompt-v2"
-    )
-    # Legacy typo alias maps cleanly to mb-prompt-v1
+def test_mb_prompt_family_defaults_to_v2_without_env_toggle_and_preserves_persisted_v1():
+    assert mb_prompt_policy.PROMPT_FAMILY == "mb-prompt-v2"
+    assert mb_prompt_policy.DEFAULT_PROMPT_FAMILY == "mb-prompt-v2"
+    assert not hasattr(mb_prompt_policy, "PROMPT_FAMILY_ENV_VAR")
+    assert not hasattr(mb_prompt_policy, "default_prompt_family")
+
+    # Missing/blank or legacy typo alias stays safely pinned to mb-prompt-v1 for persisted sessions
+    assert mb_prompt_policy.normalize_prompt_family(None) == "mb-prompt-v1"
+    assert mb_prompt_policy.normalize_prompt_family("") == "mb-prompt-v1"
     assert mb_prompt_policy.normalize_prompt_family("mb-prompts-v1") == "mb-prompt-v1"
+    assert mb_prompt_policy.normalize_prompt_family("mb-prompt-v1") == "mb-prompt-v1"
+    assert mb_prompt_policy.normalize_prompt_family("mb-prompt-v2") == "mb-prompt-v2"
     with pytest.raises(StorageConflict, match="unsupported_prompt_family"):
         mb_prompt_policy.normalize_prompt_family("mb-prompt-v99")
 
+    assert mb_prompt_policy.template(language="en").startswith("mb-prompt-v2/")
     for family in ("mb-prompt-v1", "mb-prompt-v2"):
         for lang in ("en", "fr", "es"):
             tmpl = mb_prompt_policy.template(

@@ -18,7 +18,10 @@ from app.services.mfi_drafter.worker import register
 from app.shared.persistence.records import update
 
 
-@pytest.mark.parametrize("version", [prompt_policy.VERSION, "mfi-integrated-context-v1"])
+@pytest.mark.parametrize(
+    "version",
+    [prompt_policy.VERSION_V2, prompt_policy.VERSION_V1, "mfi-integrated-context-v1"],
+)
 def test_version_survives_preparation_slice_and_new_full_operations(analytical_seed, version):
     root, sid, deps, client, base, _ = copy_seed(analytical_seed, "session-04b/pinning")
     # A fresh synthetic copy explicitly represents either a new or legacy session.
@@ -63,21 +66,28 @@ def test_version_survives_preparation_slice_and_new_full_operations(analytical_s
     assert deps.executor.run_once()
     assert deps.repository.read("draft_slice", sid) == old_checkpoint
     assert len(model.requests) == 2
-    assert (client.get(base).json()["prompt_version"] == prompt_policy.VERSION) == (
-        version == prompt_policy.VERSION
+    is_4b = version in prompt_policy.SUPPORTED_VERSIONS
+    expected_analytical = (
+        prompt_policy.ANALYTICAL_POLICY_V2
+        if version == prompt_policy.VERSION_V2
+        else prompt_policy.ANALYTICAL_POLICY
     )
+    assert (client.get(base).json()["prompt_version"] == version) == is_4b
     for request in model.requests:
         template = json.loads(request.input_text)["template_version"]
-        assert template.startswith(prompt_policy.VERSION) == (version == prompt_policy.VERSION)
-        assert (prompt_policy.ANALYTICAL_POLICY in request.instructions) == (
-            version == prompt_policy.VERSION
-        )
+        assert template.startswith(version) == is_4b
+        assert (expected_analytical in request.instructions) == is_4b
     with deps.repository.transaction() as tx:
         calls = tx.scan("draft_calls", session_id=sid)
-    if version == prompt_policy.VERSION:
+    if is_4b:
         assert {call["template_version"] for call in calls} == {
             json.loads(r.input_text)["template_version"] for r in model.requests
         }
+
+
+def test_new_mfi_session_defaults_to_4b_v2(analytical_seed):
+    _, _, _, client, base, _ = copy_seed(analytical_seed, "session-04b/default-v2")
+    assert client.get(base).json()["prompt_version"] == prompt_policy.VERSION_V2 == "mfi-prompt-4b-v2"
 
 
 def test_material_local_caveat_and_global_limits_reach_preview_and_docx(reviewed):

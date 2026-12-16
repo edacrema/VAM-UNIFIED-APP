@@ -98,7 +98,7 @@ def create_session(
             report_title=command.report_title,
             configuration_version=CONFIGURATION_VERSION,
             analytical_version=ANALYSIS_VERSION,
-            prompt_version=prompt_policy.default_prompt_family(),
+            prompt_version=prompt_policy.PROMPT_FAMILY,
             status=s.SessionStatus.PREPARING,
             limitations=preview.limitations,
         )

@@ -26,7 +26,7 @@ def test_complete_actual_requests_and_call_metadata(tmp_path, mode, kind, rewrit
         (ROOT / "contracts/prompt-baseline-4b-v1.json").read_text(encoding="utf-8")
     )
     name = f"{mode}/{kind}/{'rewrite' if rewrite else 'draft'}"
-    case = seed(tmp_path, mode, kind, rewrite)
+    case = seed(tmp_path, mode, kind, rewrite, version=prompt_policy.VERSION_V1)
     observed = capture(case)
     assert observed == expected["requests"][name]
     payload = json.loads(observed["base"]["input_text"])
@@ -127,7 +127,9 @@ def test_integrated_sources_keep_bytes_metadata_and_duplicate_identity(tmp_path)
     assert prompt_policy.INTEGRATED_CONTEXT_POLICY in requests[0].instructions
 
 
-@pytest.mark.parametrize("version", [None, prompt_policy.VERSION])
+@pytest.mark.parametrize(
+    "version", [None, prompt_policy.VERSION_V1, prompt_policy.VERSION_V2]
+)
 def test_saved_package_and_candidate_survive_code_selection_change(tmp_path, version):
     case = seed(tmp_path, "integrated", "dimension", True, version=version)
     key = str(old.uid(2)) + ":0"
@@ -203,7 +205,7 @@ def test_mfi_4b_v2_requests_match_reviewed_baseline_and_keep_v1_isolated(
         (ROOT / "contracts/prompt-baseline-4b-v2.json").read_text(encoding="utf-8")
     )
     name = f"{mode}/{kind}/{'rewrite' if rewrite else 'draft'}"
-    case = seed(tmp_path, mode, kind, rewrite, version=prompt_policy.VERSION_V2)
+    case = seed(tmp_path, mode, kind, rewrite)
     observed = capture(case)
     assert observed == expected["requests"][name]
     assert observed["base"]["instructions"].startswith(prompt_policy.ANALYTICAL_POLICY_V2)

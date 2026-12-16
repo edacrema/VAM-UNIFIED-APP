@@ -1,12 +1,10 @@
-"""Multilingual HITL Market Bulletin prompt families (`mb-prompt-v1`, `mb-prompt-v2`) and SHA-256 parity manifest validator."""
+"""Multilingual HITL Market Bulletin prompt families (`mb-prompt-v2` standard, `mb-prompt-v1` read-only compat) and SHA-256 parity manifest validator."""
 
 from __future__ import annotations
 
 import hashlib
 import json
-import os
 import string
-from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -21,11 +19,10 @@ from app.shared.persistence.ports import StorageConflict
 
 PROMPT_FAMILY_V1 = "mb-prompt-v1"
 PROMPT_FAMILY_V2 = "mb-prompt-v2"
-PROMPT_FAMILY = PROMPT_FAMILY_V1
-DEFAULT_PROMPT_FAMILY = PROMPT_FAMILY_V1
+PROMPT_FAMILY = PROMPT_FAMILY_V2
+DEFAULT_PROMPT_FAMILY = PROMPT_FAMILY_V2
 SUPPORTED_PROMPT_FAMILIES: tuple[str, ...] = (PROMPT_FAMILY_V1, PROMPT_FAMILY_V2)
 LEGACY_PROMPT_FAMILY_ALIASES: dict[str, str] = {"mb-prompts-v1": PROMPT_FAMILY_V1}
-PROMPT_FAMILY_ENV_VAR = "MB_PROMPT_FAMILY"
 
 ASSEMBLY_VERSION = "assembly-v1"
 REWRITE_VERSION = "rewrite-v1"
@@ -65,21 +62,14 @@ class HitlPromptRegistryError(RuntimeError):
 
 
 def normalize_prompt_family(family: str | None) -> str:
-    """Resolve supported prompt family names, mapping legacy `mb-prompts-v1` to `mb-prompt-v1`."""
+    """Resolve persisted prompt family names; missing or legacy `mb-prompts-v1` stays pinned to v1."""
     raw = str(family or "").strip()
     if not raw:
-        return DEFAULT_PROMPT_FAMILY
+        return PROMPT_FAMILY_V1
     normalized = LEGACY_PROMPT_FAMILY_ALIASES.get(raw, raw)
     if normalized not in SUPPORTED_PROMPT_FAMILIES:
         raise StorageConflict("unsupported_prompt_family")
     return normalized
-
-
-def default_prompt_family(environ: Mapping[str, str] | None = None) -> str:
-    """Return the configured creation-time prompt family (defaults to `mb-prompt-v1`)."""
-    source = os.environ if environ is None else environ
-    configured = str(source.get(PROMPT_FAMILY_ENV_VAR) or "").strip()
-    return normalize_prompt_family(configured or DEFAULT_PROMPT_FAMILY)
 
 
 def prompt_paths_for_family(family: str = PROMPT_FAMILY) -> tuple[Path, Path]:

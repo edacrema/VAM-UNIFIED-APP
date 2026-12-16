@@ -684,12 +684,24 @@ def _prepare_session_to_ready(
 
 def test_hitl_prompt_manifest_and_multilingual_parity(tmp_path: Path) -> None:
     assert prompt_policy.validate_hitl_prompt_manifest(strict_hashes=True) == []
+    assert (
+        prompt_policy.validate_hitl_prompt_manifest(
+            strict_hashes=True, family=prompt_policy.PROMPT_FAMILY_V1
+        )
+        == []
+    )
     prompt_policy.assert_hitl_prompt_manifest_valid()
 
     manifest = prompt_policy.load_hitl_prompt_manifest()
-    assert manifest["prompt_family"] == "mb-prompt-v1"
+    assert manifest["prompt_family"] == "mb-prompt-v2"
     assert manifest["languages"] == ["en", "es", "fr"]
     assert len(manifest["prompts"]) == 12
+    assert (
+        prompt_policy.load_hitl_prompt_manifest(family=prompt_policy.PROMPT_FAMILY_V1)[
+            "prompt_family"
+        ]
+        == "mb-prompt-v1"
+    )
 
     for lang in ("en", "fr", "es"):
         for integrated in (False, True):
@@ -719,9 +731,9 @@ def test_hitl_prompt_manifest_and_multilingual_parity(tmp_path: Path) -> None:
         prompt_policy.identity("mb-prompt-v1/full/de/integrated/assembly-v1")
     assert bad_tmpl.value.code == "unsupported_prompt_template"
 
-    # Copy templates to tmp_path and verify tamper detection on English hash, translation sync, and placeholders.
-    copied_root = tmp_path / "prompt_templates"
-    shutil.copytree(prompt_policy.PROMPT_ROOT, copied_root)
+    # Copy active v2 templates to tmp_path and verify tamper detection on English hash, translation sync, and placeholders.
+    copied_root = tmp_path / "prompt_templates_v2"
+    shutil.copytree(prompt_policy.PROMPT_ROOT_V2, copied_root)
     copied_manifest = copied_root / "manifest.json"
     assert (
         prompt_policy.validate_hitl_prompt_manifest(
@@ -947,9 +959,11 @@ def test_end_to_end_multilingual_full_review_flow(
     assert final_session.active_unit_id is None
     assert final_session.available_actions == ("reopen",)
 
-    # Verify 8 initial drafts + 1 rewrite = 9 model calls, all in locked language.
+    # Verify 8 initial drafts + 1 rewrite = 9 model calls, all in locked language and standard mb-prompt-v2.
+    assert final_session.prompt_version == "mb-prompt-v2"
     assert len(provider.calls) == 9
     assert all(c["payload"]["language"] == language for c in provider.calls)
+    assert all(c["payload"]["template_version"].startswith("mb-prompt-v2/") for c in provider.calls)
 
     # Verify persisted ConfirmationEvents for every unit.
     with runtime.repository.transaction(
@@ -957,6 +971,63 @@ def test_end_to_end_multilingual_full_review_flow(
     ) as tx:
         confirmations = tx.scan("confirmations", session_id=session_id)
     assert len(confirmations) == 8
+
+
+@pytest.mark.parametrize("persisted_version", ["mb-prompt-v1", "mb-prompts-v1"])
+def test_persisted_mb_v1_and_legacy_alias_sessions_continue_under_v2_default(
+    tmp_path: Path,
+    persisted_version: str,
+) -> None:
+    """Already-persisted `mb-prompt-v1` / legacy `mb-prompts-v1` sessions keep drafting on v1 after v2 becomes default."""
+    price_adapter, basket_adapter = _seed_market_environment(tmp_path)
+    provider = ControlledModelProvider()
+    runtime, executor = _build_runtime(
+        tmp_path,
+        price_adapter=price_adapter,
+        basket_adapter=basket_adapter,
+        sources=_build_retrievers(),
+        model=provider,
+        subdir=f"mb_compat_{persisted_version}",
+    )
+    session_id = _prepare_session_to_ready(
+        runtime,
+        executor,
+        language="en",
+        enabled_modules=(),
+    )
+    # Simulate an existing DB session created before the v2 promotion
+    with runtime.repository.transaction(
+        artifact_scope=ArtifactScope(session_id=str(session_id), include_new=False)
+    ) as tx:
+        raw_session = tx.get("sessions", session_id)
+        assert raw_session is not None
+        assert raw_session["prompt_version"] == "mb-prompt-v2"
+        tx.put(
+            "sessions",
+            session_id,
+            {
+                **raw_session,
+                "revision": raw_session["revision"] + 1,
+                "prompt_version": persisted_version,
+            },
+            expected=raw_session["revision"],
+        )
+
+    s_before = mb_service.read_session(runtime, session_id)
+    mb_service.start_drafting(
+        runtime,
+        session_id,
+        StartDraftCommand(
+            request_id=uuid4(),
+            expected_session_revision=s_before.revision,
+        ),
+    )
+    assert executor.run_once(lease_seconds=300) is True
+    s_after = mb_service.read_session(runtime, session_id)
+    assert s_after.status == SessionStatus.REVIEW
+    assert s_after.prompt_version == "mb-prompt-v1"
+    assert len(provider.calls) == 1
+    assert provider.calls[0]["payload"]["template_version"].startswith("mb-prompt-v1/")
 
 
 # ---------------------------------------------------------------------------

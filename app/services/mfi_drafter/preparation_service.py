@@ -131,7 +131,7 @@ def create_session(deps, command):
             report_title=command.report_title,
             configuration_version="analysis-config-v1",
             analytical_version=ANALYSIS_VERSION,
-            prompt_version=prompt_policy.default_version(),
+            prompt_version=prompt_policy.VERSION,
             status="preparing",
         )
         op = new_operation(session, command.request_id, "prepare", input_artifacts=(session.input,))

@@ -1,15 +1,14 @@
-"""MFI prompt families (`mfi-prompt-4b-v1` and `mfi-prompt-4b-v2`): explicit composition, never a graph/checkpoint version.
+"""MFI prompt families (`mfi-prompt-4b-v2` standard, `mfi-prompt-4b-v1` read-only compat).
 
 Session 4 strings remain in prompts.py. This module does not import the VAM checkout.
 Changing a block or composition requires a new family and a reviewed request baseline.
-`mfi-prompt-4b-v1` blocks are strictly immutable so persisted v1 sessions and locked
-4b-v1 baselines stay byte-identical. `mfi-prompt-4b-v2` is opt-in via
-`MFI_PROMPT_VERSION=mfi-prompt-4b-v2` until live human-reviewed evaluation sign-off.
+`mfi-prompt-4b-v2` is the active standard for all new sessions; `mfi-prompt-4b-v1`
+blocks remain strictly immutable so persisted v1 sessions and locked 4b-v1 baselines
+stay byte-identical.
 """
 
 from __future__ import annotations
 
-import os
 from collections.abc import Mapping
 from typing import Any
 
@@ -17,9 +16,8 @@ from app.shared.persistence.ports import StorageConflict
 
 VERSION_V1 = "mfi-prompt-4b-v1"
 VERSION_V2 = "mfi-prompt-4b-v2"
-VERSION = VERSION_V1
+VERSION = VERSION_V2
 SUPPORTED_VERSIONS: tuple[str, ...] = (VERSION_V1, VERSION_V2)
-PROMPT_VERSION_ENV_VAR = "MFI_PROMPT_VERSION"
 
 ASSEMBLY_VERSION = "assembly-v1"
 REWRITE_VERSION = "rewrite-v1"
@@ -501,16 +499,6 @@ _FAMILIES: dict[str, dict[str, Any]] = {
         "repair": REPAIR_POLICY_V2,
     },
 }
-
-
-def default_version(environ: Mapping[str, str] | None = None) -> str:
-    """Return the configured creation-time prompt family (defaults to `mfi-prompt-4b-v1`)."""
-    source = os.environ if environ is None else environ
-    configured = str(source.get(PROMPT_VERSION_ENV_VAR) or "").strip()
-    version = configured or VERSION
-    if version not in SUPPORTED_VERSIONS:
-        raise StorageConflict("unsupported_prompt_version")
-    return version
 
 
 def family_for(session: Mapping[str, Any]) -> str | None:
