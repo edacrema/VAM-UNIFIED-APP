@@ -141,6 +141,7 @@ def continue_full(deps, session_id, command):
         ]
         target = next(u for u in units if u.status != s.UnitStatus.CONFIRMED)
         old = tx.get("draft_slice", session_id)
+        family = prompt_policy.family_for(record(session))
         tx.put(
             "full_review",
             session_id,
@@ -154,8 +155,9 @@ def continue_full(deps, session_id, command):
                     "template_version": prompt_policy.template(
                         full=True,
                         integrated=manifest.context_policy == "integrated-drafting-v1",
+                        version=family,
                     )
-                    if prompt_policy.is_current(record(session))
+                    if family is not None
                     else "mfi-full-unit-v1",
                 },
                 "boundary": "full_review",

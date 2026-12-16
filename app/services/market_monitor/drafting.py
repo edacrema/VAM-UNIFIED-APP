@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 from uuid import UUID, uuid4, uuid5
 
@@ -38,6 +38,9 @@ from app.services.market_monitor.review_flow import (
     policy,
     verified_revision,
 )
+from app.services.market_monitor.reviewer_warnings import (
+    detect_market_bulletin_reviewer_warnings,
+)
 from app.services.market_monitor.revisions import (
     new_revision,
     record_revision_artifact,
@@ -63,6 +66,11 @@ from app.shared.documents.rich_text.schema import (
     ListBlock,
     ListItem,
     Text,
+)
+from app.shared.documents.rich_text.warnings import (
+    find_empty_parent_list_items,
+    find_insert_graph_tokens,
+    find_raw_citation_markers,
 )
 from app.shared.infrastructure.operation_runtime import OperationContext, now
 from app.shared.llm.structured import (
@@ -109,12 +117,14 @@ def normalize_generated_document(
     language: s.ReportLanguage,
     *,
     reference_titles: Sequence[str] = (),
+    protected_phrases: Sequence[str] = (),
 ) -> CanonicalDocument:
     """Apply `i18n.normalize_generated_text` ONLY to non-link `Text` leaves of LLM-generated documents."""
     if language == "en":
         return normalize(document)
 
     titles = tuple(t for t in reference_titles if str(t or "").strip())
+    phrases = tuple(p for p in protected_phrases if str(p or "").strip())
 
     def transform_inline(parts: Sequence[Inline]) -> tuple[Inline, ...]:
         out: list[Inline] = []
@@ -124,6 +134,7 @@ def normalize_generated_document(
                     part.text,
                     language,
                     reference_titles=titles,
+                    protected_phrases=phrases,
                 )
                 out.append(
                     part.model_copy(
@@ -190,9 +201,11 @@ def start_drafting(
         ]
         first = units[0]
         integrated = manifest.context_policy == "integrated-drafting-v1"
+        family = prompt_policy.normalize_prompt_family(session.prompt_version)
         tmpl = prompt_policy.template(
             language=session.language,
             integrated=integrated,
+            family=family,
         )
         cfg = DraftConfiguration(template_version=tmpl)
 
@@ -220,7 +233,7 @@ def start_drafting(
                 "status": next_status,
                 "available_actions": (),
                 "limitations": manifest.limitations,
-                "prompt_version": prompt_policy.PROMPT_FAMILY,
+                "prompt_version": family,
             }
         )
         op = new_operation(
@@ -287,21 +300,30 @@ def read_unit(
             return cache[identity]
 
         review = tx.get("reviews", unit_id)
+        working_rev = load_revision(unit.working_revision_id)
+        confirmed_rev = load_revision(unit.confirmed_revision_id)
+        active_rev = working_rev or confirmed_rev
         history_items = tuple(
             rev
             for identity in unit.history_revision_ids
             if (rev := load_revision(identity)) is not None
         )
+        profile_payload = read_json(deps.artifacts, manifest.analytical_profile)
         return s.UnitDetail(
             unit=unit,
-            working_revision=load_revision(unit.working_revision_id),
-            confirmed_revision=load_revision(unit.confirmed_revision_id),
+            working_revision=working_rev,
+            confirmed_revision=confirmed_rev,
             review_id=(
                 UUID(str(review["review_id"]))
                 if review is not None and review.get("status") == "pending"
                 else None
             ),
             history=history_items,
+            reviewer_warnings=detect_market_bulletin_reviewer_warnings(
+                active_rev.document if active_rev is not None else None,
+                unit_kind=unit.kind,
+                profile=profile_payload,
+            ),
         )
 
 
@@ -466,9 +488,11 @@ def assemble(deps: MarketBulletinRuntime, context: OperationContext) -> None:
     integrated = manifest.context_policy == "integrated-drafting-v1"
     rewrite = op["kind"] == "rewrite"
 
+    family = prompt_policy.normalize_prompt_family(session.prompt_version)
     expected_base = prompt_policy.template(
         language=session.language,
         integrated=integrated,
+        family=family,
     )
     if config.template_version != expected_base:
         raise StorageConflict("prompt_configuration_mismatch")
@@ -477,6 +501,7 @@ def assemble(deps: MarketBulletinRuntime, context: OperationContext) -> None:
         language=session.language,
         integrated=integrated,
         rewrite=rewrite,
+        family=family,
     )
     config = config.model_copy(update={"template_version": effective_template})
 
@@ -559,6 +584,7 @@ def assemble(deps: MarketBulletinRuntime, context: OperationContext) -> None:
             language=session.language,
             integrated=integrated,
             rewrite=rewrite,
+            family=family,
         ),
         input_text=json.dumps(validated_payload, ensure_ascii=False, sort_keys=True),
         response_schema=DraftOutput.model_json_schema(),
@@ -607,17 +633,19 @@ def attempt_request(
 
     if attempt > 1:
         lang = str(parsed_identity["language"])
+        fam = str(parsed_identity["prompt_family"])
         effective = prompt_policy.template(
             language=lang,  # type: ignore[arg-type]
             integrated=parsed_identity["context_mode"] == "integrated",
             rewrite=parsed_identity["operation_version"] == prompt_policy.REWRITE_VERSION,
             repair=True,
+            family=fam,
         )
         payload["template_version"] = effective
         base = base.model_copy(
             update={
                 "instructions": base.instructions
-                + prompt_policy.repair_instructions(lang),  # type: ignore[arg-type]
+                + prompt_policy.repair_instructions(lang, family=fam),  # type: ignore[arg-type]
                 "input_text": json.dumps(payload, ensure_ascii=False, sort_keys=True),
             }
         )
@@ -646,17 +674,16 @@ def validate(
         if not has_prose(result.document):
             raise ValueError("DraftOutput document contains no prose")
 
-        for block in report_blocks(result.document):
-            for part in block.content:
-                if isinstance(part, Text):
-                    if _INSERT_GRAPH_RE.search(part.text):
-                        raise ValueError(
-                            "Forbidden [INSERT GRAPH] placeholder in prose"
-                        )
-                    if _RAW_CITATION_MARKER_RE.search(part.text):
-                        raise ValueError(
-                            "Forbidden raw textual citation marker in prose; use Citation AST atoms"
-                        )
+        if find_insert_graph_tokens(result.document):
+            raise ValueError("Forbidden [INSERT GRAPH] placeholder in prose")
+        if find_raw_citation_markers(result.document):
+            raise ValueError(
+                "Forbidden raw textual citation marker in prose; use Citation AST atoms"
+            )
+        if find_empty_parent_list_items(result.document):
+            raise ValueError(
+                "Malformed list structure: empty parent ListItem wrapping nested children"
+            )
 
         permitted_ids = {item["source_id"] for item in payload["citations"]}
         allowed = tuple(
@@ -929,10 +956,22 @@ def publish_draft(deps: MarketBulletinRuntime, context: OperationContext) -> Non
     session_obj = s.ReportSession.model_validate(raw_session)
 
     result = validate(response["text"], request, manifest)
+    basket_protected: list[str] = []
+    try:
+        basket_tbl = read_json(deps.artifacts, manifest.basket_definitions_table)
+        for row in basket_tbl.get("rows") or ():
+            if isinstance(row, Mapping):
+                for key_name in ("basket_name", "short_description"):
+                    val = str(row.get(key_name) or "").strip()
+                    if val:
+                        basket_protected.append(val)
+    except Exception:
+        pass
     normalized_doc = normalize_generated_document(
         result.document,
         session_obj.language,
         reference_titles=tuple(c.title for c in manifest.citations),
+        protected_phrases=tuple(basket_protected),
     )
     if not has_prose(normalized_doc):
         raise ModelFailure("draft_validation_failed", retryable=False)

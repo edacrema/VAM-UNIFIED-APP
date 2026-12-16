@@ -1,0 +1,218 @@
+{
+  "languages": [
+    "en",
+    "es",
+    "fr"
+  ],
+  "prompt_family": "mb-prompt-v2",
+  "prompts": {
+    "commodity_analysis": {
+      "hashes": {
+        "en": "4dd8bb3aa4c1edb34a63f212e8a634285f1549a08b9ebdd22226bb127aae31f5",
+        "es": "e2722b97fb425c4c92db2549b3ef01a324da24c95d84c410549bc74c9c3dc34b",
+        "fr": "316cc864df5fe4d4df963da6a8f3483a4f3618b21d1a50b5a9f1ffb417c0df11"
+      },
+      "languages": [
+        "en",
+        "es",
+        "fr"
+      ],
+      "placeholders": [],
+      "translations_of": {
+        "es": "4dd8bb3aa4c1edb34a63f212e8a634285f1549a08b9ebdd22226bb127aae31f5",
+        "fr": "4dd8bb3aa4c1edb34a63f212e8a634285f1549a08b9ebdd22226bb127aae31f5"
+      }
+    },
+    "exchange_rate": {
+      "hashes": {
+        "en": "4bc1cc2686a2faa46c907e0c03898c54ca5a808a23645d613f752a57500735d6",
+        "es": "838341e42f198b7050d61f1d2ff751db7d34ef257aa71519d463cd70471b9ec3",
+        "fr": "1f28bfa0b59071f23dbb05fb6d68fb41b360de1f27a2f8177a34b87eaa84cd8b"
+      },
+      "languages": [
+        "en",
+        "es",
+        "fr"
+      ],
+      "placeholders": [],
+      "translations_of": {
+        "es": "4bc1cc2686a2faa46c907e0c03898c54ca5a808a23645d613f752a57500735d6",
+        "fr": "4bc1cc2686a2faa46c907e0c03898c54ca5a808a23645d613f752a57500735d6"
+      }
+    },
+    "fuel_energy": {
+      "hashes": {
+        "en": "b4ca5bec457583b8873ca5a93534f4c2c55d905ff1c7664f4354c8424dbd3f7f",
+        "es": "cfbf3e77f42ff8da23421b6f80f1867baa2460f1296c18a5af8b961238453425",
+        "fr": "f37493b71dc69f42ff71395abb225606fe7ae7d08a46beed612671860d17db5a"
+      },
+      "languages": [
+        "en",
+        "es",
+        "fr"
+      ],
+      "placeholders": [],
+      "translations_of": {
+        "es": "b4ca5bec457583b8873ca5a93534f4c2c55d905ff1c7664f4354c8424dbd3f7f",
+        "fr": "b4ca5bec457583b8873ca5a93534f4c2c55d905ff1c7664f4354c8424dbd3f7f"
+      }
+    },
+    "highlights": {
+      "hashes": {
+        "en": "7f3a1974e6792cd376166b1a02761c82b2721322bcf98f0940f720ee4cd9a3e0",
+        "es": "0b662ece7cce476f8675d35cca0be20fa76a3eea627f8e22d6f3a3eeeb2b089c",
+        "fr": "f779360971bbba20e4c1178cff395bcbe0181877bdaf3e5b392dc5e4d70d7eff"
+      },
+      "languages": [
+        "en",
+        "es",
+        "fr"
+      ],
+      "placeholders": [],
+      "translations_of": {
+        "es": "7f3a1974e6792cd376166b1a02761c82b2721322bcf98f0940f720ee4cd9a3e0",
+        "fr": "7f3a1974e6792cd376166b1a02761c82b2721322bcf98f0940f720ee4cd9a3e0"
+      }
+    },
+    "integrated_context_policy": {
+      "hashes": {
+        "en": "755058e9a30e7b40399dbd23a3f1a7757e625c9f9a263cf312782cad2e2a5e5a",
+        "es": "26cea352b5f84e430450543df9f9d4aaa2e688a593dcfecb10ece9e6cb9b80f1",
+        "fr": "b80f1b4d6792d62e2acb525c904cf5e2c0a5316405b7feadc85b2eeb267c5d97"
+      },
+      "languages": [
+        "en",
+        "es",
+        "fr"
+      ],
+      "placeholders": [],
+      "translations_of": {
+        "es": "755058e9a30e7b40399dbd23a3f1a7757e625c9f9a263cf312782cad2e2a5e5a",
+        "fr": "755058e9a30e7b40399dbd23a3f1a7757e625c9f9a263cf312782cad2e2a5e5a"
+      }
+    },
+    "labour_market": {
+      "hashes": {
+        "en": "c81d3e1a0a32daf4a59a33e5790d75f5d6e982d17ec08417854513393e065c4b",
+        "es": "85cf8ca9729e582985ad85bb4a9d73fbf87ecfefed009c66f12511f821ecca51",
+        "fr": "54c99a25bd8edd773265b3ba8f716ab6503e0ed13631181b2d29e705c06a6d04"
+      },
+      "languages": [
+        "en",
+        "es",
+        "fr"
+      ],
+      "placeholders": [],
+      "translations_of": {
+        "es": "c81d3e1a0a32daf4a59a33e5790d75f5d6e982d17ec08417854513393e065c4b",
+        "fr": "c81d3e1a0a32daf4a59a33e5790d75f5d6e982d17ec08417854513393e065c4b"
+      }
+    },
+    "livestock_animal_products": {
+      "hashes": {
+        "en": "7bbba6069037619b6bfe88d3808be5f352322f0068b5e15380672ac6eeb0ef7f",
+        "es": "0aaca4bacebb29ad0cd570efbf7d7ce96c8eb0b549e04d631917841727c4ba6e",
+        "fr": "a649dd66d98fceca7191e525a76b6c29bde6abfe040e3ea3a20f4494c2eb28be"
+      },
+      "languages": [
+        "en",
+        "es",
+        "fr"
+      ],
+      "placeholders": [],
+      "translations_of": {
+        "es": "7bbba6069037619b6bfe88d3808be5f352322f0068b5e15380672ac6eeb0ef7f",
+        "fr": "7bbba6069037619b6bfe88d3808be5f352322f0068b5e15380672ac6eeb0ef7f"
+      }
+    },
+    "market_overview": {
+      "hashes": {
+        "en": "4a8c859bf153f14fa696f050183b366a5a381fa79be72ecf7947c6c40ff31d8e",
+        "es": "774fd2f652c1ad81a9f88a9416ff2a30112c08c4dbb2090388f96cb356cc9fc1",
+        "fr": "3e9a366a6908ac134522fc0f669247e5b376d7b1343088ffb41440c75b870d83"
+      },
+      "languages": [
+        "en",
+        "es",
+        "fr"
+      ],
+      "placeholders": [],
+      "translations_of": {
+        "es": "4a8c859bf153f14fa696f050183b366a5a381fa79be72ecf7947c6c40ff31d8e",
+        "fr": "4a8c859bf153f14fa696f050183b366a5a381fa79be72ecf7947c6c40ff31d8e"
+      }
+    },
+    "regional_highlights": {
+      "hashes": {
+        "en": "9672f007bc7ffde2482336cb5b7c2b9d0d6d37a4019792e97d8ed8d6eca496f6",
+        "es": "541826b2396fe0dd8fc7882d5fb2b0b6c266655c954e52931ebe21e0116fa4a6",
+        "fr": "f4c66781f9ad0e605217cd53018df81c81e91247e96a04d09f28be7f7572fe12"
+      },
+      "languages": [
+        "en",
+        "es",
+        "fr"
+      ],
+      "placeholders": [],
+      "translations_of": {
+        "es": "9672f007bc7ffde2482336cb5b7c2b9d0d6d37a4019792e97d8ed8d6eca496f6",
+        "fr": "9672f007bc7ffde2482336cb5b7c2b9d0d6d37a4019792e97d8ed8d6eca496f6"
+      }
+    },
+    "repair_policy": {
+      "hashes": {
+        "en": "291bbfe85f0ff40e4f14397be623eb521feff0a4d086c17ff5018d1d2d366dcb",
+        "es": "9fc11e4603f5b6d395f594df3668bc8a4dc836b079bdfc8cdc71de7b9f742332",
+        "fr": "388d646116f739abf3869d4f59fcd4a3888a8b01f620f805fe295ea91a7b6664"
+      },
+      "languages": [
+        "en",
+        "es",
+        "fr"
+      ],
+      "placeholders": [],
+      "translations_of": {
+        "es": "291bbfe85f0ff40e4f14397be623eb521feff0a4d086c17ff5018d1d2d366dcb",
+        "fr": "291bbfe85f0ff40e4f14397be623eb521feff0a4d086c17ff5018d1d2d366dcb"
+      }
+    },
+    "rewrite_policy": {
+      "hashes": {
+        "en": "cb8a4632c4e1f99fa7a16fafac4ecf11465c09611b9e32e2692bb54c4bd238a0",
+        "es": "4fd07343029a6980f9e747fa970a1b6baafc7609fd50924154d1885764aefd47",
+        "fr": "f7a42378aa92c2d97bbd51562cc7a621f6e5a4c56e009d3b6e38cdbd1d894640"
+      },
+      "languages": [
+        "en",
+        "es",
+        "fr"
+      ],
+      "placeholders": [],
+      "translations_of": {
+        "es": "cb8a4632c4e1f99fa7a16fafac4ecf11465c09611b9e32e2692bb54c4bd238a0",
+        "fr": "cb8a4632c4e1f99fa7a16fafac4ecf11465c09611b9e32e2692bb54c4bd238a0"
+      }
+    },
+    "system_policy": {
+      "hashes": {
+        "en": "9da026532bf3873a568206b799a9244c35c905f1509109bac378a10282c1b1c6",
+        "es": "52cc3a78f09b271d18633070f3f66ce2e9f5d21d332987f1f513f313c8f4b9ce",
+        "fr": "5ad36e9b856cdabb1013e21106bc74d48a0b7d29ddf8a263f57bb5041b60f08f"
+      },
+      "languages": [
+        "en",
+        "es",
+        "fr"
+      ],
+      "placeholders": [
+        "language_name",
+        "locale_instruction",
+        "terminology_glossary"
+      ],
+      "translations_of": {
+        "es": "9da026532bf3873a568206b799a9244c35c905f1509109bac378a10282c1b1c6",
+        "fr": "9da026532bf3873a568206b799a9244c35c905f1509109bac378a10282c1b1c6"
+      }
+    }
+  }
+}

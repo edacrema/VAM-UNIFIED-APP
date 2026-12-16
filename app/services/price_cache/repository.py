@@ -40,6 +40,7 @@ class PriceCacheRepository(Protocol):
         commodity_ids: Optional[Sequence[int]] = None,
         market_ids: Optional[Sequence[int]] = None,
         admin1_names: Optional[Sequence[str]] = None,
+        price_type_name: Optional[str] = None,
     ) -> List[MonthlyPriceRecord]:
         ...
 

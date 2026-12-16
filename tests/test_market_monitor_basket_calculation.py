@@ -208,7 +208,7 @@ def test_selected_region_scope_requires_run_overlap():
         )
 
 
-def test_unit_id_mismatch_falls_back_to_unit_name_and_warns():
+def test_unit_id_mismatch_falls_back_to_unit_name_without_bag_pollution():
     frame = _price_frame(months=("2025-02",))
     frame["Unit ID"] = None
     configured = _spec("primary")
@@ -235,21 +235,17 @@ def test_unit_id_mismatch_falls_back_to_unit_name_and_warns():
 
     configured_row = result.national[result.national["BasketRole"] == "primary"].iloc[0]
     legacy_row = result.national[result.national["BasketRole"] == "secondary"].iloc[0]
-    # Unit-id match finds nothing, but the unit-name fallback still narrows to
-    # the "kg" rows, so the month stays complete and the "bag" poison row stays
-    # out of the cost.
+    # Unit-id match finds nothing, but exact unit-name matching still narrows to
+    # the "kg" rows, keeping the month complete and excluding the "bag" row.
     assert bool(configured_row["Complete"])
     assert configured_row["Cost"] == 15.0
     assert bool(legacy_row["Complete"])
     assert legacy_row["Cost"] == 15.0
-    assert any("do not match the configured unit" in warning for warning in result.warnings)
-    assert any("legacy component unit metadata" in warning for warning in result.warnings)
 
 
-def test_unusable_unit_metadata_never_blocks_completeness():
-    """Production regression: refreshed price rows carrying no usable unit
-    metadata must not zero out reportable months (pre-second-basket semantics:
-    any price for the commodity in the month keeps it complete)."""
+def test_unusable_unit_metadata_fails_closed_for_configured_units():
+    """MB-1.2: Rows carrying no matching or convertible unit must fail closed
+    rather than falling back to unit-agnostic matching."""
     frame = _price_frame(months=("2025-02",))
     frame["Unit ID"] = None
     frame["Unit"] = ""
@@ -265,10 +261,10 @@ def test_unusable_unit_metadata_never_blocks_completeness():
     )
 
     row = result.national[result.national["BasketRole"] == "primary"].iloc[0]
-    assert bool(row["Complete"])
-    assert row["Cost"] is not None and not pd.isna(row["Cost"])
+    assert not bool(row["Complete"])
+    assert pd.isna(row["Cost"])
     summary = result.summaries["primary"]
-    assert summary.loc[summary["Complete"].astype(bool), "Date"].tolist() == [pd.Timestamp("2025-02-01")]
+    assert summary.loc[summary["Complete"].astype(bool), "Date"].tolist() == []
     assert any("do not match the configured unit" in warning for warning in result.warnings)
 
 

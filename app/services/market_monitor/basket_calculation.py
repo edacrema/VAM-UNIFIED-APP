@@ -2,10 +2,290 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import json
+import math
+import re
 from typing import Any, Iterable, Mapping, Optional, Sequence
 
 import numpy as np
 import pandas as pd
+
+from app.services.market_monitor.i18n import t as i18n_t
+
+_NON_RETAIL_PRICE_TYPES = frozenset({"wholesale", "farm gate", "farmgate", "producer"})
+_NON_CONVERTIBLE_UNIT_TOKENS = frozenset(
+    {
+        "day",
+        "days",
+        "month",
+        "months",
+        "week",
+        "weeks",
+        "piece",
+        "pieces",
+        "pcs",
+        "pc",
+        "head",
+        "heads",
+        "unit",
+        "units",
+        "egg",
+        "eggs",
+        "loaf",
+        "loaves",
+        "bunch",
+        "bunches",
+        "pair",
+        "pairs",
+        "dozen",
+    }
+)
+_MASS_UNIT_RE = re.compile(
+    r"^\s*(?:(?P<qty>\d+(?:\.\d+)?)\s*)?(?P<unit>kg|kilogram|kilograms|g|gm|gram|grams|mt|ton|tonne|tonnes|lb|lbs|pound|pounds)\s*$",
+    re.IGNORECASE,
+)
+_VOL_UNIT_RE = re.compile(
+    r"^\s*(?:(?P<qty>\d+(?:\.\d+)?)\s*)?(?P<unit>l|lt|ltr|liter|liters|litre|litres|ml|milliliter|milliliters|millilitre|millilitres|cl|gal|gallon|gallons)\s*$",
+    re.IGNORECASE,
+)
+_MASS_TO_KG = {
+    "kg": 1.0,
+    "kilogram": 1.0,
+    "kilograms": 1.0,
+    "g": 0.001,
+    "gm": 0.001,
+    "gram": 0.001,
+    "grams": 0.001,
+    "mt": 1000.0,
+    "ton": 1000.0,
+    "tonne": 1000.0,
+    "tonnes": 1000.0,
+    "lb": 0.45359237,
+    "lbs": 0.45359237,
+    "pound": 0.45359237,
+    "pounds": 0.45359237,
+}
+_VOL_TO_L = {
+    "l": 1.0,
+    "lt": 1.0,
+    "ltr": 1.0,
+    "liter": 1.0,
+    "liters": 1.0,
+    "litre": 1.0,
+    "litres": 1.0,
+    "ml": 0.001,
+    "milliliter": 0.001,
+    "milliliters": 0.001,
+    "millilitre": 0.001,
+    "millilitres": 0.001,
+    "cl": 0.01,
+    "gal": 3.785411784,
+    "gallon": 3.785411784,
+    "gallons": 3.785411784,
+}
+
+
+def unit_measure_and_factor(
+    unit_id: Optional[int],
+    unit_name: str,
+    *,
+    unit_conversions: Mapping[int, float] | None = None,
+    unit_names_by_id: Mapping[int, str] | None = None,
+) -> tuple[Optional[str], Optional[float]]:
+    """Resolve physical measure family ('mass'|'volume'|'catalog') and kg/L factor."""
+    resolved_name = (unit_name or "").strip()
+    if not resolved_name and unit_id is not None and unit_names_by_id:
+        resolved_name = str(unit_names_by_id.get(unit_id) or "").strip()
+
+    lowered = resolved_name.casefold()
+    tokens = {tok for tok in re.split(r"[^a-z]+", lowered) if tok}
+    if tokens and tokens & _NON_CONVERTIBLE_UNIT_TOKENS:
+        return None, None
+
+    family: Optional[str] = None
+    parsed_factor: Optional[float] = None
+    m_mass = _MASS_UNIT_RE.match(resolved_name)
+    if m_mass:
+        family = "mass"
+        qty = float(m_mass.group("qty")) if m_mass.group("qty") else 1.0
+        parsed_factor = qty * _MASS_TO_KG[m_mass.group("unit").casefold()]
+    else:
+        m_vol = _VOL_UNIT_RE.match(resolved_name)
+        if m_vol:
+            family = "volume"
+            qty = float(m_vol.group("qty")) if m_vol.group("qty") else 1.0
+            parsed_factor = qty * _VOL_TO_L[m_vol.group("unit").casefold()]
+
+    catalog_factor: Optional[float] = None
+    if unit_id is not None and unit_conversions:
+        raw_conv = unit_conversions.get(int(unit_id))
+        if raw_conv is not None:
+            try:
+                num = float(raw_conv)
+                if math.isfinite(num) and num > 0.0:
+                    catalog_factor = num
+            except (TypeError, ValueError):
+                catalog_factor = None
+
+    if catalog_factor is not None:
+        return (family or "catalog"), catalog_factor
+    if parsed_factor is not None and math.isfinite(parsed_factor) and parsed_factor > 0.0:
+        return family, parsed_factor
+    return None, None
+
+
+def unit_price_scale_factor(
+    *,
+    target_unit_id: Optional[int],
+    target_unit_name: str,
+    row_unit_id: Optional[int],
+    row_unit_name: str,
+    unit_conversions: Mapping[int, float] | None = None,
+    unit_names_by_id: Mapping[int, str] | None = None,
+) -> Optional[float]:
+    """Return multiplier mapping a row price into the target unit, or None if incompatible."""
+    target_family, target_factor = unit_measure_and_factor(
+        target_unit_id,
+        target_unit_name,
+        unit_conversions=unit_conversions,
+        unit_names_by_id=unit_names_by_id,
+    )
+    row_family, row_factor = unit_measure_and_factor(
+        row_unit_id,
+        row_unit_name,
+        unit_conversions=unit_conversions,
+        unit_names_by_id=unit_names_by_id,
+    )
+    if target_factor is None or row_factor is None or row_factor <= 0.0:
+        return None
+    if (
+        target_family in {"mass", "volume"}
+        and row_family in {"mass", "volume"}
+        and target_family != row_family
+    ):
+        return None
+    scale = target_factor / row_factor
+    return scale if math.isfinite(scale) and scale > 0.0 else None
+
+
+def normalize_frame_commodity_units(
+    frame: pd.DataFrame,
+    *,
+    preferred_unit_by_id: Mapping[int, tuple[Optional[int], str]] | None = None,
+    unit_conversions: Mapping[int, float] | None = None,
+    unit_names_by_id: Mapping[int, str] | None = None,
+) -> pd.DataFrame:
+    """Enforce fail-closed unit homogeneity per Commodity ID (MB-1.2).
+
+    For each Commodity ID, locks to its preferred unit (if matched/convertible)
+    or its modal/most-recent unit, converting compatible same-family rows via
+    `conversion_to_kg_l` / metric scaling and dropping incompatible pack sizes
+    rather than averaging heterogeneous units together.
+    """
+    if frame is None or frame.empty or "Commodity ID" not in frame.columns:
+        return frame
+    working = frame.copy()
+    prices = pd.to_numeric(working["Price"], errors="coerce")
+    working = working[np.isfinite(prices) & (prices > 0.0)].copy()
+    if working.empty:
+        return working
+    if "Unit ID" not in working.columns:
+        working["Unit ID"] = None
+    if "Unit" not in working.columns:
+        working["Unit"] = ""
+
+    kept_chunks: list[pd.DataFrame] = []
+    for cid_val, group in working.groupby("Commodity ID", sort=False):
+        try:
+            cid = int(cid_val)
+        except (TypeError, ValueError):
+            kept_chunks.append(group)
+            continue
+
+        row_uids = pd.to_numeric(group["Unit ID"], errors="coerce")
+        row_unames = group["Unit"].fillna("").astype(str).str.strip()
+        distinct_pairs: dict[tuple[Optional[int], str], tuple[int, pd.Timestamp]] = {}
+        for idx in group.index:
+            uid_v = row_uids.at[idx]
+            uid = int(uid_v) if pd.notna(uid_v) else None
+            uname = row_unames.at[idx]
+            key = (uid, uname.casefold())
+            ts = pd.Timestamp(group.at[idx, "Price Date"]) if pd.notna(group.at[idx, "Price Date"]) else pd.Timestamp.min
+            cnt, latest = distinct_pairs.get(key, (0, pd.Timestamp.min))
+            distinct_pairs[key] = (cnt + 1, max(latest, ts))
+
+        if len(distinct_pairs) <= 1:
+            kept_chunks.append(group)
+            continue
+
+        target_uid: Optional[int] = None
+        target_uname: str = ""
+        pref = (preferred_unit_by_id or {}).get(cid)
+        if pref is not None and (pref[0] is not None or (pref[1] or "").strip()):
+            target_uid, target_uname = pref[0], (pref[1] or "").strip()
+        else:
+            # Deterministic modal unit, breaking ties by most recent date then unit name.
+            best_key = max(
+                distinct_pairs.items(),
+                key=lambda kv: (kv[1][0], kv[1][1], kv[0][0] is not None, kv[0][1]),
+            )[0]
+            target_uid = best_key[0]
+            # Recover original casing for target_uname
+            matching_names = [
+                row_unames.at[i]
+                for i in group.index
+                if (int(row_uids.at[i]) if pd.notna(row_uids.at[i]) else None) == target_uid
+                and row_unames.at[i].casefold() == best_key[1]
+            ]
+            target_uname = matching_names[0] if matching_names else best_key[1]
+
+        out_rows: list[dict[str, Any]] = []
+        target_uname_cf = target_uname.casefold()
+        for idx in group.index:
+            uid_v = row_uids.at[idx]
+            uid = int(uid_v) if pd.notna(uid_v) else None
+            uname = row_unames.at[idx]
+            raw_price = float(group.at[idx, "Price"])
+            if (target_uid is not None and uid == target_uid) or (
+                target_uname_cf and uname.casefold() == target_uname_cf
+            ):
+                row_dict = group.loc[idx].to_dict()
+                out_rows.append(row_dict)
+                continue
+            scale = unit_price_scale_factor(
+                target_unit_id=target_uid,
+                target_unit_name=target_uname,
+                row_unit_id=uid,
+                row_unit_name=uname,
+                unit_conversions=unit_conversions,
+                unit_names_by_id=unit_names_by_id,
+            )
+            if scale is not None:
+                row_dict = group.loc[idx].to_dict()
+                row_dict["Price"] = raw_price * scale
+                if target_uid is not None:
+                    row_dict["Unit ID"] = target_uid
+                if target_uname:
+                    row_dict["Unit"] = target_uname
+                out_rows.append(row_dict)
+
+        if out_rows:
+            kept_chunks.append(pd.DataFrame(out_rows))
+        elif pref is not None:
+            # Preferred unit matched/converted zero rows: fall back to modal unit of rows
+            # (still strictly single-unit, never pooling mixed units).
+            best_key = max(
+                distinct_pairs.items(),
+                key=lambda kv: (kv[1][0], kv[1][1], kv[0][0] is not None, kv[0][1]),
+            )[0]
+            modal_mask = (
+                (row_uids.fillna(-999999).astype(int) == (best_key[0] if best_key[0] is not None else -999999))
+                & (row_unames.str.casefold() == best_key[1])
+            )
+            kept_chunks.append(group[modal_mask])
+
+    if not kept_chunks:
+        return working.iloc[0:0].copy()
+    return pd.concat(kept_chunks, ignore_index=True)
 
 
 CANONICAL_BASKET_SERIES_COLUMNS = [
@@ -200,6 +480,9 @@ def calculate_basket_series(
     full_date_index: pd.DatetimeIndex,
     run_regions: Optional[Sequence[str]],
     available_regions: Sequence[str],
+    unit_conversions: Mapping[int, float] | None = None,
+    unit_names_by_id: Mapping[int, str] | None = None,
+    language: str = "en",
 ) -> BasketCalculationResult:
     normalized_run_regions = canonicalize_run_regions(run_regions, available_regions)
     working = _prepare_price_frame(price_frame)
@@ -218,24 +501,48 @@ def calculate_basket_series(
         applicable[spec.role] = list(
             normalized_run_regions if spec.scope_type == "national" else spec_regions
         )
-        if any(item.unit_id is None for item in spec.items):
+        if any(item.unit_id is None and not item.unit_name for item in spec.items):
             warnings.append(
                 f"{spec.role.title()} basket {spec.name!r} contains legacy component unit metadata; "
-                "unit-name or commodity-level matching was used where necessary."
+                "commodity-level matching was used only for components without a configured unit."
             )
-        warnings.extend(_unit_drift_warnings(working, spec))
+        warnings.extend(
+            _unit_drift_warnings(
+                working,
+                spec,
+                unit_conversions=unit_conversions,
+                unit_names_by_id=unit_names_by_id,
+            )
+        )
 
-        mean_index = _ComponentMeanIndex(working, spec.items)
+        mean_index = _ComponentMeanIndex(
+            working,
+            spec.items,
+            unit_conversions=unit_conversions,
+            unit_names_by_id=unit_names_by_id,
+        )
         if spec.scope_type == "national":
             for date in full_date_index:
-                national_rows.append(_series_row(mean_index, spec, pd.Timestamp(date), region=None))
+                national_rows.append(
+                    _series_row(
+                        mean_index, spec, pd.Timestamp(date), region=None, language=language
+                    )
+                )
             for region in normalized_run_regions:
                 for date in full_date_index:
-                    regional_rows.append(_series_row(mean_index, spec, pd.Timestamp(date), region=region))
+                    regional_rows.append(
+                        _series_row(
+                            mean_index, spec, pd.Timestamp(date), region=region, language=language
+                        )
+                    )
         else:
             for region in spec_regions:
                 for date in full_date_index:
-                    regional_rows.append(_series_row(mean_index, spec, pd.Timestamp(date), region=region))
+                    regional_rows.append(
+                        _series_row(
+                            mean_index, spec, pd.Timestamp(date), region=region, language=language
+                        )
+                    )
 
         spec_national = [row for row in national_rows if row["BasketRole"] == spec.role]
         spec_regional = [row for row in regional_rows if row["BasketRole"] == spec.role]
@@ -245,6 +552,7 @@ def calculate_basket_series(
             regional_rows=spec_regional,
             applicable_regions=spec_regions,
             full_date_index=full_date_index,
+            language=language,
         )
 
     return BasketCalculationResult(
@@ -263,6 +571,8 @@ def missing_required_commodity_ids(
     months: Sequence[pd.Timestamp],
     run_regions: Optional[Sequence[str]],
     available_regions: Sequence[str],
+    unit_conversions: Mapping[int, float] | None = None,
+    unit_names_by_id: Mapping[int, str] | None = None,
 ) -> list[int]:
     normalized_run_regions = canonicalize_run_regions(run_regions, available_regions)
     working = _prepare_price_frame(price_frame)
@@ -271,7 +581,18 @@ def missing_required_commodity_ids(
         regions = resolve_spec_regions(spec, run_regions=normalized_run_regions, available_regions=available_regions)
         contexts: list[Optional[str]] = [None] if spec.scope_type == "national" else list(regions)
         for item in spec.items:
-            if any(not _component_has_price(working, item, pd.Timestamp(month), region) for month in months for region in contexts):
+            if any(
+                not _component_has_price(
+                    working,
+                    item,
+                    pd.Timestamp(month),
+                    region,
+                    unit_conversions=unit_conversions,
+                    unit_names_by_id=unit_names_by_id,
+                )
+                for month in months
+                for region in contexts
+            ):
                 missing.append(item.commodity_id)
     return _dedupe_ints(missing)
 
@@ -282,6 +603,9 @@ def calculate_basket_statistics(
     calculation: BasketCalculationResult,
     *,
     target_date: pd.Timestamp,
+    unit_conversions: Mapping[int, float] | None = None,
+    unit_names_by_id: Mapping[int, str] | None = None,
+    language: str = "en",
 ) -> dict[str, Optional[dict[str, Any]]]:
     working = _prepare_price_frame(price_frame)
     output: dict[str, Optional[dict[str, Any]]] = {"primary": None, "secondary": None}
@@ -289,12 +613,18 @@ def calculate_basket_statistics(
         summary = calculation.summaries.get(spec.role, pd.DataFrame())
         stats = _statistics_for_frame(summary, target_date, spec)
         stats["applicable_regions"] = list(calculation.applicable_regions.get(spec.role, []))
-        stats["scope_label"] = "National" if spec.scope_type == "national" else "Average across selected regions"
+        stats["scope_label"] = (
+            i18n_t(language, "basket.scope.national")
+            if spec.scope_type == "national"
+            else i18n_t(language, "basket.scope.selected_regions_avg")
+        )
         stats["component_contributions"] = _component_contributions(
             working,
             spec,
             target_date,
             regions=calculation.applicable_regions.get(spec.role, []),
+            unit_conversions=unit_conversions,
+            unit_names_by_id=unit_names_by_id,
         )
         regional_stats: dict[str, Any] = {}
         if not calculation.regional.empty:
@@ -381,15 +711,23 @@ def target_coverage_gaps(
 
 
 class _ComponentMeanIndex:
-    """Precomputed per-component monthly mean prices.
+    """Precomputed per-component monthly mean prices with fail-closed unit locking.
 
-    Replicates _component_rows semantics -- commodity/month(/region) filtering
-    with unit-id-then-unit-name preference that narrows but never empties --
-    via grouped aggregations, so building long series avoids scanning the full
-    price frame once per (component, month, region) cell.
+    Enforces MB-1.2 unit integrity:
+    1. Exact locked `unit_id` match
+    2. Exact normalized `unit_name` match
+    3. Deterministic `conversion_to_kg_l` / metric same-family scale conversion
+    4. Fail closed (no silent unit-agnostic fallback when a unit is configured)
     """
 
-    def __init__(self, frame: pd.DataFrame, items: Sequence[BasketCalculationItem]) -> None:
+    def __init__(
+        self,
+        frame: pd.DataFrame,
+        items: Sequence[BasketCalculationItem],
+        *,
+        unit_conversions: Mapping[int, float] | None = None,
+        unit_names_by_id: Mapping[int, str] | None = None,
+    ) -> None:
         self._national: list[dict[Any, Optional[float]]] = [{} for _ in items]
         self._regional: list[dict[Any, Optional[float]]] = [{} for _ in items]
         if frame is None or frame.empty or not items:
@@ -408,14 +746,30 @@ class _ComponentMeanIndex:
             item_mask = commodity_ids == item.commodity_id
             if not bool(item_mask.any()):
                 continue
-            tier_masks: list[pd.Series] = []
+            tier_entries: list[tuple[pd.Series, Optional[pd.Series]]] = []
+            has_configured_unit = item.unit_id is not None or bool(item.unit_name)
             if item.unit_id is not None:
-                tier_masks.append(item_mask & (unit_ids == item.unit_id))
+                tier_entries.append((item_mask & (unit_ids == item.unit_id), None))
             if item.unit_name:
-                tier_masks.append(item_mask & (unit_names == item.unit_name.casefold()))
-            tier_masks.append(item_mask)
-            self._national[item_index] = _first_tier_means(base, tier_masks, ["month"])
-            self._regional[item_index] = _first_tier_means(base, tier_masks, ["region_cf", "month"])
+                tier_entries.append((item_mask & (unit_names == item.unit_name.casefold()), None))
+            if has_configured_unit:
+                conv_mask, conv_prices = _convertible_tier(
+                    frame,
+                    item_mask=item_mask,
+                    item=item,
+                    unit_ids=unit_ids,
+                    unit_names=unit_names,
+                    unit_conversions=unit_conversions,
+                    unit_names_by_id=unit_names_by_id,
+                )
+                if bool(conv_mask.any()):
+                    tier_entries.append((conv_mask, conv_prices))
+            else:
+                # Only legacy basket items carrying neither unit_id nor unit_name
+                # fall back to commodity-level rows.
+                tier_entries.append((item_mask, None))
+            self._national[item_index] = _first_tier_means(base, tier_entries, ["month"])
+            self._regional[item_index] = _first_tier_means(base, tier_entries, ["region_cf", "month"])
 
     def mean_price(self, item_index: int, month: pd.Timestamp, region: Optional[str]) -> Optional[float]:
         if region is None:
@@ -423,28 +777,66 @@ class _ComponentMeanIndex:
         return self._regional[item_index].get((str(region).casefold(), month))
 
 
+def _convertible_tier(
+    frame: pd.DataFrame,
+    *,
+    item_mask: pd.Series,
+    item: BasketCalculationItem,
+    unit_ids: pd.Series,
+    unit_names: pd.Series,
+    unit_conversions: Mapping[int, float] | None,
+    unit_names_by_id: Mapping[int, str] | None,
+) -> tuple[pd.Series, pd.Series]:
+    """Compute a mask & converted price series for unit-convertible commodity rows."""
+    converted = pd.Series(np.nan, index=frame.index, dtype=float)
+    matched = pd.Series(False, index=frame.index, dtype=bool)
+    subset_idx = frame.index[item_mask]
+    if len(subset_idx) == 0:
+        return matched, converted
+    scale_cache: dict[tuple[Optional[int], str], Optional[float]] = {}
+    for idx in subset_idx:
+        raw_uid = unit_ids.at[idx]
+        row_uid = int(raw_uid) if pd.notna(raw_uid) else None
+        row_uname = str(unit_names.at[idx] or "")
+        key = (row_uid, row_uname)
+        if key not in scale_cache:
+            scale_cache[key] = unit_price_scale_factor(
+                target_unit_id=item.unit_id,
+                target_unit_name=item.unit_name,
+                row_unit_id=row_uid,
+                row_unit_name=row_uname,
+                unit_conversions=unit_conversions,
+                unit_names_by_id=unit_names_by_id,
+            )
+        scale = scale_cache[key]
+        if scale is None:
+            continue
+        raw_price = frame.at[idx, "Price"]
+        if pd.notna(raw_price) and math.isfinite(float(raw_price)) and float(raw_price) > 0.0:
+            converted.at[idx] = float(raw_price) * scale
+            matched.at[idx] = True
+    return matched, converted
+
+
 def _first_tier_means(
     base: pd.DataFrame,
-    tier_masks: Sequence[pd.Series],
+    tier_entries: Sequence[tuple[pd.Series, Optional[pd.Series]]],
     keys: list[str],
 ) -> dict[Any, Optional[float]]:
-    """Mean price per group taken from the first tier with rows for that group.
-
-    A group key claimed by an earlier tier is never overwritten: rows exist in
-    that tier for the cell, so later tiers must not contribute -- mirroring the
-    narrowing (not emptying) unit preference of _component_rows. A tier group
-    whose prices are all NaN still claims its key with None.
-    """
+    """Mean price per group taken from the first tier with rows for that group."""
     means: dict[Any, Optional[float]] = {}
-    for mask in tier_masks:
+    for mask, override_price in tier_entries:
         subset = base[mask]
         if subset.empty:
             continue
+        if override_price is not None:
+            subset = subset.copy()
+            subset["price"] = override_price.loc[subset.index]
         grouped = subset.groupby(keys, sort=False)["price"].mean()
         for key, value in grouped.items():
             if key in means:
                 continue
-            means[key] = float(value) if pd.notna(value) else None
+            means[key] = float(value) if pd.notna(value) and math.isfinite(float(value)) and float(value) > 0.0 else None
     return means
 
 
@@ -454,6 +846,7 @@ def _series_row(
     date: pd.Timestamp,
     *,
     region: Optional[str],
+    language: str = "en",
 ) -> dict[str, Any]:
     month_key = pd.Timestamp(date).to_period("M").to_timestamp()
     contributions: list[Optional[float]] = []
@@ -467,8 +860,14 @@ def _series_row(
             contributions.append(float(mean_price) * item.quantity)
     complete = bool(spec.items) and not missing
     cost = round(float(sum(value for value in contributions if value is not None)), 2) if complete else None
-    scope_label = "National" if spec.scope_type == "national" and region is None else (
-        region if region is not None else "Average across selected regions"
+    scope_label = (
+        i18n_t(language, "basket.scope.national")
+        if spec.scope_type == "national" and region is None
+        else (
+            region
+            if region is not None
+            else i18n_t(language, "basket.scope.selected_regions_avg")
+        )
     )
     return {
         "Date": month_key,
@@ -493,6 +892,7 @@ def _build_summary_frame(
     regional_rows: Sequence[dict[str, Any]],
     applicable_regions: Sequence[str],
     full_date_index: pd.DatetimeIndex,
+    language: str = "en",
 ) -> pd.DataFrame:
     if spec.scope_type == "national":
         return _rows_frame(national_rows)
@@ -514,7 +914,7 @@ def _build_summary_frame(
                 "BasketVersionId": spec.basket_version_id,
                 "BasketName": spec.name,
                 "ScopeType": spec.scope_type,
-                "ScopeLabel": "Average across selected regions",
+                "ScopeLabel": i18n_t(language, "basket.scope.selected_regions_avg"),
                 "Region": None,
                 "Cost": cost,
                 "SelectedComponentCount": len(spec.items),
@@ -578,6 +978,8 @@ def _component_contributions(
     target_date: pd.Timestamp,
     *,
     regions: Sequence[str],
+    unit_conversions: Mapping[int, float] | None = None,
+    unit_names_by_id: Mapping[int, str] | None = None,
 ) -> list[dict[str, Any]]:
     target = pd.Timestamp(target_date).to_period("M").to_timestamp()
     summary_contexts: list[Optional[str]] = [None] if spec.scope_type == "national" else list(regions)
@@ -585,7 +987,14 @@ def _component_contributions(
     for item in spec.items:
         summary_values: list[dict[str, Any]] = []
         for region in summary_contexts:
-            price = _component_mean_price(frame, item, target, region)
+            price = _component_mean_price(
+                frame,
+                item,
+                target,
+                region,
+                unit_conversions=unit_conversions,
+                unit_names_by_id=unit_names_by_id,
+            )
             value = None if price is None else float(price) * item.quantity
             summary_values.append(
                 {
@@ -596,7 +1005,14 @@ def _component_contributions(
             )
         by_region: list[dict[str, Any]] = []
         for region in regions:
-            price = _component_mean_price(frame, item, target, region)
+            price = _component_mean_price(
+                frame,
+                item,
+                target,
+                region,
+                unit_conversions=unit_conversions,
+                unit_names_by_id=unit_names_by_id,
+            )
             value = None if price is None else float(price) * item.quantity
             by_region.append(
                 {
@@ -645,7 +1061,15 @@ def _prepare_price_frame(frame: pd.DataFrame) -> pd.DataFrame:
         return pd.DataFrame(columns=["Commodity ID", "Price Date", "Price", "Admin 1", "Unit ID", "Unit"])
     working = frame.copy()
     working["Price Date"] = pd.to_datetime(working["Price Date"], errors="coerce").dt.to_period("M").dt.to_timestamp()
-    working["Price"] = pd.to_numeric(working["Price"], errors="coerce")
+    prices = pd.to_numeric(working["Price"], errors="coerce")
+    invalid_price = (~np.isfinite(prices)) | (prices <= 0.0)
+    prices = prices.mask(invalid_price, np.nan)
+    working["Price"] = prices
+    if "Price Type" in working.columns:
+        pt = working["Price Type"].fillna("").astype(str).str.strip().str.casefold()
+        has_any_price_type = bool((pt != "").any())
+        if has_any_price_type:
+            working = working[pt == "retail"].copy()
     if "Unit ID" not in working.columns:
         working["Unit ID"] = None
     if "Unit" not in working.columns:
@@ -653,33 +1077,59 @@ def _prepare_price_frame(frame: pd.DataFrame) -> pd.DataFrame:
     return working
 
 
-def _unit_drift_warnings(frame: pd.DataFrame, spec: BasketCalculationSpec) -> list[str]:
-    """Report components whose cached price rows never match the configured unit.
-
-    The unit filter in _component_rows silently falls back to unit-agnostic
-    matching in that case; this keeps the drift visible to operators.
-    """
+def _unit_drift_warnings(
+    frame: pd.DataFrame,
+    spec: BasketCalculationSpec,
+    *,
+    unit_conversions: Mapping[int, float] | None = None,
+    unit_names_by_id: Mapping[int, str] | None = None,
+) -> list[str]:
+    """Report components whose cached price rows do not match or convert to the configured unit."""
     if frame.empty:
         return []
     warnings: list[str] = []
     commodity_ids = pd.to_numeric(frame["Commodity ID"], errors="coerce")
     unit_ids = pd.to_numeric(frame["Unit ID"], errors="coerce")
+    unit_names = frame["Unit"].astype(str).str.strip().str.casefold()
     for item in spec.items:
-        if item.unit_id is None:
+        if item.unit_id is None and not item.unit_name:
             continue
         commodity_mask = commodity_ids == item.commodity_id
         if not bool(commodity_mask.any()):
             continue
-        if not bool((unit_ids[commodity_mask] == item.unit_id).any()):
-            warnings.append(
-                f"{spec.role.title()} basket {spec.name!r}: cached prices for "
-                f"{item.commodity_name} do not match the configured unit "
-                f"(id {item.unit_id}); unit-agnostic matching was used."
-            )
+        exact_id_match = item.unit_id is not None and bool((unit_ids[commodity_mask] == item.unit_id).any())
+        exact_name_match = bool(item.unit_name) and bool((unit_names[commodity_mask] == item.unit_name.casefold()).any())
+        if exact_id_match or exact_name_match:
+            continue
+        conv_mask, _ = _convertible_tier(
+            frame,
+            item_mask=commodity_mask,
+            item=item,
+            unit_ids=unit_ids,
+            unit_names=unit_names,
+            unit_conversions=unit_conversions,
+            unit_names_by_id=unit_names_by_id,
+        )
+        if bool(conv_mask.any()):
+            continue
+        unit_desc = item.unit_name or (f"id {item.unit_id}" if item.unit_id is not None else "configured unit")
+        warnings.append(
+            f"{spec.role.title()} basket {spec.name!r}: cached prices for "
+            f"{item.commodity_name} do not match the configured unit "
+            f"({unit_desc}); incompatible rows were excluded (fail-closed)."
+        )
     return warnings
 
 
-def _component_rows(frame: pd.DataFrame, item: BasketCalculationItem, date: pd.Timestamp, region: Optional[str]) -> pd.DataFrame:
+def _component_rows(
+    frame: pd.DataFrame,
+    item: BasketCalculationItem,
+    date: pd.Timestamp,
+    region: Optional[str],
+    *,
+    unit_conversions: Mapping[int, float] | None = None,
+    unit_names_by_id: Mapping[int, str] | None = None,
+) -> pd.DataFrame:
     if frame.empty:
         return frame
     rows = frame[
@@ -688,32 +1138,80 @@ def _component_rows(frame: pd.DataFrame, item: BasketCalculationItem, date: pd.T
     ]
     if region is not None:
         rows = rows[rows["Admin 1"].astype(str).str.casefold() == str(region).casefold()]
-    # Unit matching narrows to unit-consistent rows but never empties the
-    # selection: completeness must depend only on a price existing for the
-    # commodity/month/region, matching the pre-second-basket semantics.
-    if item.unit_id is not None:
-        matching = rows[pd.to_numeric(rows["Unit ID"], errors="coerce") == item.unit_id]
+    if rows.empty:
+        return rows
+
+    has_configured_unit = item.unit_id is not None or bool(item.unit_name)
+    if has_configured_unit:
+        matching = pd.DataFrame(columns=rows.columns)
+        if item.unit_id is not None:
+            matching = rows[pd.to_numeric(rows["Unit ID"], errors="coerce") == item.unit_id]
         if matching.empty and item.unit_name:
             matching = rows[rows["Unit"].astype(str).str.strip().str.casefold() == item.unit_name.casefold()]
-        if not matching.empty:
-            rows = matching
-    elif item.unit_name:
-        matching = rows[rows["Unit"].astype(str).str.strip().str.casefold() == item.unit_name.casefold()]
-        if not matching.empty:
-            rows = matching
-    return rows[pd.to_numeric(rows["Price"], errors="coerce").notna()]
+        if matching.empty:
+            row_uids = pd.to_numeric(rows["Unit ID"], errors="coerce")
+            row_unames = rows["Unit"].astype(str).str.strip().str.casefold()
+            conv_mask, conv_prices = _convertible_tier(
+                rows,
+                item_mask=pd.Series(True, index=rows.index, dtype=bool),
+                item=item,
+                unit_ids=row_uids,
+                unit_names=row_unames,
+                unit_conversions=unit_conversions,
+                unit_names_by_id=unit_names_by_id,
+            )
+            if bool(conv_mask.any()):
+                matching = rows[conv_mask].copy()
+                matching["Price"] = conv_prices.loc[matching.index]
+        rows = matching
+
+    prices = pd.to_numeric(rows["Price"], errors="coerce")
+    return rows[np.isfinite(prices) & (prices > 0.0)]
 
 
-def _component_mean_price(frame: pd.DataFrame, item: BasketCalculationItem, date: pd.Timestamp, region: Optional[str]) -> Optional[float]:
-    rows = _component_rows(frame, item, date, region)
+def _component_mean_price(
+    frame: pd.DataFrame,
+    item: BasketCalculationItem,
+    date: pd.Timestamp,
+    region: Optional[str],
+    *,
+    unit_conversions: Mapping[int, float] | None = None,
+    unit_names_by_id: Mapping[int, str] | None = None,
+) -> Optional[float]:
+    rows = _component_rows(
+        frame,
+        item,
+        date,
+        region,
+        unit_conversions=unit_conversions,
+        unit_names_by_id=unit_names_by_id,
+    )
     if rows.empty:
         return None
     value = pd.to_numeric(rows["Price"], errors="coerce").mean()
-    return None if pd.isna(value) else float(value)
+    return None if pd.isna(value) or not math.isfinite(float(value)) or float(value) <= 0.0 else float(value)
 
 
-def _component_has_price(frame: pd.DataFrame, item: BasketCalculationItem, date: pd.Timestamp, region: Optional[str]) -> bool:
-    return _component_mean_price(frame, item, date, region) is not None
+def _component_has_price(
+    frame: pd.DataFrame,
+    item: BasketCalculationItem,
+    date: pd.Timestamp,
+    region: Optional[str],
+    *,
+    unit_conversions: Mapping[int, float] | None = None,
+    unit_names_by_id: Mapping[int, str] | None = None,
+) -> bool:
+    return (
+        _component_mean_price(
+            frame,
+            item,
+            date,
+            region,
+            unit_conversions=unit_conversions,
+            unit_names_by_id=unit_names_by_id,
+        )
+        is not None
+    )
 
 
 def _row_at(frame: pd.DataFrame, date: pd.Timestamp) -> Optional[dict[str, Any]]:

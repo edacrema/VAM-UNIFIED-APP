@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, Mapping, Sequence
@@ -96,9 +97,14 @@ def validate_country_snapshot(
             latest_price_date = parsed_date
 
         try:
-            float(row.get("price"))
+            numeric_price = float(row.get("price"))
         except (TypeError, ValueError):
             errors.append(f"Price row {index} has invalid price {row.get('price')!r}.")
+        else:
+            if not math.isfinite(numeric_price) or numeric_price <= 0:
+                errors.append(
+                    f"Price row {index} has non-positive or non-finite price {row.get('price')!r}."
+                )
 
         key = _canonical_key(row)
         if key in seen_keys:

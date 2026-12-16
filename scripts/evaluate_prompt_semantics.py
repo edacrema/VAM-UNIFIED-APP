@@ -50,12 +50,16 @@ def write(path, value):
     )
 
 
-def corpus():
-    value = json.loads(
-        (ROOT / "specs/prompt-evaluation/corpus-4b-v1.json").read_text(encoding="utf-8")
-    )
-    assert len(value["cases"]) == 23
-    assert len({case["id"] for case in value["cases"]}) == 23
+DEFAULT_CORPUS = ROOT / "specs/prompt-evaluation/corpus-4b-v1.json"
+
+
+def corpus(corpus_path: Path | None = None):
+    path = corpus_path or DEFAULT_CORPUS
+    if not path.is_absolute():
+        path = ROOT / path
+    value = json.loads(path.read_text(encoding="utf-8"))
+    assert len(value["cases"]) >= 1
+    assert len({case["id"] for case in value["cases"]}) == len(value["cases"])
     for case in value["cases"]:
         assert digest(case["input"]) == case["input_sha256"], case["id"]
         assert case["allowed_claims"] and case["forbidden_errors"] and case["acceptance_criterion"]
@@ -280,10 +284,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
     )
     parser.add_argument(
+        "--corpus",
+        type=Path,
+        default=DEFAULT_CORPUS,
+        help="Path to the synthetic evaluation corpus JSON (default: specs/prompt-evaluation/corpus-4b-v1.json)",
+    )
+    parser.add_argument(
         "--prompt-versions",
-        choices=("paired", "4b-only"),
+        choices=("paired", "4b-only", "4b-v2-only", "4b-v1-vs-v2"),
         default="paired",
-        help="paired runs Session 4 + 4b (46 calls); 4b-only runs mfi-prompt-4b-v1 (23 calls)",
+        help="paired uses each case's prompt_versions; 4b-only runs 4b-v1; 4b-v2-only runs 4b-v2; 4b-v1-vs-v2 pairs v1 and v2",
     )
     parser.add_argument(
         "--cases",
@@ -303,10 +313,11 @@ def main(argv=None):
 
     from app.services.mfi_drafter import drafting
     from app.services.mfi_drafter.model_contracts import MODEL_PROFILES
+    from app.services.mfi_drafter.reviewer_warnings import detect_mfi_reviewer_warnings
     from app.shared.llm.structured import ModelFailure, is_complete_finish_reason, request_size
     from app.shared.persistence.records import record
 
-    fixed = corpus()
+    fixed = corpus(args.corpus)
     selected_cases = fixed["cases"]
     if args.cases:
         wanted = [item.strip() for item in args.cases.split(",") if item.strip()]
@@ -316,9 +327,12 @@ def main(argv=None):
             raise SystemExit(f"Unknown case IDs: {', '.join(missing)}")
         selected_cases = [by_id[cid] for cid in wanted]
 
-    versions_per_case = (
-        ["mfi-prompt-4b-v1"] if args.prompt_versions == "4b-only" else None
-    )
+    versions_per_case = {
+        "paired": None,
+        "4b-only": ["mfi-prompt-4b-v1"],
+        "4b-v2-only": ["mfi-prompt-4b-v2"],
+        "4b-v1-vs-v2": ["mfi-prompt-4b-v1", "mfi-prompt-4b-v2"],
+    }[args.prompt_versions]
     expected_calls = sum(
         len(versions_per_case or case["prompt_versions"]) for case in selected_cases
     )
@@ -415,8 +429,13 @@ def main(argv=None):
                 try:
                     if not is_complete_finish_reason(response.finish_reason):
                         raise ModelFailure("draft_finish_incomplete")
-                    drafting.validate(response.text, request, manifest)
+                    validated = drafting.validate(response.text, request, manifest)
                     item["structural_validation"] = "passed"
+                    warnings = detect_mfi_reviewer_warnings(
+                        validated.document,
+                        unit_kind=json.loads(request.input_text)["unit"]["kind"],
+                    )
+                    item["reviewer_warning_codes"] = [w.code for w in warnings]
                 except ModelFailure as error:
                     item["structural_validation"] = error.code
                     item["validation_error_kind"] = classify_validation_error(error)

@@ -16,6 +16,7 @@ from app.shared.documents.rich_text.codec import (
     validate_citations,
 )
 from app.shared.documents.rich_text.schema import CanonicalDocument, SafeUrl
+from app.shared.documents.rich_text.warnings import ReviewerWarning
 from app.shared.llm.diagnostics import BackendSlug, ModelFailureDiagnostic
 from app.shared.types import ArtifactRef, Record, RevisionNumber, Sha256
 
@@ -779,6 +780,7 @@ class SavedDraft(Record):
     session_revision: RevisionNumber
     unit_revision: RevisionNumber
     working_revision: TextRevision
+    reviewer_warnings: tuple[ReviewerWarning, ...] = ()
     replayed: bool = False
 
 
@@ -808,6 +810,7 @@ class UnitDetail(Record):
     confirmed_revision: TextRevision | None
     review_id: UUID | None = None
     history: tuple[TextRevision, ...] = ()
+    reviewer_warnings: tuple[ReviewerWarning, ...] = ()
 
 
 class ProofRequest(Record):

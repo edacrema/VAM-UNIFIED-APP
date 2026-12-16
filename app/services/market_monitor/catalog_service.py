@@ -6,11 +6,12 @@ Operates exclusively over `PriceDataPort` and `BasketStorePort` with zero direct
 
 from __future__ import annotations
 
+import math
 import os
 import re
 from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
-from typing import Any
+from typing import Any, Literal
 
 import pandas as pd
 
@@ -38,6 +39,7 @@ from app.services.market_monitor.schemas import ApiError, BasketSavePayload
 from app.shared.countries import COUNTRY_CURRENCIES, resolve_country
 
 _REAL_PRICE_FLAG_COMPONENTS = frozenset({"actual", "aggregate", "aggregated"})
+_NON_RETAIL_PRICE_TYPES = frozenset({"wholesale", "farm gate", "farmgate", "producer"})
 
 _OPERATOR_WARNING_MARKERS = (
     "CommodityUnits/List",
@@ -362,12 +364,49 @@ def is_real_price_flag(flag: Any) -> bool:
     )
 
 
+def is_allowed_price_type(
+    price_type_name: Any,
+    *,
+    price_type_mode: Literal["retail_only", "retail_or_blank", "all"] = "retail_only",
+) -> bool:
+    if price_type_mode == "all":
+        return True
+    normalized = str(price_type_name or "").strip().lower()
+    if not normalized:
+        return price_type_mode == "retail_or_blank"
+    if normalized in _NON_RETAIL_PRICE_TYPES:
+        return False
+    return normalized == "retail"
+
+
+def extract_catalog_unit_maps(
+    catalog: CountryCatalogDTO,
+) -> tuple[dict[int, float], dict[int, str]]:
+    """Extract deterministic unit_id -> conversion_to_kg_l and unit_id -> name maps."""
+    conversions: dict[int, float] = {}
+    names: dict[int, str] = {}
+    for unit in (*catalog.units, *catalog.availability_units):
+        uid = int(unit.commodity_unit_id)
+        if unit.commodity_unit_name and uid not in names:
+            names[uid] = str(unit.commodity_unit_name).strip()
+        raw_conv = unit.conversion_to_kg_l
+        if raw_conv is not None and uid not in conversions:
+            try:
+                num = float(raw_conv)
+                if math.isfinite(num) and num > 0.0:
+                    conversions[uid] = num
+            except (TypeError, ValueError):
+                pass
+    return conversions, names
+
+
 def price_rows_to_report_frame(
     rows: Sequence[MonthlyPriceRowDTO | Mapping[str, Any]],
     *,
     canonical_country: str,
     iso3: str,
     name_by_id: Mapping[int, str] | None = None,
+    price_type_mode: Literal["retail_only", "retail_or_blank", "all"] = "retail_only",
 ) -> pd.DataFrame:
     """Convert neutral monthly price DTOs/dicts into canonical report price DataFrame."""
     columns = [
@@ -418,9 +457,14 @@ def price_rows_to_report_frame(
         flag = str(row.price_flag or "").strip().lower()
         if not is_real_price_flag(flag):
             continue
+        if not is_allowed_price_type(row.price_type_name, price_type_mode=price_type_mode):
+            continue
         price = pd.to_numeric(row.price, errors="coerce")
         price_date = pd.to_datetime(row.price_date, errors="coerce")
         if pd.isna(price) or pd.isna(price_date):
+            continue
+        numeric_price = float(price)
+        if not math.isfinite(numeric_price) or numeric_price <= 0.0:
             continue
         flag_parts = [c.strip() for c in flag.split(",") if c.strip()]
         if any(c in {"aggregate", "aggregated"} for c in flag_parts):
@@ -941,18 +985,20 @@ def get_reportable_months(
     *,
     basket_version_id: str | None = None,
     primary_basket_version_id: str | None = None,
-    include_secondary_basket: bool = False,
+    include_secondary_basket: bool | None = None,
     secondary_basket_version_id: str | None = None,
     admin1_list: Sequence[str] | None = None,
     environ: Mapping[str, str] | None = None,
     current_month: date | None = None,
 ) -> dict[str, Any]:
+    secondary_payload: dict[str, Any] = {
+        "secondary_basket_version_id": secondary_basket_version_id,
+    }
+    if include_secondary_basket is not None:
+        secondary_payload["include_secondary_basket"] = include_secondary_basket
     try:
         norm_include_sec, norm_sec_id = normalize_secondary_request(
-            {
-                "include_secondary_basket": include_secondary_basket,
-                "secondary_basket_version_id": secondary_basket_version_id,
-            },
+            secondary_payload,
             enabled=market_monitor_second_basket_enabled(environ),
         )
     except SecondBasketFeatureDisabled as exc:
@@ -1041,13 +1087,33 @@ def get_reportable_months(
         commodity_ids=required_ids,
     )
     frame = price_rows_to_report_frame(
-        raw_rows, canonical_country=canonical, iso3=iso3
+        raw_rows,
+        canonical_country=canonical,
+        iso3=iso3,
+        price_type_mode="retail_only",
     )
     if not frame.empty:
+        # Enforce single report currency before reportable-month evaluation (MB-1.1).
+        target_code = str(catalog.currency_code or "").strip().upper()
+        if not target_code:
+            fallback_meta = COUNTRY_CURRENCIES.get(canonical, {})
+            target_code = str(fallback_meta.get("code") or "").strip().upper()
+        codes = frame["Currency Code"].fillna("").astype(str).str.strip().str.upper()
+        labels = frame["Currency"].fillna("").astype(str).str.strip()
+        keys = codes.where(codes != "", labels.str.casefold())
+        distinct_keys = sorted({k for k in keys if k})
+        if len(distinct_keys) > 1:
+            if target_code and target_code in distinct_keys:
+                chosen_key = target_code
+            else:
+                non_blank = keys[keys != ""]
+                chosen_key = str(non_blank.value_counts().idxmax())
+            frame = frame[keys == chosen_key].copy()
         latest_real = frame["Price Date"].max()
         if pd.notna(latest_real):
             base["latest_cached_real_month"] = pd.Timestamp(latest_real).strftime("%Y-%m")
 
+    unit_conversions, unit_names_by_id = extract_catalog_unit_maps(catalog)
     months = pd.date_range(start=start_d, end=latest_cached, freq="MS")
     try:
         calculation = calculate_basket_series(
@@ -1056,6 +1122,8 @@ def get_reportable_months(
             full_date_index=months,
             run_regions=run_regions,
             available_regions=available_regions,
+            unit_conversions=unit_conversions,
+            unit_names_by_id=unit_names_by_id,
         )
     except BasketScopeValidationError as exc:
         raise ContractError(
@@ -1118,7 +1186,7 @@ def refresh_reportable_months(
     *,
     basket_version_id: str | None = None,
     primary_basket_version_id: str | None = None,
-    include_secondary_basket: bool = False,
+    include_secondary_basket: bool | None = None,
     secondary_basket_version_id: str | None = None,
     admin1_list: Sequence[str] | None = None,
     budget_deadline: float | None = None,

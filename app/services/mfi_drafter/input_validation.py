@@ -80,10 +80,11 @@ def prepare_identities(frame: pd.DataFrame) -> pd.DataFrame:
             df["_raw_" + field] = df[field]
     findings: list[dict] = []
     countries = sorted({clean(v).casefold() for v in df["Adm0Name"] if clean(v)})
-    codes = sorted({clean(v) for v in df.get("Adm0Code", []) if clean(v)})
+    raw_codes = sorted({clean(v) for v in df.get("Adm0Code", []) if clean(v)})
+    codes_folded = sorted({c.casefold() for c in raw_codes})
     surveys = sorted({clean(v) for v in df.get("SurveyID", []) if clean(v)})
-    if len(countries) > 1 or len(codes) > 1 or len(surveys) > 1:
-        groups = countries if len(countries) > 1 else codes if len(codes) > 1 else surveys
+    if len(countries) > 1 or len(codes_folded) > 1 or len(surveys) > 1:
+        groups = countries if len(countries) > 1 else codes_folded if len(codes_folded) > 1 else surveys
         finding = InputFinding(
             code="mixed_assessments",
             severity="error",
@@ -94,7 +95,7 @@ def prepare_identities(frame: pd.DataFrame) -> pd.DataFrame:
         raise MFIInputError(
             f"MFI input contains multiple assessment identities: {groups}", [finding], groups
         )
-    country = codes[0] if codes else countries[0] if countries else "unspecified"
+    country = raw_codes[0] if raw_codes else countries[0] if countries else "unspecified"
     survey = surveys[0] if surveys else None
     keys, original_names = [], []
     for _, row in df.iterrows():
@@ -243,6 +244,22 @@ def market_metadata(
         and valid[0].is_integer()
     ):
         traders = int(valid[0])
+        if 0 <= traders < 7:
+            findings.append(
+                InputFinding(
+                    code="low_trader_sample_size",
+                    severity="warning",
+                    message=(
+                        f"TradersSampleSize ({traders}) is below WFP's 7-trader minimum floor; "
+                        "verify DataBridges export integrity."
+                    ),
+                    market_key=key,
+                    fields=["TradersSampleSize"],
+                    row_references=sorted(
+                        {int(r) for rows in group["_source_rows"] for r in rows}
+                    ),
+                ).model_dump()
+            )
     else:
         issue("invalid_trader_count" if present else "missing_trader_count", "TradersSampleSize")
     coords = []

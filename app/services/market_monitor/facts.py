@@ -7,6 +7,7 @@ LLM claims are ever frozen into evidence. Performs zero I/O and zero LLM calls.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+import re
 from typing import Any
 from uuid import UUID
 
@@ -16,6 +17,7 @@ from app.services.market_monitor.basket_calculation import (
     BasketCalculationSpec,
     apply_primary_food_basket_aliases,
     calculate_basket_series,
+    normalize_frame_commodity_units,
 )
 from app.services.market_monitor.analytical_schemas import (
     COMMODITY_CATEGORY_ORDER,
@@ -44,6 +46,7 @@ from app.services.market_monitor.schemas import (
 )
 from app.services.market_monitor.scope_validation import (
     CHART_HISTORY_MONTHS,
+    filter_frame_to_report_currency,
     select_single_report_currency,
 )
 from app.services.market_monitor.i18n import (
@@ -73,9 +76,48 @@ def compute_deterministic_facts(
         unit="category",
         rendered_text=(
             f"Overall market trajectory for {profile.scope.country} ({profile.scope.time_period}): "
-            f"{profile.overall_trajectory} (rule={profile.trajectory_rationale.get('rule')})."
+            f"{profile.overall_trajectory}."
         ),
     )
+
+    if profile.panel_coverage is not None and profile.panel_coverage.target_month_markets > 0:
+        pc = profile.panel_coverage
+        pc_parts: list[str] = []
+        if pc.prev_month_markets > 0:
+            mom_part = (
+                f" ({pc.mom_drop_pct:.1f}% drop vs prior month)"
+                if pc.mom_drop_pct is not None and pc.mom_drop_pct > 0
+                else (
+                    f" ({abs(pc.mom_drop_pct):.1f}% increase vs prior month)"
+                    if pc.mom_drop_pct is not None and pc.mom_drop_pct < 0
+                    else ""
+                )
+            )
+            pc_parts.append(f"prior month: {pc.prev_month_markets}{mom_part}")
+        if pc.yoy_month_markets > 0:
+            yoy_part = (
+                f" ({pc.yoy_drop_pct:.1f}% drop vs year ago)"
+                if pc.yoy_drop_pct is not None and pc.yoy_drop_pct > 0
+                else (
+                    f" ({abs(pc.yoy_drop_pct):.1f}% increase vs year ago)"
+                    if pc.yoy_drop_pct is not None and pc.yoy_drop_pct < 0
+                    else ""
+                )
+            )
+            pc_parts.append(f"year ago: {pc.yoy_month_markets}{yoy_part}")
+        pc_extra = f" ({'; '.join(pc_parts)})" if pc_parts else ""
+        facts["fact.panel.coverage"] = MarketBulletinFact(
+            fact_id="fact.panel.coverage",
+            section_scope="global",
+            subject="monitored_markets",
+            statistic="target_month_market_count",
+            value=float(pc.target_month_markets),
+            unit="markets",
+            rendered_text=(
+                f"Monitored markets reporting in {profile.scope.time_period}: "
+                f"{pc.target_month_markets}{pc_extra}."
+            ),
+        )
 
     policy = profile.basket_context.comparison_policy
     facts["fact.policy.basket_anti_comparison"] = MarketBulletinFact(
@@ -182,13 +224,18 @@ def compute_deterministic_facts(
             )
 
         if (
-            role == "primary"
-            and role_prof.five_year_comparison.available
+            role_prof.five_year_comparison.available
             and role_prof.five_year_comparison.vs_five_year_mean_pct is not None
         ):
             vs_mean = role_prof.five_year_comparison.vs_five_year_mean_pct
-            facts["fact.basket.primary.five_year_vs_mean"] = MarketBulletinFact(
-                fact_id="fact.basket.primary.five_year_vs_mean",
+            disclosure_suffix = (
+                f" (based on {role_prof.five_year_comparison.disclosure_fraction} prior years)"
+                if role_prof.five_year_comparison.disclosure_required
+                and role_prof.five_year_comparison.disclosure_fraction
+                else ""
+            )
+            facts[f"fact.basket.{role}.five_year_vs_mean"] = MarketBulletinFact(
+                fact_id=f"fact.basket.{role}.five_year_vs_mean",
                 section_scope="market_overview",
                 subject=role_prof.basket_name,
                 statistic="vs_five_year_mean_pct",
@@ -198,6 +245,7 @@ def compute_deterministic_facts(
                 rendered_text=(
                     f"{role_prof.basket_name} vs 5-year same-month average: "
                     f"{format_percent_value(vs_mean, lang, include_arrow=True)}"
+                    f"{disclosure_suffix}"
                 ),
             )
 
@@ -314,6 +362,34 @@ def compute_deterministic_facts(
             ),
         )
 
+    if profile.top_commodity_movers:
+        mover_parts = [
+            (
+                f"{m.commodity_name} (MoM {format_percent_value(m.mom_change_pct, lang, include_arrow=True)}"
+                + (
+                    f", YoY {format_percent_value(m.yoy_change_pct, lang, include_arrow=True)}"
+                    if m.yoy_change_pct is not None
+                    else ""
+                )
+                + ")"
+            )
+            for m in profile.top_commodity_movers
+        ]
+        facts["fact.commodity.top_3_movers"] = MarketBulletinFact(
+            fact_id="fact.commodity.top_3_movers",
+            section_scope="commodity_analysis",
+            subject="top_commodity_movers",
+            statistic="top_3_abs_mom_movers",
+            value=profile.top_commodity_movers[0].mom_change_pct,
+            unit="pct",
+            member_ids=tuple(m.commodity_name for m in profile.top_commodity_movers),
+            rendered_text=(
+                "Top commodity price movers (ranked by |MoM|): "
+                + "; ".join(mover_parts)
+                + "."
+            ),
+        )
+
     for comm in profile.commodities:
         if (
             comm.five_year.available
@@ -322,6 +398,12 @@ def compute_deterministic_facts(
         ):
             slug = normalized_slug(comm.commodity_name)
             fid = f"fact.commodity.{slug}_{comm.commodity_id}.five_year"
+            disclosure_suffix = (
+                f" (based on {comm.five_year.disclosure_fraction} prior years)"
+                if comm.five_year.disclosure_required
+                and comm.five_year.disclosure_fraction
+                else ""
+            )
             facts[fid] = MarketBulletinFact(
                 fact_id=fid,
                 section_scope="commodity_analysis",
@@ -333,6 +415,7 @@ def compute_deterministic_facts(
                 rendered_text=(
                     f"{comm.commodity_name} vs 5-year same-month average: "
                     f"{format_percent_value(comm.five_year.vs_five_year_mean_pct, lang, include_arrow=True)}"
+                    f"{disclosure_suffix}"
                 ),
             )
 
@@ -355,7 +438,19 @@ def compute_deterministic_facts(
                     rendered_text=f"Exchange rate ({payload.get('rate_type') or 'official'}): {rate_disp} {currency}/USD",
                 )
             mom_fx = payload.get("monthly_change_pct")
+            recip_mom = payload.get("reciprocal_mom_pct")
             if mom_fx is not None:
+                mom_disp = format_percent_value(mom_fx, lang, include_arrow=False)
+                recip_clause = ""
+                if recip_mom is not None:
+                    recip_val = float(recip_mom)
+                    recip_disp = format_percent_value(recip_val, lang, include_arrow=False)
+                    if recip_val > 0:
+                        recip_clause = f" ({currency} appreciation vs USD: {recip_disp})"
+                    elif recip_val < 0:
+                        recip_clause = f" ({currency} depreciation vs USD: {recip_disp})"
+                    else:
+                        recip_clause = f" ({currency} value change vs USD: {recip_disp})"
                 facts["fact.module.exchange_rate.mom"] = MarketBulletinFact(
                     fact_id="fact.module.exchange_rate.mom",
                     section_scope="exchange_rate",
@@ -363,12 +458,22 @@ def compute_deterministic_facts(
                     statistic="monthly_change_pct",
                     value=float(mom_fx),
                     unit="pct",
-                    rendered_text=(
-                        f"Exchange rate MoM: {format_percent_value(mom_fx, lang, include_arrow=True)}"
-                    ),
+                    rendered_text=f"{currency}/USD MoM: {mom_disp}{recip_clause}",
                 )
             yoy_fx = payload.get("yearly_change_pct")
+            recip_yoy = payload.get("reciprocal_yoy_pct")
             if yoy_fx is not None:
+                yoy_disp = format_percent_value(yoy_fx, lang, include_arrow=False)
+                recip_clause_yoy = ""
+                if recip_yoy is not None:
+                    recip_val = float(recip_yoy)
+                    recip_disp = format_percent_value(recip_val, lang, include_arrow=False)
+                    if recip_val > 0:
+                        recip_clause_yoy = f" ({currency} appreciation vs USD: {recip_disp})"
+                    elif recip_val < 0:
+                        recip_clause_yoy = f" ({currency} depreciation vs USD: {recip_disp})"
+                    else:
+                        recip_clause_yoy = f" ({currency} value change vs USD: {recip_disp})"
                 facts["fact.module.exchange_rate.yoy"] = MarketBulletinFact(
                     fact_id="fact.module.exchange_rate.yoy",
                     section_scope="exchange_rate",
@@ -376,8 +481,20 @@ def compute_deterministic_facts(
                     statistic="yearly_change_pct",
                     value=float(yoy_fx),
                     unit="pct",
+                    rendered_text=f"{currency}/USD YoY: {yoy_disp}{recip_clause_yoy}",
+                )
+            spread_pct = payload.get("parallel_spread_pct")
+            if spread_pct is not None:
+                facts["fact.module.exchange_rate.parallel_spread"] = MarketBulletinFact(
+                    fact_id="fact.module.exchange_rate.parallel_spread",
+                    section_scope="exchange_rate",
+                    subject=f"{currency}/USD parallel spread",
+                    statistic="parallel_spread_pct",
+                    value=float(spread_pct),
+                    unit="pct",
                     rendered_text=(
-                        f"Exchange rate YoY: {format_percent_value(yoy_fx, lang, include_arrow=True)}"
+                        f"Parallel-to-official {currency}/USD spread: "
+                        f"{format_percent_value(spread_pct, lang, include_arrow=False)}"
                     ),
                 )
         elif module_id in {"fuel_energy", "livestock_animal_products"}:
@@ -435,6 +552,38 @@ def compute_deterministic_facts(
                         f"{format_decimal_value(kg_val, lang, decimals=1)} kg of {staple}"
                     ),
                 )
+                decomp = pp.get("tot_driver_decomposition")
+                if decomp:
+                    parts: list[str] = []
+                    if pp.get("wage_mom_change_pct") is not None:
+                        parts.append(
+                            f"wage MoM {format_percent_value(pp['wage_mom_change_pct'], lang, include_arrow=False)}"
+                        )
+                    if pp.get("staple_mom_change_pct") is not None:
+                        parts.append(
+                            f"{staple} price MoM {format_percent_value(pp['staple_mom_change_pct'], lang, include_arrow=False)}"
+                        )
+                    if pp.get("wage_yoy_change_pct") is not None:
+                        parts.append(
+                            f"wage YoY {format_percent_value(pp['wage_yoy_change_pct'], lang, include_arrow=False)}"
+                        )
+                    if pp.get("staple_yoy_change_pct") is not None:
+                        parts.append(
+                            f"{staple} price YoY {format_percent_value(pp['staple_yoy_change_pct'], lang, include_arrow=False)}"
+                        )
+                    facts["fact.module.labour_market.tot_decomposition"] = MarketBulletinFact(
+                        fact_id="fact.module.labour_market.tot_decomposition",
+                        section_scope="labour_market",
+                        subject=f"{staple} wage-to-staple terms of trade",
+                        statistic="tot_driver_decomposition",
+                        value=str(decomp),
+                        unit="category",
+                        rendered_text=(
+                            f"Daily wage-to-{staple} terms of trade driver ({decomp}): "
+                            + (", ".join(parts) if parts else "no comparable MoM/YoY pair")
+                            + "."
+                        ),
+                    )
 
     return dict(sorted(facts.items()))
 
@@ -561,8 +710,8 @@ def build_formatted_kpis(
                         if rate is not None
                         else "N/A"
                     ),
-                    mom_display=format_percent_value(mom_fx, lang, include_arrow=True),
-                    yoy_display=format_percent_value(yoy_fx, lang, include_arrow=True),
+                    mom_display=format_percent_value(mom_fx, lang, include_arrow=False),
+                    yoy_display=format_percent_value(yoy_fx, lang, include_arrow=False),
                     current_raw=float(rate) if rate is not None else None,
                     mom_raw=float(mom_fx) if mom_fx is not None else None,
                     yoy_raw=float(yoy_fx) if yoy_fx is not None else None,
@@ -712,6 +861,28 @@ def enrich_analysis_profile(
     return enriched.model_copy(update={"analytical_constraints_sha256": digest})
 
 
+_EN_COUNT_UNIT_PLURALS: dict[str, str] = {
+    "piece": "pieces",
+    "egg": "eggs",
+    "bottle": "bottles",
+    "loaf": "loaves",
+    "packet": "packets",
+    "bunch": "bunches",
+    "can": "cans",
+    "bar": "bars",
+    "tablet": "tablets",
+}
+
+
+def _clean_component_unit(unit: str, quantity: float, language: ReportLanguage) -> str:
+    cleaned = re.sub(r"^1\s+(?=[A-Za-zÀ-ÿ])", "", (unit or "").strip())
+    if language == "en" and abs(float(quantity) - 1.0) > 1e-6:
+        plural = _EN_COUNT_UNIT_PLURALS.get(cleaned.casefold())
+        if plural is not None:
+            cleaned = plural
+    return cleaned
+
+
 def _format_component_label(
     quantity: float, unit: str, commodity_name: str, language: ReportLanguage
 ) -> str:
@@ -723,7 +894,8 @@ def _format_component_label(
             .rstrip("0")
             .rstrip(",.")
         )
-    parts = [qty_str, unit.strip(), commodity_name.strip()]
+    cleaned_unit = _clean_component_unit(unit, quantity, language)
+    parts = [qty_str, cleaned_unit, commodity_name.strip()]
     return " ".join(p for p in parts if p)
 
 
@@ -848,23 +1020,37 @@ def _history_frame_from_dataset(
         for comp in profile.basket_context.secondary.components:
             name_by_id.setdefault(comp.commodity_id, comp.commodity_name)
 
-    df_hist = price_rows_to_report_frame(
-        dataset.history_price_rows,
-        canonical_country=scope.country,
-        iso3=scope.iso3,
-        name_by_id=name_by_id,
-    )
-    df_hist, _, _, _ = select_single_report_currency(
-        df_hist,
-        requested_code=scope.currency_code,
-        canonical_country=scope.country,
-        catalog_currency_code=scope.currency_code,
-        catalog_currency_name=scope.currency_name,
+    df_hist = filter_frame_to_report_currency(
+        price_rows_to_report_frame(
+            dataset.history_price_rows,
+            canonical_country=scope.country,
+            iso3=scope.iso3,
+            name_by_id=name_by_id,
+            price_type_mode="retail_only",
+        ),
+        currency_code=scope.currency_code,
+        currency_name=scope.currency_name,
     )
     if df_hist.empty:
         return pd.DataFrame()
 
-    working = df_hist.copy()
+    preferred_units: dict[int, tuple[int | None, str]] = {}
+    for comp in profile.basket_context.primary.components:
+        if comp.unit_id is not None or comp.unit:
+            preferred_units.setdefault(comp.commodity_id, (comp.unit_id, comp.unit))
+    if profile.basket_context.secondary is not None:
+        for comp in profile.basket_context.secondary.components:
+            if comp.unit_id is not None or comp.unit:
+                preferred_units.setdefault(comp.commodity_id, (comp.unit_id, comp.unit))
+
+    working = normalize_frame_commodity_units(
+        df_hist,
+        preferred_unit_by_id=preferred_units,
+        unit_conversions=dataset.unit_conversions,
+        unit_names_by_id=dataset.unit_names_by_id,
+    )
+    if working.empty:
+        return pd.DataFrame()
     working["Month"] = working["Price Date"].dt.to_period("M").dt.to_timestamp()
     pivot = (
         working.pivot_table(
@@ -875,22 +1061,77 @@ def _history_frame_from_dataset(
     )
     pivot.index.name = "Date"
 
-    if profile.basket_context.primary.scope_type == "national":
-        primary_spec = BasketCalculationSpec.from_snapshot(
+    hist_specs = [
+        BasketCalculationSpec.from_snapshot(
             dataset.primary_basket.model_dump(mode="json")
         )
-        hist_calc = calculate_basket_series(
-            df_hist,
-            [primary_spec],
-            full_date_index=history_index,
-            run_regions=list(scope.admin1_regions),
-            available_regions=list(scope.available_regions or scope.admin1_regions),
+    ]
+    if (
+        profile.basket_context.secondary_included
+        and dataset.secondary_basket is not None
+    ):
+        hist_specs.append(
+            BasketCalculationSpec.from_snapshot(
+                dataset.secondary_basket.model_dump(mode="json")
+            )
         )
+
+    hist_calc = calculate_basket_series(
+        df_hist,
+        hist_specs,
+        full_date_index=history_index,
+        run_regions=list(scope.admin1_regions),
+        available_regions=list(scope.available_regions or scope.admin1_regions),
+        unit_conversions=dataset.unit_conversions,
+        unit_names_by_id=dataset.unit_names_by_id,
+    )
+    if profile.basket_context.primary.scope_type == "national":
         pivot, _ = apply_primary_food_basket_aliases(
             pivot,
             pd.DataFrame(columns=["Date", "Region", "FoodBasket"]),
             hist_calc,
         )
+
+    role_profiles_hist: list[BasketRoleProfile] = [profile.basket_context.primary]
+    if (
+        profile.basket_context.secondary_included
+        and profile.basket_context.secondary is not None
+    ):
+        role_profiles_hist.append(profile.basket_context.secondary)
+
+    for role_prof in role_profiles_hist:
+        col_key = f"__Basket_{role_prof.role}"
+        if role_prof.scope_type == "national":
+            nat_df = hist_calc.national
+            if not nat_df.empty:
+                sub = nat_df[
+                    (nat_df["BasketRole"] == role_prof.role) & (nat_df["Complete"])
+                ].copy()
+                if not sub.empty:
+                    sub["Date"] = pd.to_datetime(sub["Date"])
+                    ser = (
+                        sub.set_index("Date")["Cost"]
+                        .astype(float)
+                        .reindex(history_index)
+                    )
+                    pivot[col_key] = ser.round(2)
+                    if role_prof.role == "primary" and "FoodBasket" not in pivot.columns:
+                        pivot["FoodBasket"] = ser.round(2)
+        else:
+            reg_df = hist_calc.regional
+            if not reg_df.empty:
+                sub = reg_df[
+                    (reg_df["BasketRole"] == role_prof.role) & (reg_df["Complete"])
+                ].copy()
+                if not sub.empty:
+                    sub["Date"] = pd.to_datetime(sub["Date"])
+                    ser = (
+                        sub.groupby("Date")["Cost"]
+                        .mean()
+                        .astype(float)
+                        .reindex(history_index)
+                    )
+                    pivot[col_key] = ser.round(2)
     return pivot
 
 
@@ -906,16 +1147,16 @@ def _history_overlay_map(
     series = pd.to_numeric(history_df[column_name], errors="coerce").dropna()
     if series.empty:
         return {}
-    earliest = pd.Timestamp(f"{months[0]}-01")
-    window_start = earliest - pd.DateOffset(years=5)
-    prior = series[(series.index < earliest) & (series.index >= window_start)]
-    if prior.empty:
-        return {}
 
     band: dict[str, dict[str, float]] = {}
     for month_str in months:
         ts = pd.Timestamp(f"{month_str}-01")
-        same_month = prior[prior.index.month == ts.month].dropna()
+        window_start = ts - pd.DateOffset(years=5)
+        same_month = series[
+            (series.index < ts)
+            & (series.index >= window_start)
+            & (series.index.month == ts.month)
+        ].dropna()
         if len(same_month) < min_obs:
             continue
         band[month_str] = {
@@ -1008,14 +1249,19 @@ def build_figure_jobs(
                 if any(v is not None for v in series_map.values())
                 else []
             )
+            basket_col = (
+                f"__Basket_{role_prof.role}"
+                if f"__Basket_{role_prof.role}" in history_df.columns
+                else ("FoodBasket" if role_prof.role == "primary" else "")
+            )
             overlay = (
                 _history_overlay_map(
                     history_df,
-                    "FoodBasket",
+                    basket_col,
                     list(series_map.keys()),
                     min_obs=cfg.five_year_min_observations,
                 )
-                if role_prof.role == "primary" and lines
+                if basket_col and lines
                 else {}
             )
         else:
@@ -1037,7 +1283,17 @@ def build_figure_jobs(
                 }
                 if any(v is not None for v in r_points.values()):
                     lines.append({"label": f"{role_prof.basket_name} - {reg}", "points": r_points})
-            overlay = {}
+            basket_col = f"__Basket_{role_prof.role}"
+            overlay = (
+                _history_overlay_map(
+                    history_df,
+                    basket_col,
+                    list(lines[0]["points"].keys()),
+                    min_obs=cfg.five_year_min_observations,
+                )
+                if len(lines) == 1 and basket_col in history_df.columns
+                else {}
+            )
 
         if lines:
             jobs.append(
@@ -1078,7 +1334,11 @@ def build_figure_jobs(
                     title=title,
                     caption=caption,
                     y_axis_label=y_axis,
-                    reason=f"No complete monthly {role_prof.role} basket observations were available.",
+                    reason=t(
+                        lang,
+                        "figure.reason.no_basket_observations",
+                        basket=role_prof.basket_name,
+                    ),
                 )
             )
 
@@ -1233,9 +1493,11 @@ def build_figure_jobs(
                     caption=caption,
                     x_axis_label=y_axis,
                     y_axis_label=y_axis,
-                    reason=(
-                        f"No region had complete target-month component coverage for "
-                        f"{role_prof.role} basket {role_prof.basket_name!r} in {period}."
+                    reason=t(
+                        lang,
+                        "figure.reason.no_regional_coverage",
+                        basket=role_prof.basket_name,
+                        period=period,
                     ),
                 )
             )
@@ -1292,7 +1554,7 @@ def build_figure_jobs(
                     title=fx_title,
                     caption=fx_title,
                     y_axis_label=fx_axis,
-                    reason=fx_mod.limitation or "No usable monthly exchange-rate series was available.",
+                    reason=fx_mod.limitation or t(lang, "figure.reason.no_fx_series"),
                 )
             )
 
@@ -1300,8 +1562,18 @@ def build_figure_jobs(
     if fuel_mod is not None and fuel_mod.requested:
         fuel_title = t(lang, "chart.title.fuel", country=country)
         fuel_cap = t(lang, "figure.fuel_prices")
-        fuel_axis = t(lang, "chart.axis.fuel", currency=currency)
-        if fuel_mod.status == "eligible" and fuel_mod.payload.get("series"):
+        fuel_series = fuel_mod.payload.get("series") or []
+        lead_fuel_axis = (
+            str(fuel_series[0].get("axis_unit") or "").strip()
+            if fuel_series and isinstance(fuel_series[0], Mapping)
+            else ""
+        )
+        fuel_axis = (
+            localize_axis_label(lead_fuel_axis, lang)
+            if lead_fuel_axis
+            else t(lang, "chart.axis.fuel", currency=currency)
+        )
+        if fuel_mod.status == "eligible" and fuel_series:
             jobs.append(
                 FigureJobSpec(
                     figure_id="fuel_prices",
@@ -1341,7 +1613,7 @@ def build_figure_jobs(
                     title=fuel_title,
                     caption=fuel_cap,
                     y_axis_label=fuel_axis,
-                    reason=fuel_mod.limitation or "No transport fuel price series was available.",
+                    reason=fuel_mod.limitation or t(lang, "figure.reason.no_fuel_series"),
                 )
             )
 
@@ -1388,7 +1660,7 @@ def build_figure_jobs(
                     title=live_title,
                     caption=live_cap,
                     y_axis_label=live_axis,
-                    reason=live_mod.limitation or "No livestock or animal-product price series was available.",
+                    reason=live_mod.limitation or t(lang, "figure.reason.no_livestock_series"),
                 )
             )
 
@@ -1436,7 +1708,7 @@ def build_figure_jobs(
                     title=lab_title,
                     caption=lab_cap,
                     y_axis_label=lab_axis,
-                    reason=lab_mod.limitation or "No wage price series was available.",
+                    reason=lab_mod.limitation or t(lang, "figure.reason.no_labour_series"),
                 )
             )
 

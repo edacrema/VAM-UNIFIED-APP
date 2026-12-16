@@ -1341,7 +1341,8 @@ def test_deterministic_analysis_dual_basket_anti_comparison_localization_and_tab
     assert policy.mom.faster_slower_allowed is False
     assert policy.yoy.faster_slower_allowed is False
     assert policy.mom.joint_direction_allowed is True
-    assert policy.mom.shared_direction == "increased"
+    # MB-2.2: small MoM moves within +/-1.0% classify as 'stable' (aligned with stable_mom_band_pct)
+    assert policy.mom.shared_direction == "stable"
 
     # Component cost share is explicitly tagged non-causal
     assert all(
@@ -1380,7 +1381,7 @@ def test_deterministic_analysis_dual_basket_anti_comparison_localization_and_tab
     b_table = bundle.basket_definitions_table
     assert b_table.language == "es"
     assert b_table.headers["basket"] == "Canasta / rol"
-    assert b_table.headers["scope"] == "Ambito"
+    assert b_table.headers["scope"] == "Ámbito"
     assert len(b_table.rows) == 2
     assert "25,5 KG Sorghum" in b_table.rows[0].display["composition"]
     assert any("↑" in kpi.mom_display and " %" in kpi.mom_display for kpi in profile.formatted_kpis)
@@ -1508,8 +1509,12 @@ def test_trajectory_regimes_regional_ties_terminology_and_missing_modules(
         volatile_dataset, config=MBAnalysisConfig()
     )
     assert volatile_profile.overall_trajectory == "volatile"
-    assert volatile_profile.terminology_authorizations["any_hyperinflation_allowed"] is True
-    assert set(volatile_profile.terminology_authorizations["hyperinflation_commodities"]) == {
+    # MB-3.1: single-commodity spikes never authorize 'hyperinflation' (basket-only),
+    # though individual commodities still receive high/severe inflation flags and anomaly checks.
+    assert volatile_profile.terminology_authorizations["any_hyperinflation_allowed"] is False
+    assert volatile_profile.terminology_authorizations["hyperinflation_commodities"] == []
+    assert "Beans" in volatile_profile.terminology_authorizations["high_inflation_commodities"]
+    assert {w.commodity_name for w in volatile_profile.anomaly_warnings} >= {
         "Beans",
         "Vegetable Oil",
     }
@@ -1541,8 +1546,8 @@ def test_trajectory_regimes_regional_ties_terminology_and_missing_modules(
     )
     fr_profile = build_market_bulletin_analysis(fr_dataset)
     fr_table = build_basket_definitions_table(fr_profile)
-    assert fr_table.headers["basket"] == "Panier / role"
-    assert fr_table.headers["scope"] == "Portee"
+    assert fr_table.headers["basket"] == "Panier / rôle"
+    assert fr_table.headers["scope"] == "Portée"
 
 
 def test_optional_modules_strictly_exclude_foreign_currency_rows(

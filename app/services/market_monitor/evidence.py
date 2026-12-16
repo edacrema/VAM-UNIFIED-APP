@@ -18,6 +18,16 @@ from app.shared.persistence.ports import StorageConflict
 UNIT_PROJECTION_VERSION = "mb-unit-evidence-v1"
 
 
+def _sanitized_module_dict(module_profile: Any) -> dict[str, Any]:
+    """Serialize a module profile while stripping any legacy speculative `driver_hint`."""
+    dumped = module_profile.model_dump(mode="json")
+    payload = dumped.get("payload")
+    if isinstance(payload, dict) and "driver_hint" in payload:
+        payload = {k: v for k, v in payload.items() if k != "driver_hint"}
+        dumped["payload"] = payload
+    return dumped
+
+
 def _facts_for_scopes(
     profile: MarketBulletinAnalysisProfile,
     scopes: AbstractSet[str] | None = None,
@@ -125,6 +135,14 @@ def project_unit_evidence(
                 "comparison_policy": profile.basket_context.comparison_policy.model_dump(
                     mode="json"
                 ),
+                "panel_coverage": (
+                    profile.panel_coverage.model_dump(mode="json")
+                    if profile.panel_coverage is not None
+                    else None
+                ),
+                "anomaly_warnings": [
+                    w.model_dump(mode="json") for w in profile.anomaly_warnings
+                ],
                 "analytical_facts": _facts_for_scopes(profile, {"commodity_analysis"}),
             }
         )
@@ -151,7 +169,7 @@ def project_unit_evidence(
             {
                 "overall_trajectory": profile.overall_trajectory,
                 "trajectory_rationale": deepcopy(profile.trajectory_rationale),
-                "module": module_profile.model_dump(mode="json"),
+                "module": _sanitized_module_dict(module_profile),
                 "basket_relevance": module_profile.basket_relevance.model_dump(
                     mode="json"
                 ),
@@ -193,11 +211,22 @@ def project_unit_evidence(
                     for comm in profile.commodities
                 ],
                 "active_modules": {
-                    mod_id: profile.modules[mod_id].model_dump(mode="json")
+                    mod_id: _sanitized_module_dict(profile.modules[mod_id])
                     for mod_id in CANONICAL_MODULE_ORDER
                     if mod_id in profile.modules
                     and profile.modules[mod_id].status == "eligible"
                 },
+                "panel_coverage": (
+                    profile.panel_coverage.model_dump(mode="json")
+                    if profile.panel_coverage is not None
+                    else None
+                ),
+                "anomaly_warnings": [
+                    w.model_dump(mode="json") for w in profile.anomaly_warnings
+                ],
+                "top_commodity_movers": [
+                    m.model_dump(mode="json") for m in profile.top_commodity_movers
+                ],
                 "analytical_facts": _facts_for_scopes(profile, None),
             }
         )
@@ -214,10 +243,21 @@ def project_unit_evidence(
                 ],
                 "basket_context": profile.basket_context.model_dump(mode="json"),
                 "exchange_rate_summary": (
-                    fx_mod.model_dump(mode="json")
+                    _sanitized_module_dict(fx_mod)
                     if fx_mod is not None and fx_mod.status == "eligible"
                     else None
                 ),
+                "panel_coverage": (
+                    profile.panel_coverage.model_dump(mode="json")
+                    if profile.panel_coverage is not None
+                    else None
+                ),
+                "anomaly_warnings": [
+                    w.model_dump(mode="json") for w in profile.anomaly_warnings
+                ],
+                "top_commodity_movers": [
+                    m.model_dump(mode="json") for m in profile.top_commodity_movers
+                ],
                 "analytical_facts": _facts_for_scopes(profile, None),
                 "warnings": list(profile.warnings),
             }

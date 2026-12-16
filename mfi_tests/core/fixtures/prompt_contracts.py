@@ -30,9 +30,9 @@ def seed(root, mode, kind, rewrite, *, version=prompt_policy.VERSION, transform=
             update(tx, "sessions", old.uid(1), session, prompt_version=version)
             collection = "full_review" if full else "draft_slice"
             policy = tx.get(collection, old.uid(1))
-            if version == prompt_policy.VERSION:
+            if version in prompt_policy.SUPPORTED_VERSIONS:
                 policy["configuration"]["template_version"] = prompt_policy.template(
-                    full=full, integrated=mode == "integrated"
+                    full=full, integrated=mode == "integrated", version=version
                 )
             update(tx, collection, old.uid(1), policy)
 

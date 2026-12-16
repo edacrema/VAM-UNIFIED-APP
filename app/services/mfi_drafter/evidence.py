@@ -11,6 +11,9 @@ from typing import Any
 from .methodology import METRIC_DEFINITIONS_BY_ID, SCORE_VALIDATION_ABS_TOLERANCE
 
 MARKET_PROMPT_PROJECTION_VERSION = "mfi-market-prompt-v1"
+MARKET_PROMPT_PROJECTION_VERSION_V2 = "mfi-market-prompt-v2"
+
+_V2_DESCRIPTIVE_LOCAL_DRIVERS = frozenset({"infrastructure.condition.medium"})
 
 _LINEAGE = {
     "ledger_metric_ids",
@@ -67,13 +70,47 @@ def source_map(documents):
     return result
 
 
-def metric_table(rows):
+def _resolve_permitted_subject_phrase(
+    row: Mapping[str, Any],
+    metric_ledger: Mapping[str, Any] | None,
+) -> str | None:
+    existing = row.get("permitted_subject_phrase")
+    if existing:
+        return str(existing)
+    if not isinstance(metric_ledger, Mapping):
+        return None
+    entries: list[Mapping[str, Any]] = []
+    for ledger_id in row.get("ledger_metric_ids", []) or []:
+        entry = metric_ledger.get(ledger_id)
+        if isinstance(entry, Mapping) and entry.get("permitted_subject_phrase"):
+            entries.append(entry)
+    for preferred in ("mean_raw_value", "derived_unfavorable_rate", "mean_normalized_value"):
+        for entry in entries:
+            if entry.get("statistic") == preferred:
+                return str(entry["permitted_subject_phrase"])
+    if entries:
+        return str(entries[0]["permitted_subject_phrase"])
+    return None
+
+
+def metric_table(
+    rows,
+    *,
+    metric_ledger: Mapping[str, Any] | None = None,
+    v2: bool = False,
+):
     prepared = []
     for row in rows:
         definition = METRIC_DEFINITIONS_BY_ID.get(row["metric_id"])
-        prepared.append(
-            {**row, "parent_subsection_id": definition.parent_subsection_id if definition else None}
-        )
+        item = {
+            **row,
+            "parent_subsection_id": definition.parent_subsection_id if definition else None,
+        }
+        if v2:
+            phrase = _resolve_permitted_subject_phrase(row, metric_ledger)
+            if phrase:
+                item["permitted_subject_phrase"] = phrase
+        prepared.append(item)
     return table(
         prepared,
         [
@@ -99,7 +136,7 @@ def metric_table(rows):
     )
 
 
-def evidence(state, family, ids):
+def evidence(state, family, ids, *, v2: bool = False):
     profile = state["assessment_profile"]
     common = {
         "country": state["country"],
@@ -137,7 +174,11 @@ def evidence(state, family, ids):
                 "rank_among_dimensions": d["profile_rank"],
                 "regions": compact(d["regional_summaries"]),
                 "facts": compact(d["analytical_facts"]),
-                "components_and_drivers": metric_table([*d["subsections"], *d["drivers"]]),
+                "components_and_drivers": metric_table(
+                    [*d["subsections"], *d["drivers"]],
+                    metric_ledger=profile.get("metric_ledger") if v2 else None,
+                    v2=v2,
+                ),
             }
             for d in profile["dimensions"]
             if d["dimension"] in ids
@@ -152,7 +193,7 @@ def evidence(state, family, ids):
         )
         rows, definitions, ranks = [], {}, []
         for market in selected:
-            projection = build_market_prompt_projection(profile, market)
+            projection = build_market_prompt_projection(profile, market, v2=v2)
             ranks.extend(
                 {
                     "market_key": market["market_key"],
@@ -259,13 +300,29 @@ def _market_local_evidence(
     return dict(result)
 
 
+def _is_v2_descriptive_local_driver(source_metric_id: str | None) -> bool:
+    if not source_metric_id:
+        return False
+    return (
+        source_metric_id.startswith("assortment.sku_class.")
+        or source_metric_id in _V2_DESCRIPTIVE_LOCAL_DRIVERS
+    )
+
+
 def _primary_local_ledger_id(
     statistics: Mapping[str, str],
     *,
     role: str,
+    source_metric_id: str | None = None,
+    v2: bool = False,
 ) -> str | None:
     if role in {"category_driver", "question_driver", "item_driver"}:
-        return statistics.get("derived_market_unfavorable_rate")
+        unfavorable = statistics.get("derived_market_unfavorable_rate")
+        if unfavorable is not None:
+            return unfavorable
+        if v2 and _is_v2_descriptive_local_driver(source_metric_id):
+            return statistics.get("market_explanatory_raw_value")
+        return None
     return statistics.get("market_explanatory_normalized_value") or statistics.get(
         "market_explanatory_raw_value"
     )
@@ -337,6 +394,8 @@ def _compare_item_candidate(
 def build_market_prompt_projection(
     assessment_profile: Mapping[str, Any],
     market_profile: Mapping[str, Any],
+    *,
+    v2: bool = False,
 ) -> dict[str, Any]:
     """Project bounded, market-scoped evidence without changing Phase 2 data."""
     market_name = str(market_profile.get("market_name") or "")
@@ -380,6 +439,8 @@ def build_market_prompt_projection(
             ledger_id = _primary_local_ledger_id(
                 statistics,
                 role=definition.role,
+                source_metric_id=source_metric_id,
+                v2=v2,
             )
             entry = ledger.get(ledger_id) if ledger_id else None
             if not ledger_id or not isinstance(entry, Mapping):
@@ -437,6 +498,12 @@ def build_market_prompt_projection(
         ]
         for entry in [*subsections, *drivers, *relevant_items]:
             selected_ids.append(str(entry["ledger_metric_id"]))
+            if v2 and dimension == "Food Quality" and entry["source_metric_id"] == "quality.measure":
+                raw_quality_id = by_source.get("quality.measure", {}).get(
+                    "market_explanatory_raw_value"
+                )
+                if raw_quality_id:
+                    selected_ids.append(str(raw_quality_id))
         selection_counts["subsections"] += len(subsections)
         selection_counts["drivers"] += len(drivers)
         selection_counts["relevant_items"] += len(relevant_items)
@@ -454,7 +521,9 @@ def build_market_prompt_projection(
         )
 
     return {
-        "projection_version": MARKET_PROMPT_PROJECTION_VERSION,
+        "projection_version": (
+            MARKET_PROMPT_PROJECTION_VERSION_V2 if v2 else MARKET_PROMPT_PROJECTION_VERSION
+        ),
         "market_name": market_name,
         "market_key": market_profile.get("market_key"),
         "region": market_profile.get("region"),

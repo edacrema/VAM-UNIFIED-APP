@@ -90,3 +90,33 @@ def test_eval_cli_4b_only_subset_dry_run_makes_no_calls(tmp_path):
     assert results["actual_generation_calls"] == 0
     assert len(results["cases"]) == 2
     assert all(c["prompt_version"] == "mfi-prompt-4b-v1" for c in results["cases"])
+
+
+def test_eval_cli_4b_v2_corpus_dry_run_makes_no_calls(tmp_path):
+    from scripts.evaluate_prompt_semantics import main
+
+    run_root = tmp_path / "dry-4b-v2"
+    main(
+        [
+            "--run-root",
+            str(run_root),
+            "--corpus",
+            "specs/prompt-evaluation/corpus-4b-v2.json",
+            "--provider",
+            "vertex_maas",
+            "--model",
+            "synthetic-open-weight",
+            "--temperature",
+            "0.1",
+            "--prompt-versions",
+            "4b-v2-only",
+            "--cases",
+            "C24,C28,C33",
+        ]
+    )
+    results = json.loads((run_root / "results.json").read_text(encoding="utf-8"))
+    assert results["mode"] == "dry-run"
+    assert results["corpus_version"] == "mfi-semantic-corpus-4b-v2"
+    assert results["actual_generation_calls"] == 0
+    assert len(results["cases"]) == 3
+    assert all(c["prompt_version"] == "mfi-prompt-4b-v2" for c in results["cases"])

@@ -19,18 +19,6 @@ from .methodology import ANALYSIS_SCHEMA_VERSION, DISPLAY_DIMENSIONS
 MFI_DIMENSIONS = list(DISPLAY_DIMENSIONS)
 
 
-def get_risk_level(mfi_score: float) -> str:
-    """Classifica il livello di rischio in base allo score MFI."""
-    if mfi_score < 4.0:
-        return "Very High Risk"
-    elif mfi_score < 5.5:
-        return "High Risk"
-    elif mfi_score < 7.0:
-        return "Medium Risk"
-    else:
-        return "Low Risk"
-
-
 # ============================================================================
 # DATA CLASSES
 # ============================================================================

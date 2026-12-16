@@ -52,7 +52,7 @@ def normalize_secondary_request(
     when inclusion is explicitly false. Mock runs never resolve persisted baskets.
     """
 
-    include_secondary = bool(_payload_get(payload, "include_secondary_basket", False))
+    include_secondary = bool(_payload_get(payload, "include_secondary_basket", True))
     secondary_id = _optional_identifier(_payload_get(payload, "secondary_basket_version_id"))
     effective_enabled = market_monitor_second_basket_enabled() if enabled is None else bool(enabled)
     if effective_enabled:

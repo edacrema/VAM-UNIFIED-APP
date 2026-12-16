@@ -247,6 +247,7 @@ class PriceDataPort(Protocol):
         end_date: date | str,
         commodity_ids: Sequence[int] | None = None,
         admin1_names: Sequence[str] | None = None,
+        price_type_name: str | None = None,
     ) -> list[dict[str, Any]]: ...
 
     def fetch_exchange_rates(

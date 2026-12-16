@@ -22,12 +22,14 @@ from app.services.market_monitor.basket_calculation import (
     apply_primary_food_basket_aliases,
     calculate_basket_series,
     calculate_basket_statistics,
+    normalize_frame_commodity_units,
 )
 from app.services.market_monitor.analytical_schemas import (
     ANALYSIS_VERSION,
     COMMODITY_CATEGORY_ORDER,
     TERMINOLOGY_THRESHOLDS,
     WORKFLOW_REVISION,
+    AnomalyWarning,
     BasketAntiComparisonPolicy,
     BasketComponentDecomposition,
     BasketContextPayload,
@@ -44,8 +46,10 @@ from app.services.market_monitor.analytical_schemas import (
     MBAnalysisConfig,
     OptionalModuleBasketRelevance,
     OptionalModuleProfile,
+    PanelCoverageSummary,
     PercentageComparisonRule,
     RankedRegionBasketCost,
+    TopCommodityMover,
 )
 from app.services.market_monitor.catalog_service import price_rows_to_report_frame
 from app.services.market_monitor.facts import enrich_analysis_profile
@@ -70,6 +74,7 @@ from app.services.market_monitor.scope_validation import (
     fuel_transport_kind,
     labour_wage_kind,
     monthly_fx_series_from_databridges,
+    monthly_fx_series_from_fallback,
     select_single_report_currency,
 )
 from app.services.market_monitor.i18n import (
@@ -160,38 +165,41 @@ def build_market_bulletin_analysis(
         )
         basket_specs.append(secondary_spec)
 
+    unit_conversions = dict(frozen.unit_conversions)
+    unit_names_by_id = dict(frozen.unit_names_by_id)
+    preferred_unit_by_id: dict[int, tuple[int | None, str]] = {}
     for spec in basket_specs:
         for item in spec.items:
             name_by_id.setdefault(item.commodity_id, item.commodity_name)
             if item.unit_name:
                 unit_by_id.setdefault(item.commodity_id, item.unit_name)
+            if item.unit_id is not None or item.unit_name:
+                preferred_unit_by_id.setdefault(
+                    item.commodity_id, (item.unit_id, item.unit_name)
+                )
 
-    df_report = price_rows_to_report_frame(
-        frozen.report_price_rows,
-        canonical_country=scope.country,
-        iso3=scope.iso3,
-        name_by_id=name_by_id,
-    )
-    df_report, _, _, _ = select_single_report_currency(
-        df_report,
-        requested_code=currency_code,
-        canonical_country=scope.country,
-        catalog_currency_code=currency_code,
-        catalog_currency_name=scope.currency_name,
+    df_report = filter_frame_to_report_currency(
+        price_rows_to_report_frame(
+            frozen.report_price_rows,
+            canonical_country=scope.country,
+            iso3=scope.iso3,
+            name_by_id=name_by_id,
+            price_type_mode="retail_only",
+        ),
+        currency_code=currency_code,
+        currency_name=scope.currency_name,
     )
 
-    df_history = price_rows_to_report_frame(
-        frozen.history_price_rows,
-        canonical_country=scope.country,
-        iso3=scope.iso3,
-        name_by_id=name_by_id,
-    )
-    df_history, _, _, _ = select_single_report_currency(
-        df_history,
-        requested_code=currency_code,
-        canonical_country=scope.country,
-        catalog_currency_code=currency_code,
-        catalog_currency_name=scope.currency_name,
+    df_history = filter_frame_to_report_currency(
+        price_rows_to_report_frame(
+            frozen.history_price_rows,
+            canonical_country=scope.country,
+            iso3=scope.iso3,
+            name_by_id=name_by_id,
+            price_type_mode="retail_only",
+        ),
+        currency_code=currency_code,
+        currency_name=scope.currency_name,
     )
 
     available_regions = list(scope.available_regions or scope.admin1_regions)
@@ -202,49 +210,80 @@ def build_market_bulletin_analysis(
         full_date_index=full_date_index,
         run_regions=run_regions,
         available_regions=available_regions,
+        unit_conversions=unit_conversions,
+        unit_names_by_id=unit_names_by_id,
+        language=language,
     )
     basket_stats = calculate_basket_statistics(
         df_report,
         basket_specs,
         basket_calc,
         target_date=target_ts,
+        unit_conversions=unit_conversions,
+        unit_names_by_id=unit_names_by_id,
+        language=language,
     )
 
-    # Build 13-month & 73-month national commodity pivot tables
+    # Build 13-month & 73-month national commodity pivot tables (fail-closed unit homogeneity)
+    df_report_units = normalize_frame_commodity_units(
+        df_report,
+        preferred_unit_by_id=preferred_unit_by_id,
+        unit_conversions=unit_conversions,
+        unit_names_by_id=unit_names_by_id,
+    )
+    df_history_units = normalize_frame_commodity_units(
+        df_history,
+        preferred_unit_by_id=preferred_unit_by_id,
+        unit_conversions=unit_conversions,
+        unit_names_by_id=unit_names_by_id,
+    )
     national_13m = _pivot_national_prices(
-        df_report, scope.resolved_commodity_names, full_date_index
+        df_report_units, scope.resolved_commodity_names, full_date_index
     )
     national_73m = _pivot_national_prices(
-        df_history, scope.resolved_commodity_names, history_date_index
+        df_history_units, scope.resolved_commodity_names, history_date_index
     )
     national_13m, _ = apply_primary_food_basket_aliases(
         national_13m,
         pd.DataFrame(columns=["Date", "Region", "FoodBasket"]),
         basket_calc,
     )
+    # MB-2.4: compute 5-year historical series for ALL included baskets (primary & secondary,
+    # both national and selected_regions scopes).
+    history_basket_calc = calculate_basket_series(
+        df_history,
+        basket_specs,
+        full_date_index=history_date_index,
+        run_regions=run_regions,
+        available_regions=available_regions,
+        unit_conversions=unit_conversions,
+        unit_names_by_id=unit_names_by_id,
+    )
     if primary_spec.scope_type == "national":
-        history_basket_calc = calculate_basket_series(
-            df_history,
-            [primary_spec],
-            full_date_index=history_date_index,
-            run_regions=run_regions,
-            available_regions=available_regions,
-        )
         national_73m, _ = apply_primary_food_basket_aliases(
             national_73m,
             pd.DataFrame(columns=["Date", "Region", "FoodBasket"]),
             history_basket_calc,
         )
 
-    primary_five_year = (
-        _compute_five_year_stats(
-            national_73m.get("FoodBasket"),
-            target_ts=target_ts,
-            current_value=(basket_stats.get("primary") or {}).get("current_cost"),
-            min_obs=cfg.five_year_min_observations,
-        )
-        if "FoodBasket" in national_73m.columns
-        else FiveYearHistoricalStats()
+    def _summary_cost_series(role_key: str) -> pd.Series | None:
+        summary_df = history_basket_calc.summaries.get(role_key)
+        if summary_df is None or summary_df.empty:
+            return None
+        complete_rows = summary_df[summary_df["Complete"].astype(bool)].copy()
+        if complete_rows.empty:
+            return None
+        complete_rows["Date"] = pd.to_datetime(complete_rows["Date"], errors="coerce")
+        complete_rows = complete_rows[complete_rows["Date"].notna()]
+        if complete_rows.empty:
+            return None
+        return pd.to_numeric(complete_rows.set_index("Date")["Cost"], errors="coerce")
+
+    primary_five_year = _compute_five_year_stats(
+        _summary_cost_series("primary"),
+        target_ts=target_ts,
+        current_value=(basket_stats.get("primary") or {}).get("current_cost"),
+        min_obs=cfg.five_year_min_observations,
     )
 
     primary_profile = _build_basket_role_profile(
@@ -262,18 +301,26 @@ def build_market_bulletin_analysis(
         and frozen.secondary_basket is not None
         and basket_stats.get("secondary") is not None
     ):
+        secondary_five_year = _compute_five_year_stats(
+            _summary_cost_series("secondary"),
+            target_ts=target_ts,
+            current_value=(basket_stats.get("secondary") or {}).get("current_cost"),
+            min_obs=cfg.five_year_min_observations,
+        )
         secondary_profile = _build_basket_role_profile(
             role="secondary",
             basket=frozen.secondary_basket,
             stats=basket_stats.get("secondary") or {},
             currency_code=currency_code,
             language=language,
-            five_year=FiveYearHistoricalStats(),
+            five_year=secondary_five_year,
             cfg=cfg,
         )
 
     comparison_policy = _build_anti_comparison_policy(
-        primary_profile, secondary_profile
+        primary_profile,
+        secondary_profile,
+        stable_band_pct=cfg.stable_mom_band_pct,
     )
     basket_context = BasketContextPayload(
         primary=primary_profile,
@@ -309,6 +356,23 @@ def build_market_bulletin_analysis(
     # Optional module profiles + limitations
     limitations: list[MarketBulletinLimitation] = []
     warnings: list[str] = list(frozen.warnings)
+    if frozen.excluded_currencies:
+        excl_msg = t(
+            language,
+            "limitation.multiple_currencies_excluded",
+            country=scope.country,
+            currency=currency_code,
+            excluded=", ".join(frozen.excluded_currencies),
+        )
+        limitations.append(
+            MarketBulletinLimitation(
+                code="multiple_currencies_excluded",
+                severity="warning",
+                message=excl_msg,
+            )
+        )
+        if excl_msg not in warnings:
+            warnings.append(excl_msg)
     for extra_warn in basket_calc.warnings:
         if extra_warn not in warnings:
             warnings.append(extra_warn)
@@ -319,8 +383,14 @@ def build_market_bulletin_analysis(
     ):
         if role_prof is None:
             continue
+        loc_role = role_prof.role_label
         if not role_prof.statistics.mom_reference_complete:
-            msg = f"{role_label} basket {role_prof.basket_name!r} has incomplete previous-month coverage; MoM is unavailable."
+            msg = t(
+                language,
+                "limitation.basket_mom_incomplete",
+                role_label=loc_role,
+                basket_name=role_prof.basket_name,
+            )
             if msg not in warnings:
                 warnings.append(msg)
             limitations.append(
@@ -331,7 +401,12 @@ def build_market_bulletin_analysis(
                 )
             )
         if not role_prof.statistics.yoy_reference_complete:
-            msg = f"{role_label} basket {role_prof.basket_name!r} has incomplete year-ago coverage; YoY is unavailable."
+            msg = t(
+                language,
+                "limitation.basket_yoy_incomplete",
+                role_label=loc_role,
+                basket_name=role_prof.basket_name,
+            )
             if msg not in warnings:
                 warnings.append(msg)
             limitations.append(
@@ -353,9 +428,13 @@ def build_market_bulletin_analysis(
                 continue
             region_name = str(row.get("Region") or "Unknown")
             missing_names = ", ".join(row.get("MissingComponentNames") or [])
-            msg = (
-                f"{r_role.title()} basket {r_prof.basket_name!r} regional breakdown for "
-                f"{region_name} was omitted because components are incomplete: {missing_names}."
+            msg = t(
+                language,
+                "limitation.regional_basket_omitted",
+                role_label=r_prof.role_label,
+                basket_name=r_prof.basket_name,
+                region=region_name,
+                missing=missing_names,
             )
             if msg not in warnings:
                 warnings.append(msg)
@@ -373,6 +452,7 @@ def build_market_bulletin_analysis(
         basket_context=basket_context,
         primary_spec=primary_spec,
         secondary_spec=secondary_spec,
+        unit_by_id=unit_by_id,
         national_13m=national_13m,
         national_73m=national_73m,
         full_date_index=full_date_index,
@@ -383,11 +463,57 @@ def build_market_bulletin_analysis(
         warnings=warnings,
     )
 
+    # MB-1.4: reporting market-count panel coverage & survivorship drop warning
+    panel_coverage = _compute_panel_coverage(
+        df_report, target_ts=target_ts, cfg=cfg
+    )
+    if panel_coverage.coverage_drop_warning:
+        cov_msg = t(
+            language,
+            "limitation.panel_coverage_drop",
+            target_count=panel_coverage.target_month_markets,
+            time_period=scope.time_period,
+            prev_count=panel_coverage.prev_month_markets,
+            yoy_count=panel_coverage.yoy_month_markets,
+        )
+        if cov_msg not in warnings:
+            warnings.append(cov_msg)
+        limitations.append(
+            MarketBulletinLimitation(
+                code="panel_coverage_drop",
+                severity="warning",
+                message=cov_msg,
+            )
+        )
+
+    # MB-1.3(c): extreme single-month anomaly warnings for HITL analyst verification
+    anomaly_warnings = _detect_extreme_anomalies(
+        commodity_profiles=commodity_profiles,
+        modules=modules,
+        national_13m=national_13m,
+        target_ts=target_ts,
+        cfg=cfg,
+        language=language,
+    )
+    for anom in anomaly_warnings:
+        if anom.message not in warnings:
+            warnings.append(anom.message)
+
+    # MB-6.2: deterministic Top 3 commodity movers ranked by |MoM%| (tie-break |YoY%|, core food first)
+    top_commodity_movers = _compute_top_commodity_movers(
+        commodity_profiles=commodity_profiles,
+        modules=modules,
+        limit=3,
+    )
+
     overall_trajectory, trajectory_rationale = _classify_overall_trajectory(
         primary_profile, commodity_profiles, cfg=cfg
     )
     terminology_authorizations = _build_terminology_authorizations(
-        commodity_profiles, modules.get("exchange_rate")
+        commodity_profiles,
+        modules.get("exchange_rate"),
+        basket_context=basket_context,
+        stable_band_pct=cfg.stable_mom_band_pct,
     )
 
     base_profile = MarketBulletinAnalysisProfile(
@@ -407,6 +533,9 @@ def build_market_bulletin_analysis(
         terminology_authorizations=_to_native_python(terminology_authorizations),
         limitations=tuple(limitations),
         warnings=tuple(warnings),
+        panel_coverage=panel_coverage,
+        anomaly_warnings=tuple(anomaly_warnings),
+        top_commodity_movers=tuple(top_commodity_movers),
     )
     return enrich_analysis_profile(base_profile)
 
@@ -464,6 +593,7 @@ def _compute_five_year_stats(
         if current_value is not None and mean_val > 0
         else None
     )
+    disclosure_required = sample_count < 5
     return FiveYearHistoricalStats(
         available=True,
         sample_count=sample_count,
@@ -471,6 +601,8 @@ def _compute_five_year_stats(
         five_year_min=min_val,
         five_year_max=max_val,
         vs_five_year_mean_pct=vs_pct,
+        disclosure_required=disclosure_required,
+        disclosure_fraction=f"{sample_count}/5" if disclosure_required else None,
     )
 
 
@@ -691,13 +823,18 @@ def _build_basket_role_profile(
         applicable_regions=applicable_regions,
         tolerance=cfg.ranking_tie_tolerance,
     )
+    raw_desc = (basket.short_description or "").strip()
+    if raw_desc.casefold() == "primary meb reference basket configured by the country office.":
+        clean_desc: str | None = None
+    else:
+        clean_desc = raw_desc or None
     return BasketRoleProfile(
         role=role,
         role_label=t(language, f"basket.role.{role}"),
         basket_version_id=basket.basket_version_id,
         version_number=basket.version_number,
         basket_name=basket.basket_name,
-        short_description=basket.short_description,
+        short_description=clean_desc,
         scope_type=basket.scope_type,
         scope_label=scope_label,
         configured_regions=basket.regions,
@@ -715,12 +852,14 @@ def _build_basket_role_profile(
 
 def _metric_direction(
     value: float | None,
+    *,
+    band_pct: float = 1.0,
 ) -> Literal["increased", "decreased", "stable"] | None:
     if value is None:
         return None
-    if value > 0:
+    if value > band_pct:
         return "increased"
-    if value < 0:
+    if value < -band_pct:
         return "decreased"
     return "stable"
 
@@ -731,20 +870,33 @@ def _percentage_rule(
     metric: Literal["mom", "yoy"],
     *,
     geography_matches: bool,
+    stable_band_pct: float = 1.0,
 ) -> PercentageComparisonRule:
     if secondary is None:
         return PercentageComparisonRule()
     if metric == "mom":
         complete = primary.statistics.mom_complete and secondary.statistics.mom_complete
-        first = _metric_direction(primary.statistics.mom_change_pct) if complete else None
+        first = (
+            _metric_direction(primary.statistics.mom_change_pct, band_pct=stable_band_pct)
+            if complete
+            else None
+        )
         second = (
-            _metric_direction(secondary.statistics.mom_change_pct) if complete else None
+            _metric_direction(secondary.statistics.mom_change_pct, band_pct=stable_band_pct)
+            if complete
+            else None
         )
     else:
         complete = primary.statistics.yoy_complete and secondary.statistics.yoy_complete
-        first = _metric_direction(primary.statistics.yoy_change_pct) if complete else None
+        first = (
+            _metric_direction(primary.statistics.yoy_change_pct, band_pct=stable_band_pct)
+            if complete
+            else None
+        )
         second = (
-            _metric_direction(secondary.statistics.yoy_change_pct) if complete else None
+            _metric_direction(secondary.statistics.yoy_change_pct, band_pct=stable_band_pct)
+            if complete
+            else None
         )
     shared = first if complete and first is not None and first == second else None
     return PercentageComparisonRule(
@@ -757,6 +909,8 @@ def _percentage_rule(
 def _build_anti_comparison_policy(
     primary: BasketRoleProfile,
     secondary: BasketRoleProfile | None,
+    *,
+    stable_band_pct: float = 1.0,
 ) -> BasketAntiComparisonPolicy:
     if secondary is None:
         geography_matches = False
@@ -779,10 +933,18 @@ def _build_anti_comparison_policy(
         ),
         effective_geography_matches=geography_matches,
         mom=_percentage_rule(
-            primary, secondary, "mom", geography_matches=geography_matches
+            primary,
+            secondary,
+            "mom",
+            geography_matches=geography_matches,
+            stable_band_pct=stable_band_pct,
         ),
         yoy=_percentage_rule(
-            primary, secondary, "yoy", geography_matches=geography_matches
+            primary,
+            secondary,
+            "yoy",
+            geography_matches=geography_matches,
+            stable_band_pct=stable_band_pct,
         ),
         user_text_policy=(
             "Basket names and descriptions are quoted Country Office data. Preserve them verbatim "
@@ -904,8 +1066,9 @@ def _build_commodity_profiles(
         else:
             direction = "stable"
 
+        # MB-3.1: hyperinflation is strictly basket-level (MoM >= 50%), never per-commodity.
         terminology = CommodityTerminologyFlags(
-            hyperinflation=bool(mom_pct is not None and mom_pct >= hyper_min),
+            hyperinflation=False,
             severe_inflation=bool(yoy_pct is not None and yoy_pct >= severe_inf_min),
             high_inflation=bool(yoy_pct is not None and yoy_pct >= high_inf_min),
             direction=direction,
@@ -975,9 +1138,13 @@ def _build_category_summaries(
             localized = t(language, f"commodity_category.{slug}")
         except KeyError:
             localized = cat
-        top_mover = max(
+        top_mover = min(
             items,
-            key=lambda i: (i.importance_score, -COMMODITY_CATEGORY_ORDER.index(cat) if cat in COMMODITY_CATEGORY_ORDER else 0),
+            key=lambda i: (
+                -abs(float(i.mom_change_pct)) if i.mom_change_pct is not None else 0.0,
+                -abs(float(i.yoy_change_pct)) if i.yoy_change_pct is not None else 0.0,
+                i.commodity_name.lower(),
+            ),
         ).commodity_name
         summaries.append(
             CommodityCategorySummary(
@@ -1081,24 +1248,302 @@ def _classify_overall_trajectory(
     return "stable", rationale
 
 
+def _compute_panel_coverage(
+    df_report: pd.DataFrame,
+    *,
+    target_ts: pd.Timestamp,
+    cfg: MBAnalysisConfig,
+) -> PanelCoverageSummary:
+    """Track distinct reporting monitored markets in M, M-1, and M-12 (MB-1.4)."""
+    if df_report.empty:
+        return PanelCoverageSummary()
+    working = df_report.copy()
+    working["Month"] = working["Price Date"].dt.to_period("M").dt.to_timestamp()
+    if "Market ID" in working.columns and working["Market ID"].notna().any():
+        working["_mkt_key"] = working["Market ID"].astype(str)
+    elif "Market Name" in working.columns:
+        working["_mkt_key"] = working["Market Name"].fillna("").astype(str).str.strip().str.casefold()
+    else:
+        return PanelCoverageSummary()
+    working = working[working["_mkt_key"].astype(str).str.strip() != ""]
+    if working.empty:
+        return PanelCoverageSummary()
+
+    prev_ts = target_ts - pd.DateOffset(months=1)
+    yoy_ts = target_ts - pd.DateOffset(years=1)
+
+    def _count(frame: pd.DataFrame, month_ts: pd.Timestamp) -> int:
+        sub = frame[frame["Month"] == month_ts]
+        return int(sub["_mkt_key"].nunique()) if not sub.empty else 0
+
+    n_target = _count(working, target_ts)
+    n_prev = _count(working, prev_ts)
+    n_yoy = _count(working, yoy_ts)
+
+    def _drop_pct(base_n: int, curr_n: int) -> float | None:
+        if base_n <= 0:
+            return None
+        return round((base_n - curr_n) / base_n * 100.0, 1)
+
+    mom_drop = _drop_pct(n_prev, n_target)
+    yoy_drop = _drop_pct(n_yoy, n_target)
+    warn = bool(
+        (
+            mom_drop is not None
+            and mom_drop >= cfg.panel_drop_warning_pct
+            and (n_prev - n_target) >= cfg.panel_drop_min_lost_markets
+        )
+        or (
+            yoy_drop is not None
+            and yoy_drop >= cfg.panel_drop_warning_pct
+            and (n_yoy - n_target) >= cfg.panel_drop_min_lost_markets
+        )
+    )
+
+    by_region: dict[str, dict[str, int]] = {}
+    if "Admin 1" in working.columns:
+        for reg, grp in working.groupby("Admin 1", dropna=True):
+            reg_name = str(reg or "").strip()
+            if not reg_name:
+                continue
+            by_region[reg_name] = {
+                "target": _count(grp, target_ts),
+                "prev": _count(grp, prev_ts),
+                "yoy": _count(grp, yoy_ts),
+            }
+
+    return PanelCoverageSummary(
+        target_month_markets=n_target,
+        prev_month_markets=n_prev,
+        yoy_month_markets=n_yoy,
+        mom_drop_pct=mom_drop,
+        yoy_drop_pct=yoy_drop,
+        coverage_drop_warning=warn,
+        by_region=by_region,
+    )
+
+
+def _detect_extreme_anomalies(
+    *,
+    commodity_profiles: Sequence[CommodityQuantitativeProfile],
+    modules: Mapping[str, OptionalModuleProfile],
+    national_13m: pd.DataFrame,
+    target_ts: pd.Timestamp,
+    cfg: MBAnalysisConfig,
+    language: ReportLanguage = "en",
+) -> list[AnomalyWarning]:
+    """Flag extreme single-month spikes (|MoM| >= 50% or >= 3x/<= 1/3x median) (MB-1.3)."""
+    warnings_out: list[AnomalyWarning] = []
+    mom_limit = float(cfg.extreme_anomaly_mom_pct)
+    med_mult = float(cfg.extreme_anomaly_median_multiplier)
+
+    for comm in commodity_profiles:
+        if comm.current_price is None or comm.current_price <= 0:
+            continue
+        extreme_mom = comm.mom_change_pct is not None and abs(comm.mom_change_pct) >= mom_limit
+        hist_median: float | None = None
+        extreme_med = False
+        if comm.commodity_name in national_13m.columns:
+            prior = pd.to_numeric(national_13m[comm.commodity_name], errors="coerce")
+            prior = prior[prior.index < target_ts].dropna()
+            prior = prior[prior > 0]
+            if len(prior) >= 3:
+                hist_median = round(float(prior.median()), 2)
+                if hist_median > 0 and (
+                    comm.current_price >= hist_median * med_mult
+                    or comm.current_price <= hist_median / med_mult
+                ):
+                    extreme_med = True
+        if not (extreme_mom or extreme_med):
+            continue
+        reason: Literal["extreme_mom_move", "extreme_vs_median", "both"] = (
+            "both"
+            if (extreme_mom and extreme_med)
+            else ("extreme_mom_move" if extreme_mom else "extreme_vs_median")
+        )
+        details: list[str] = []
+        if extreme_mom and comm.mom_change_pct is not None:
+            details.append(f"MoM {comm.mom_change_pct:+.1f}%")
+        if extreme_med and hist_median is not None:
+            details.append(f"{comm.current_price} vs 12m median {hist_median}")
+        warnings_out.append(
+            AnomalyWarning(
+                commodity_id=comm.commodity_id,
+                commodity_name=comm.commodity_name,
+                reason=reason,
+                mom_change_pct=comm.mom_change_pct,
+                current_price=comm.current_price,
+                historical_median=hist_median,
+                message=t(
+                    language,
+                    "limitation.extreme_price_anomaly",
+                    commodity=comm.commodity_name,
+                    details="; ".join(details),
+                ),
+            )
+        )
+
+    for mod_id in ("fuel_energy", "livestock_animal_products", "labour_market"):
+        mod = modules.get(mod_id)
+        if mod is None or mod.status != "eligible":
+            continue
+        for item in mod.payload.get("series") or []:
+            if not isinstance(item, Mapping):
+                continue
+            curr = item.get("current_price") or item.get("current_wage")
+            mom_val = item.get("mom_change_pct")
+            if curr is None or float(curr) <= 0:
+                continue
+            extreme_mom = mom_val is not None and abs(float(mom_val)) >= mom_limit
+            hist_vals = [
+                float(v)
+                for k, v in (item.get("monthly_series") or {}).items()
+                if v is not None and float(v) > 0 and k != item.get("latest_month")
+            ]
+            hist_median = round(float(np.median(hist_vals)), 2) if len(hist_vals) >= 3 else None
+            extreme_med = bool(
+                hist_median is not None
+                and hist_median > 0
+                and (float(curr) >= hist_median * med_mult or float(curr) <= hist_median / med_mult)
+            )
+            if not (extreme_mom or extreme_med):
+                continue
+            reason = (
+                "both"
+                if (extreme_mom and extreme_med)
+                else ("extreme_mom_move" if extreme_mom else "extreme_vs_median")
+            )
+            label = str(item.get("label") or item.get("commodity_name") or mod_id)
+            details = []
+            if extreme_mom and mom_val is not None:
+                details.append(f"MoM {float(mom_val):+.1f}%")
+            if extreme_med and hist_median is not None:
+                details.append(f"{float(curr)} vs prior median {hist_median}")
+            warnings_out.append(
+                AnomalyWarning(
+                    commodity_id=item.get("commodity_id"),
+                    commodity_name=label,
+                    module_id=mod_id,
+                    reason=reason,
+                    mom_change_pct=float(mom_val) if mom_val is not None else None,
+                    current_price=float(curr),
+                    historical_median=hist_median,
+                    message=t(
+                        language,
+                        "limitation.extreme_price_anomaly",
+                        commodity=f"{mod.section_title} - {label}",
+                        details="; ".join(details),
+                    ),
+                )
+            )
+    return warnings_out
+
+
+def _compute_top_commodity_movers(
+    *,
+    commodity_profiles: Sequence[CommodityQuantitativeProfile],
+    modules: Mapping[str, OptionalModuleProfile],
+    limit: int = 3,
+) -> list[TopCommodityMover]:
+    """Deterministic Top-3 commodity movers ranked by |MoM%|, tie-break |YoY%|, core food first (MB-6.2)."""
+    active_module_cids: set[int] = set()
+    for mod_id in ("fuel_energy", "livestock_animal_products", "labour_market"):
+        mod = modules.get(mod_id)
+        if mod is None or mod.status != "eligible":
+            continue
+        for entry in mod.payload.get("series") or []:
+            if not isinstance(entry, Mapping):
+                continue
+            if entry.get("commodity_id") is not None:
+                active_module_cids.add(int(entry["commodity_id"]))
+            for cid in entry.get("commodity_ids") or []:
+                if cid is not None:
+                    active_module_cids.add(int(cid))
+
+    candidates = [c for c in commodity_profiles if c.mom_change_pct is not None]
+    core_food = [
+        c
+        for c in candidates
+        if c.commodity_id not in active_module_cids
+        and fuel_transport_kind(c.commodity_name) is None
+        and labour_wage_kind(c.commodity_name, c.unit) is None
+    ]
+    non_core = [c for c in candidates if c not in core_food]
+
+    def _rank_key(c: CommodityQuantitativeProfile) -> tuple[float, float, str]:
+        return (
+            -abs(float(c.mom_change_pct or 0.0)),
+            -abs(float(c.yoy_change_pct or 0.0)),
+            c.commodity_name.lower(),
+        )
+
+    ordered = [*sorted(core_food, key=_rank_key), *sorted(non_core, key=_rank_key)]
+    result: list[TopCommodityMover] = []
+    for idx, comm in enumerate(ordered[:limit], start=1):
+        result.append(
+            TopCommodityMover(
+                rank=idx,
+                commodity_id=comm.commodity_id,
+                commodity_name=comm.commodity_name,
+                category=comm.category,
+                unit=comm.unit,
+                current_price=comm.current_price,
+                mom_change_pct=float(comm.mom_change_pct),
+                yoy_change_pct=comm.yoy_change_pct,
+                is_core_food=comm in core_food,
+                is_primary_basket_component=comm.is_primary_basket_component,
+                is_secondary_basket_component=comm.is_secondary_basket_component,
+            )
+        )
+    return result
+
+
 def _build_terminology_authorizations(
     commodities: Sequence[CommodityQuantitativeProfile],
     fx_module: OptionalModuleProfile | None,
+    *,
+    basket_context: BasketContextPayload | None = None,
+    stable_band_pct: float = 1.0,
 ) -> dict[str, Any]:
     fx_flags = fx_module.currency_terminology if fx_module else None
+    hyper_min = float(TERMINOLOGY_THRESHOLDS["hyperinflation"]["monthly_min"])
+    baskets: list[BasketRoleProfile] = []
+    if basket_context is not None:
+        baskets.append(basket_context.primary)
+        if basket_context.secondary_included and basket_context.secondary is not None:
+            baskets.append(basket_context.secondary)
+
+    hyper_baskets = [
+        b.basket_name
+        for b in baskets
+        if b.statistics.mom_complete
+        and b.statistics.mom_change_pct is not None
+        and b.statistics.mom_change_pct >= hyper_min
+    ]
+    deflation_baskets = [
+        b.basket_name
+        for b in baskets
+        if b.statistics.mom_complete
+        and b.statistics.yoy_complete
+        and b.statistics.mom_change_pct is not None
+        and b.statistics.yoy_change_pct is not None
+        and b.statistics.mom_change_pct < -stable_band_pct
+        and b.statistics.yoy_change_pct < 0.0
+    ]
     return {
-        "hyperinflation_commodities": [
-            c.commodity_name for c in commodities if c.terminology.hyperinflation
-        ],
+        "hyperinflation_commodities": [],
+        "hyperinflation_baskets": hyper_baskets,
+        "deflation_baskets": deflation_baskets,
         "severe_inflation_commodities": [
             c.commodity_name for c in commodities if c.terminology.severe_inflation
         ],
         "high_inflation_commodities": [
             c.commodity_name for c in commodities if c.terminology.high_inflation
         ],
-        "any_hyperinflation_allowed": any(
-            c.terminology.hyperinflation for c in commodities
-        ),
+        "any_hyperinflation_allowed": bool(hyper_baskets),
+        "basket_hyperinflation_allowed": bool(hyper_baskets),
+        "basket_deflation_allowed": bool(deflation_baskets),
+        "alps_terminology_allowed": False,
         "any_severe_inflation_allowed": any(
             c.terminology.severe_inflation for c in commodities
         ),
@@ -1112,6 +1557,9 @@ def _build_terminology_authorizations(
             fx_flags and fx_flags.significant_depreciation
         ),
         "stable_currency": bool(fx_flags and fx_flags.stable_currency),
+        "fx_mom_classification": fx_flags.mom_classification if fx_flags else "unavailable",
+        "fx_yoy_classification": fx_flags.yoy_classification if fx_flags else "unavailable",
+        "immaterial_fx_movement": bool(fx_flags and fx_flags.immaterial_fx_movement),
     }
 
 
@@ -1121,6 +1569,7 @@ def _build_optional_module_profiles(
     basket_context: BasketContextPayload,
     primary_spec: BasketCalculationSpec,
     secondary_spec: BasketCalculationSpec | None,
+    unit_by_id: Mapping[int, str],
     national_13m: pd.DataFrame,
     national_73m: pd.DataFrame,
     full_date_index: pd.DatetimeIndex,
@@ -1141,26 +1590,65 @@ def _build_optional_module_profiles(
         if c.get("id") is not None and c.get("name")
     }
 
-    mod_df_13 = filter_frame_to_report_currency(
-        price_rows_to_report_frame(
-            frozen.module_report_price_rows,
-            canonical_country=scope.country,
-            iso3=scope.iso3,
-            name_by_id=name_by_id,
+    mod_df_13_retail = normalize_frame_commodity_units(
+        filter_frame_to_report_currency(
+            price_rows_to_report_frame(
+                frozen.module_report_price_rows,
+                canonical_country=scope.country,
+                iso3=scope.iso3,
+                name_by_id=name_by_id,
+                price_type_mode="retail_only",
+            ),
+            currency_code=currency_code,
+            currency_name=scope.currency_name,
         ),
-        currency_code=currency_code,
-        currency_name=scope.currency_name,
+        unit_conversions=frozen.unit_conversions,
+        unit_names_by_id=frozen.unit_names_by_id,
     )
-
-    mod_df_73 = filter_frame_to_report_currency(
-        price_rows_to_report_frame(
-            frozen.module_history_price_rows,
-            canonical_country=scope.country,
-            iso3=scope.iso3,
-            name_by_id=name_by_id,
+    mod_df_73_retail = normalize_frame_commodity_units(
+        filter_frame_to_report_currency(
+            price_rows_to_report_frame(
+                frozen.module_history_price_rows,
+                canonical_country=scope.country,
+                iso3=scope.iso3,
+                name_by_id=name_by_id,
+                price_type_mode="retail_only",
+            ),
+            currency_code=currency_code,
+            currency_name=scope.currency_name,
         ),
-        currency_code=currency_code,
-        currency_name=scope.currency_name,
+        unit_conversions=frozen.unit_conversions,
+        unit_names_by_id=frozen.unit_names_by_id,
+    )
+    mod_df_13_labour = normalize_frame_commodity_units(
+        filter_frame_to_report_currency(
+            price_rows_to_report_frame(
+                frozen.module_report_price_rows,
+                canonical_country=scope.country,
+                iso3=scope.iso3,
+                name_by_id=name_by_id,
+                price_type_mode="retail_or_blank",
+            ),
+            currency_code=currency_code,
+            currency_name=scope.currency_name,
+        ),
+        unit_conversions=frozen.unit_conversions,
+        unit_names_by_id=frozen.unit_names_by_id,
+    )
+    mod_df_73_labour = normalize_frame_commodity_units(
+        filter_frame_to_report_currency(
+            price_rows_to_report_frame(
+                frozen.module_history_price_rows,
+                canonical_country=scope.country,
+                iso3=scope.iso3,
+                name_by_id=name_by_id,
+                price_type_mode="retail_or_blank",
+            ),
+            currency_code=currency_code,
+            currency_name=scope.currency_name,
+        ),
+        unit_conversions=frozen.unit_conversions,
+        unit_names_by_id=frozen.unit_names_by_id,
     )
 
     output: dict[str, OptionalModuleProfile] = {}
@@ -1227,11 +1715,12 @@ def _build_optional_module_profiles(
 
         if module_id == "fuel_energy":
             payload = _resolve_fuel_payload(
-                mod_df_13=mod_df_13,
-                mod_df_73=mod_df_73,
+                mod_df_13=mod_df_13_retail,
+                mod_df_73=mod_df_73_retail,
                 catalog_entries=catalog_entries,
                 country=scope.country,
                 currency_code=currency_code,
+                language=language,
                 full_date_index=full_date_index,
                 history_date_index=history_date_index,
                 target_ts=target_ts,
@@ -1241,8 +1730,8 @@ def _build_optional_module_profiles(
             warning_key = "warning.skip_fuel_missing"
         elif module_id == "livestock_animal_products":
             payload = _resolve_livestock_payload(
-                mod_df_13=mod_df_13,
-                mod_df_73=mod_df_73,
+                mod_df_13=mod_df_13_retail,
+                mod_df_73=mod_df_73_retail,
                 catalog_entries=catalog_entries,
                 country=scope.country,
                 currency_code=currency_code,
@@ -1255,13 +1744,14 @@ def _build_optional_module_profiles(
             warning_key = "warning.skip_livestock_missing"
         else:
             payload = _resolve_labour_payload(
-                mod_df_13=mod_df_13,
-                mod_df_73=mod_df_73,
+                mod_df_13=mod_df_13_labour,
+                mod_df_73=mod_df_73_labour,
                 catalog_entries=catalog_entries,
                 country=scope.country,
                 currency_code=currency_code,
                 primary_spec=primary_spec,
                 secondary_spec=secondary_spec,
+                unit_by_id=unit_by_id,
                 resolved_names=scope.resolved_commodity_names,
                 national_13m=national_13m,
                 national_73m=national_73m,
@@ -1296,6 +1786,25 @@ def _build_optional_module_profiles(
             )
         else:
             clean_payload = _to_native_python(payload)
+            if clean_payload.get("is_lagged_one_month"):
+                ref_m = str(clean_payload.get("reference_month") or clean_payload.get("latest_month") or "")
+                lag_msg = t(
+                    language,
+                    "limitation.module_lagged_one_month",
+                    module_title=section_title,
+                    reference_month=ref_m,
+                    time_period=scope.time_period,
+                )
+                if lag_msg not in warnings:
+                    warnings.append(lag_msg)
+                limitations.append(
+                    MarketBulletinLimitation(
+                        code=f"optional_module_{module_id}_one_month_lag",
+                        severity="info",
+                        module_id=module_id,
+                        message=lag_msg,
+                    )
+                )
             output[module_id] = OptionalModuleProfile(
                 module_id=module_id,
                 requested=True,
@@ -1332,35 +1841,110 @@ def _append_module_limitation(
         )
 
 
-def _fx_trend_label(yoy_pct: float | None) -> str:
-    yoy = float(yoy_pct or 0.0)
-    if yoy > 30.0:
-        return "rapid_depreciation"
-    if yoy > 10.0:
-        return "depreciation"
-    if yoy < -10.0:
-        return "appreciation"
-    return "stable"
+def _fx_trend_label(yoy_pct: float | None, mom_pct: float | None = None) -> str:
+    """Classify overall FX direction using MB-3.2 YoY bands, falling back to MoM if YoY is absent."""
+    if yoy_pct is not None:
+        yoy = float(yoy_pct)
+        if yoy >= 30.0:
+            return "rapid_depreciation"
+        if yoy >= 15.0:
+            return "significant_depreciation"
+        if yoy >= 5.0:
+            return "moderate_depreciation"
+        if yoy <= -30.0:
+            return "rapid_appreciation"
+        if yoy <= -15.0:
+            return "significant_appreciation"
+        if yoy <= -5.0:
+            return "moderate_appreciation"
+        return "stable"
+    if mom_pct is not None:
+        mom = float(mom_pct)
+        if mom >= 10.0:
+            return "sharp_depreciation"
+        if mom >= 5.0:
+            return "moderate_depreciation"
+        if mom <= -10.0:
+            return "sharp_appreciation"
+        if mom <= -5.0:
+            return "moderate_appreciation"
+        return "stable"
+    return "unavailable"
+
+
+def _reciprocal_pct_change(current: float | None, reference: float | None) -> float | None:
+    """Exact indirect-FX local-currency value change: (ref / curr - 1) * 100 = 1/(1+r) - 1 (MB-3.3)."""
+    if current is None or reference is None or current <= 0 or reference <= 0:
+        return None
+    return round(((float(reference) / float(current)) - 1.0) * 100.0, 2)
 
 
 def _currency_terminology_flags(
     mom_pct: float | None, yoy_pct: float | None
 ) -> CurrencyTerminologyFlags:
-    sev = TERMINOLOGY_THRESHOLDS["severe_depreciation"]
-    sig = TERMINOLOGY_THRESHOLDS["significant_depreciation"]
-    stb = TERMINOLOGY_THRESHOLDS["stable_currency"]["mom_range"]
-    severe = bool(
-        (yoy_pct is not None and yoy_pct >= float(sev["yoy_min"]))
-        or (mom_pct is not None and mom_pct >= float(sev["mom_min"]))
-    )
-    significant = bool(yoy_pct is not None and yoy_pct >= float(sig["yoy_min"]))
-    stable = bool(
-        mom_pct is not None and float(stb[0]) <= mom_pct <= float(stb[1])
+    """MB-3.2: harmonized split MoM vs YoY FX terminology flags + immaterial-FX suppression."""
+    if mom_pct is None:
+        mom_cls: Literal[
+            "stable",
+            "moderate_depreciation",
+            "sharp_depreciation",
+            "moderate_appreciation",
+            "sharp_appreciation",
+            "unavailable",
+        ] = "unavailable"
+    elif mom_pct >= 10.0:
+        mom_cls = "sharp_depreciation"
+    elif mom_pct >= 5.0:
+        mom_cls = "moderate_depreciation"
+    elif mom_pct <= -10.0:
+        mom_cls = "sharp_appreciation"
+    elif mom_pct <= -5.0:
+        mom_cls = "moderate_appreciation"
+    else:
+        mom_cls = "stable"
+
+    if yoy_pct is None:
+        yoy_cls: Literal[
+            "stable",
+            "moderate_depreciation",
+            "significant_depreciation",
+            "severe_depreciation",
+            "moderate_appreciation",
+            "significant_appreciation",
+            "severe_appreciation",
+            "unavailable",
+        ] = "unavailable"
+    elif yoy_pct >= 30.0:
+        yoy_cls = "severe_depreciation"
+    elif yoy_pct >= 15.0:
+        yoy_cls = "significant_depreciation"
+    elif yoy_pct >= 5.0:
+        yoy_cls = "moderate_depreciation"
+    elif yoy_pct <= -30.0:
+        yoy_cls = "severe_appreciation"
+    elif yoy_pct <= -15.0:
+        yoy_cls = "significant_appreciation"
+    elif yoy_pct <= -5.0:
+        yoy_cls = "moderate_appreciation"
+    else:
+        yoy_cls = "stable"
+
+    severe = bool(mom_cls == "sharp_depreciation" or yoy_cls == "severe_depreciation")
+    significant = bool(yoy_cls in {"significant_depreciation", "severe_depreciation"})
+    # Eliminate simultaneous severe_depreciation + stable_currency contradiction:
+    stable = bool(mom_cls == "stable" and yoy_cls in {"stable", "unavailable"})
+    immaterial = bool(
+        mom_pct is not None
+        and abs(mom_pct) < 2.0
+        and (yoy_pct is None or abs(yoy_pct) < 5.0)
     )
     return CurrencyTerminologyFlags(
         severe_depreciation=severe,
         significant_depreciation=significant,
         stable_currency=stable,
+        mom_classification=mom_cls,
+        yoy_classification=yoy_cls,
+        immaterial_fx_movement=immaterial,
     )
 
 
@@ -1383,6 +1967,9 @@ def _resolve_fx_module_payload(
     code = (currency_code or "").strip().upper()
     if not code or code == "USD":
         return None, None, None, prior_limitation or t(language, "warning.skip_exchange_usd")
+
+    prev_ts = target_ts - pd.DateOffset(months=1)
+    yoy_ts = target_ts - pd.DateOffset(years=1)
 
     if databridges_fx is not None and not databridges_fx.permission_denied and databridges_fx.rows:
         official_series, off_missing = monthly_fx_series_from_databridges(
@@ -1408,18 +1995,20 @@ def _resolve_fx_module_payload(
             if selected_name == "official"
             else (unofficial_series if selected_name == "unofficial" else None)
         )
-        if selected_series is not None and not selected_series.dropna().empty:
-            curr = float(selected_series.iloc[-1])
-            prev = float(selected_series.iloc[-2]) if len(selected_series) >= 2 else None
-            yoy_ref = float(selected_series.iloc[0]) if len(selected_series) >= 1 else None
+        if selected_series is not None and pd.notna(selected_series.get(target_ts, np.nan)):
+            curr = float(selected_series.loc[target_ts])
+            prev_raw = selected_series.get(prev_ts, np.nan)
+            yoy_raw = selected_series.get(yoy_ts, np.nan)
+            prev = float(prev_raw) if pd.notna(prev_raw) else None
+            yoy_ref = float(yoy_raw) if pd.notna(yoy_raw) else None
             mom = (
                 round((curr - prev) / prev * 100.0, 2)
-                if prev is not None and prev != 0
+                if prev is not None and prev > 0
                 else None
             )
             yoy = (
                 round((curr - yoy_ref) / yoy_ref * 100.0, 2)
-                if yoy_ref is not None and yoy_ref != 0
+                if yoy_ref is not None and yoy_ref > 0
                 else None
             )
             monthly_official = (
@@ -1428,7 +2017,7 @@ def _resolve_fx_module_payload(
                     for ts, val in official_series.items()
                     if pd.notna(val)
                 }
-                if selected_name == "official" and official_series is not None
+                if official_series is not None
                 else {}
             )
             monthly_unofficial = (
@@ -1440,10 +2029,28 @@ def _resolve_fx_module_payload(
                 if unofficial_series is not None
                 else {}
             )
+            # MB-4.2: deterministic parallel-market spread % = ((Parallel / Official) - 1) * 100
+            parallel_spread_pct: float | None = None
+            official_curr_val: float | None = None
+            if (
+                official_series is not None
+                and unofficial_series is not None
+                and pd.notna(official_series.get(target_ts, np.nan))
+                and pd.notna(unofficial_series.get(target_ts, np.nan))
+            ):
+                off_c = float(official_series.loc[target_ts])
+                unoff_c = float(unofficial_series.loc[target_ts])
+                if off_c > 0 and unoff_c > 0:
+                    official_curr_val = round(off_c, 6)
+                    parallel_spread_pct = round(((unoff_c / off_c) - 1.0) * 100.0, 2)
+
+            flags = _currency_terminology_flags(mom, yoy)
             payload = {
                 "symbol": f"USD{code}:DATABRIDGES",
                 "currency_code": code,
                 "current_rate": round(curr, 6),
+                "official_current_rate": official_curr_val,
+                "parallel_spread_pct": parallel_spread_pct,
                 "unit": f"{code} per 1 USD",
                 "quotation": "local_currency_per_usd",
                 "higher_value_indicates": "local_currency_depreciation",
@@ -1451,7 +2058,10 @@ def _resolve_fx_module_payload(
                 "weekly_change_pct": None,
                 "monthly_change_pct": mom,
                 "yearly_change_pct": yoy,
-                "trend": _fx_trend_label(yoy),
+                "reciprocal_mom_pct": _reciprocal_pct_change(curr, prev),
+                "reciprocal_yoy_pct": _reciprocal_pct_change(curr, yoy_ref),
+                "trend": _fx_trend_label(yoy, mom),
+                "immaterial_fx_movement": flags.immaterial_fx_movement,
                 "last_update": target_ts.isoformat(),
                 "source": "DataBridges",
                 "source_series": selected_name,
@@ -1467,88 +2077,103 @@ def _resolve_fx_module_payload(
             return (
                 payload,
                 f"DataBridges ({selected_name})",
-                _currency_terminology_flags(mom, yoy),
+                flags,
                 None,
             )
 
     if fallback_fx is not None and fallback_fx.available and fallback_fx.rows:
         period_end = (target_ts + pd.offsets.MonthEnd(0)).normalize()
-        df_te = pd.DataFrame(
-            [
-                {"Date": pd.Timestamp(r.date), "Close": float(r.close)}
-                for r in fallback_fx.rows
-            ]
-        ).sort_values("Date")
-        df_te = df_te[df_te["Date"] <= period_end]
-        if not df_te.empty:
-            df_idx = df_te.set_index("Date")
-            curr_close = float(df_idx.iloc[-1]["Close"])
-
-            def _close_on_or_before(ts: pd.Timestamp) -> float | None:
-                sub = df_idx.loc[:ts]
-                return float(sub.iloc[-1]["Close"]) if not sub.empty else None
-
-            def _chg(prev_v: float | None) -> float | None:
-                if prev_v in (None, 0):
-                    return None
-                return round((curr_close - float(prev_v)) / float(prev_v) * 100.0, 2)
-
-            daily = _chg(_close_on_or_before(period_end - pd.Timedelta(days=1)))
-            weekly = _chg(_close_on_or_before(period_end - pd.Timedelta(days=7)))
-            monthly = _chg(_close_on_or_before(period_end - pd.DateOffset(months=1)))
-            yearly = _chg(_close_on_or_before(period_end - pd.DateOffset(years=1)))
-
-            monthly_avg = (
-                df_te.assign(Month=df_te["Date"].dt.to_period("M").dt.to_timestamp())
-                .groupby("Month")["Close"]
-                .mean()
-                .reindex(full_date_index)
+        te_monthly, latest_obs_date = monthly_fx_series_from_fallback(
+            fallback_fx,
+            full_date_index=full_date_index,
+            report_end=period_end.date(),
+        )
+        if te_monthly is not None:
+            te_usability = assess_fx_usability(
+                official_series=te_monthly,
+                unofficial_series=None,
+                national_price_frame=national_13m,
             )
-            monthly_map = {
-                pd.Timestamp(ts).strftime("%Y-%m"): (
-                    round(float(val), 6) if pd.notna(val) else None
+            if te_usability.get("selected_series") == "official":
+                curr = float(te_monthly.loc[target_ts])
+                prev_raw = te_monthly.get(prev_ts, np.nan)
+                yoy_raw = te_monthly.get(yoy_ts, np.nan)
+                prev = float(prev_raw) if pd.notna(prev_raw) else None
+                yoy_ref = float(yoy_raw) if pd.notna(yoy_raw) else None
+                monthly = (
+                    round((curr - prev) / prev * 100.0, 2)
+                    if prev is not None and prev > 0
+                    else None
                 )
-                for ts, val in monthly_avg.items()
-            }
-            payload = {
-                "symbol": fallback_fx.symbol,
-                "currency_code": code,
-                "current_rate": round(curr_close, 6),
-                "unit": f"{code} per 1 USD",
-                "quotation": "local_currency_per_usd",
-                "higher_value_indicates": "local_currency_depreciation",
-                "daily_change_pct": daily,
-                "weekly_change_pct": weekly,
-                "monthly_change_pct": monthly,
-                "yearly_change_pct": yearly,
-                "trend": _fx_trend_label(yearly),
-                "last_update": period_end.isoformat(),
-                "source": "TradingEconomics fallback",
-                "source_series": "official",
-                "rate_type": "official",
-                "monthly_series": {
-                    "official": monthly_map,
-                    "unofficial": {},
-                },
-            }
-            return (
-                payload,
-                "TradingEconomics fallback",
-                _currency_terminology_flags(monthly, yearly),
-                None,
-            )
+                yearly = (
+                    round((curr - yoy_ref) / yoy_ref * 100.0, 2)
+                    if yoy_ref is not None and yoy_ref > 0
+                    else None
+                )
+                monthly_map = {
+                    pd.Timestamp(ts).strftime("%Y-%m"): (
+                        round(float(val), 6) if pd.notna(val) else None
+                    )
+                    for ts, val in te_monthly.items()
+                }
+                flags = _currency_terminology_flags(monthly, yearly)
+                payload = {
+                    "symbol": fallback_fx.symbol,
+                    "currency_code": code,
+                    "current_rate": round(curr, 6),
+                    "official_current_rate": round(curr, 6),
+                    "parallel_spread_pct": None,
+                    "unit": f"{code} per 1 USD",
+                    "quotation": "local_currency_per_usd",
+                    "higher_value_indicates": "local_currency_depreciation",
+                    "daily_change_pct": None,
+                    "weekly_change_pct": None,
+                    "monthly_change_pct": monthly,
+                    "yearly_change_pct": yearly,
+                    "reciprocal_mom_pct": _reciprocal_pct_change(curr, prev),
+                    "reciprocal_yoy_pct": _reciprocal_pct_change(curr, yoy_ref),
+                    "trend": _fx_trend_label(yearly, monthly),
+                    "immaterial_fx_movement": flags.immaterial_fx_movement,
+                    "last_update": (
+                        latest_obs_date.isoformat()
+                        if latest_obs_date is not None
+                        else target_ts.isoformat()
+                    ),
+                    "source": "TradingEconomics fallback",
+                    "source_series": "official",
+                    "rate_type": "official",
+                    "usability": te_usability,
+                    "monthly_series": {
+                        "official": monthly_map,
+                        "unofficial": {},
+                    },
+                }
+                return (
+                    payload,
+                    "TradingEconomics fallback",
+                    flags,
+                    None,
+                )
 
     return None, None, None, prior_limitation
 
 
 def _series_window_stats(
-    series: pd.Series, *, target_ts: pd.Timestamp, current_key: str
+    series: pd.Series,
+    *,
+    target_ts: pd.Timestamp,
+    current_key: str,
+    max_lag_months: int = 1,
 ) -> dict[str, Any] | None:
+    """Compute MoM/YoY stats enforcing MB-4.1 <=1-month staleness cap."""
     values = pd.to_numeric(series, errors="coerce")
     valid = values[values.index <= target_ts].dropna()
     if valid.empty:
         return None
     latest_month = pd.Timestamp(valid.index[-1])
+    min_allowed_latest = target_ts - pd.DateOffset(months=max_lag_months)
+    if latest_month < min_allowed_latest:
+        return None
     prev_month = latest_month - pd.DateOffset(months=1)
     prev_val = values.get(prev_month, np.nan)
     if pd.isna(prev_val):
@@ -1558,11 +2183,14 @@ def _series_window_stats(
     curr_val = round(float(valid.iloc[-1]), 2)
     mom = _pct_change(curr_val, float(prev_val))
     yoy = None if pd.isna(yoy_val) else _pct_change(curr_val, float(yoy_val))
+    latest_str = latest_month.strftime("%Y-%m")
     return {
         current_key: curr_val,
         "mom_change_pct": mom,
         "yoy_change_pct": yoy,
-        "latest_month": latest_month.strftime("%Y-%m"),
+        "latest_month": latest_str,
+        "reference_month": latest_str,
+        "is_lagged_one_month": bool(latest_month < target_ts),
         "previous_month": prev_month.strftime("%Y-%m"),
         "yoy_reference_month": yoy_month.strftime("%Y-%m") if pd.notna(yoy_val) else None,
     }
@@ -1654,6 +2282,7 @@ def _resolve_fuel_payload(
     catalog_entries: Sequence[Mapping[str, Any]],
     country: str,
     currency_code: str,
+    language: ReportLanguage = "en",
     full_date_index: pd.DatetimeIndex,
     history_date_index: pd.DatetimeIndex,
     target_ts: pd.Timestamp,
@@ -1723,7 +2352,22 @@ def _resolve_fuel_payload(
             candidates[int(cid)]
             for cid in sorted(kind_rows["Commodity ID"].dropna().astype(int).unique())
         ]
-        label = "Diesel" if kind == "diesel" else "Petrol/Gasoline"
+        # MB-1.2 / MB-4.3: derive actual normalized fuel unit instead of hardcoding 'Litre'.
+        raw_units = [
+            str(u).strip()
+            for u in kind_rows.get("Unit", pd.Series(dtype=str)).dropna().tolist()
+            if str(u).strip()
+        ]
+        modal_unit_raw = Counter(raw_units).most_common(1)[0][0] if raw_units else ""
+        resolved_unit = (
+            "Litre"
+            if _unit_key(modal_unit_raw) == "l"
+            else (_unit_label(modal_unit_raw, default="Litre") if modal_unit_raw else "Litre")
+        )
+        label = t(
+            language,
+            "fuel.diesel" if kind == "diesel" else "fuel.petrol_gasoline",
+        )
         col_name = (
             "Fuel (diesel)" if kind == "diesel" else "Fuel (petrol/gasoline)"
         )
@@ -1741,9 +2385,9 @@ def _resolve_fuel_payload(
                 "commodity_ids": [c["commodity_id"] for c in k_cands],
                 "commodity_names": [c["commodity_name"] for c in k_cands],
                 **stats,
-                "unit": "Litre",
+                "unit": resolved_unit,
                 "currency_code": currency_code,
-                "axis_unit": f"{currency_code}/Litre",
+                "axis_unit": f"{currency_code}/{resolved_unit}",
                 "five_year": five_yr.model_dump(mode="json"),
                 "monthly_series": {
                     pd.Timestamp(ts).strftime("%Y-%m"): (
@@ -1762,19 +2406,15 @@ def _resolve_fuel_payload(
     if not series_list:
         return None
     primary = series_list[0]
-    mom_val = primary.get("mom_change_pct")
-    if mom_val is not None and float(mom_val) > 2.0:
-        hint = "The increase is consistent with higher fuel-market, supply/logistics, or administered price pressure."
-    elif mom_val is not None and float(mom_val) < -2.0:
-        hint = "The decline is consistent with easing fuel-market, supply/logistics, or administered price pressure."
-    else:
-        hint = "The limited month-on-month movement is consistent with broadly stable fuel-market or administered pricing conditions."
+    latest_m = max(str(s["latest_month"]) for s in series_list)
     return {
         "available": True,
         "country": country,
         "currency_code": currency_code,
-        "unit": f"{currency_code}/Litre",
-        "latest_month": max(str(s["latest_month"]) for s in series_list),
+        "unit": str(primary["axis_unit"]),
+        "latest_month": latest_m,
+        "reference_month": latest_m,
+        "is_lagged_one_month": bool(latest_m < target_ts.strftime("%Y-%m")),
         "primary_series": primary["kind"],
         "series": series_list,
         "regional_disparities": _regional_disparities(
@@ -1784,7 +2424,6 @@ def _resolve_fuel_payload(
             match_key="kind",
             min_spread_pct=min_spread_pct,
         ),
-        "driver_hint": hint,
         "source": "PriceCache",
     }
 
@@ -1959,22 +2598,20 @@ def _resolve_livestock_payload(
         }
 
     primary = series_list[0]
-    mom_val = primary.get("mom_change_pct")
-    if mom_val is not None and float(mom_val) > 2.0:
-        hint = "The increase is consistent with seasonal demand, supply constraints, or feed, pasture, and water pressure."
-    elif mom_val is not None and float(mom_val) < -2.0:
-        hint = "The decline is consistent with easing demand, improved supply, or better feed, pasture, and water conditions."
-    else:
-        hint = "The limited month-on-month movement is consistent with broadly stable animal-product market conditions."
-
+    latest_m = max(str(s["latest_month"]) for s in series_list)
     return {
         "available": True,
         "country": country,
         "currency_code": currency_code,
-        "latest_month": max(str(s["latest_month"]) for s in series_list),
+        "latest_month": latest_m,
+        "reference_month": latest_m,
+        "is_lagged_one_month": bool(latest_m < target_ts.strftime("%Y-%m")),
         "primary_series": primary["column_name"],
         "series": series_list,
         "chart": chart,
+        "welfare_polarity": (
+            "rising_live_animal_prices_favor_pastoralist_sellers_while_higher_meat_dairy_prices_raise_consumer_costs"
+        ),
         "regional_disparities": _regional_disparities(
             sub.rename(columns={"Commodity ID": "commodity_id"}),
             group_col="commodity_id",
@@ -1982,7 +2619,6 @@ def _resolve_livestock_payload(
             match_key="commodity_id",
             min_spread_pct=min_spread_pct,
         ),
-        "driver_hint": hint,
         "source": "PriceCache",
     }
 
@@ -1996,6 +2632,7 @@ def _resolve_labour_payload(
     currency_code: str,
     primary_spec: BasketCalculationSpec,
     secondary_spec: BasketCalculationSpec | None,
+    unit_by_id: Mapping[int, str],
     resolved_names: Sequence[str],
     national_13m: pd.DataFrame,
     national_73m: pd.DataFrame,
@@ -2133,18 +2770,30 @@ def _resolve_labour_payload(
         name for name in resolved_names if name.casefold() not in secondary_only_cf
     ]
     staple = _select_primary_staple(
-        national_13m, primary_spec=primary_spec, eligible_names=eligible_names
+        national_13m,
+        primary_spec=primary_spec,
+        eligible_names=eligible_names,
+        catalog_entries=catalog_entries,
+        unit_by_id=unit_by_id,
     )
 
     primary_wage = wage_list[0]
     primary_w_13 = wage_series_13[primary_wage["column_name"]]
     primary_w_73 = wage_series_73[primary_wage["column_name"]]
+    wage_latest_ts = pd.Timestamp(f"{primary_wage['latest_month']}-01")
     purchasing_power: dict[str, Any] | None = None
     if staple is not None:
-        staple_name, staple_series_13, staple_source = staple
+        staple_cid, staple_name, staple_series_13, staple_source = staple
         pp_13 = (primary_w_13 / staple_series_13).replace([np.inf, -np.inf], np.nan).round(2)
+        # Keep purchasing-power reference month aligned with primary_wage (no silent lag skew).
         pp_stats = _series_window_stats(
-            pp_13, target_ts=target_ts, current_key="current_kg"
+            pp_13, target_ts=wage_latest_ts, current_key="current_kg", max_lag_months=0
+        )
+        staple_stats = _series_window_stats(
+            staple_series_13,
+            target_ts=wage_latest_ts,
+            current_key="current_price",
+            max_lag_months=0,
         )
         if pp_stats is not None:
             pp_col = f"Labour - Purchasing power ({staple_name})"
@@ -2154,12 +2803,39 @@ def _resolve_labour_payload(
                     history_date_index
                 )
                 pp_73 = (primary_w_73 / st_73).replace([np.inf, -np.inf], np.nan).round(2)
+
+            wage_mom = primary_wage.get("mom_change_pct")
+            staple_mom = staple_stats.get("mom_change_pct") if staple_stats else None
+            wage_moved = wage_mom is not None and abs(float(wage_mom)) > 1.0
+            staple_moved = staple_mom is not None and abs(float(staple_mom)) > 1.0
+            if wage_mom is None or staple_mom is None:
+                decomposition = "insufficient_data"
+            elif wage_moved and staple_moved:
+                decomposition = "both_wage_and_staple"
+            elif wage_moved:
+                decomposition = "wage_driven"
+            elif staple_moved:
+                decomposition = "staple_driven"
+            else:
+                decomposition = "stable"
+
             purchasing_power = {
                 "available": True,
                 "column_name": pp_col,
                 "label": f"{staple_name} purchasing power",
+                "staple_commodity_id": staple_cid,
                 "staple_name": staple_name,
                 "staple_source": staple_source,
+                "staple_current_price": (
+                    staple_stats.get("current_price") if staple_stats else None
+                ),
+                "staple_mom_change_pct": staple_mom,
+                "staple_yoy_change_pct": (
+                    staple_stats.get("yoy_change_pct") if staple_stats else None
+                ),
+                "wage_mom_change_pct": wage_mom,
+                "wage_yoy_change_pct": primary_wage.get("yoy_change_pct"),
+                "tot_driver_decomposition": decomposition,
                 **pp_stats,
                 "unit": f"kg of {staple_name} per day's wage",
                 "monthly_series": {
@@ -2207,27 +2883,20 @@ def _resolve_labour_payload(
             ],
         }
 
-    mom_val = primary_wage.get("mom_change_pct")
-    if mom_val is not None and float(mom_val) > 2.0:
-        hint = "The wage increase is consistent with stronger seasonal labour demand, harvest activity, or broader economic conditions."
-    elif mom_val is not None and float(mom_val) < -2.0:
-        hint = "The wage decline is consistent with weaker seasonal labour demand, harvest-cycle effects, or broader economic pressure."
-    elif purchasing_power:
-        hint = "Stable nominal wages mean food purchasing power is driven mainly by staple price movements."
-    else:
-        hint = "The limited wage movement is consistent with broadly stable labour-market conditions."
-
+    latest_m = max(str(w["latest_month"]) for w in wage_list)
     return {
         "available": True,
         "country": country,
         "currency_code": currency_code,
-        "latest_month": max(str(w["latest_month"]) for w in wage_list),
+        "latest_month": latest_m,
+        "reference_month": latest_m,
+        "is_lagged_one_month": bool(latest_m < target_ts.strftime("%Y-%m")),
         "primary_series": primary_wage["kind"],
         "series": wage_list,
         "purchasing_power": purchasing_power,
         "availability": None,
+        "welfare_polarity": "higher_wage_and_higher_tot_favorable_for_wage_earning_households",
         "chart": chart,
-        "driver_hint": hint,
         "source": "PriceCache",
     }
 
@@ -2237,7 +2906,9 @@ def _select_primary_staple(
     *,
     primary_spec: BasketCalculationSpec,
     eligible_names: Sequence[str],
-) -> tuple[str, pd.Series, str] | None:
+    catalog_entries: Sequence[Mapping[str, Any]] = (),
+    unit_by_id: Mapping[int, str] | None = None,
+) -> tuple[int | None, str, pd.Series, str] | None:
     if national_13m.empty:
         return None
     for item in primary_spec.items:
@@ -2249,24 +2920,39 @@ def _select_primary_staple(
         ):
             series = pd.to_numeric(national_13m[name], errors="coerce")
             if bool(series.dropna().gt(0).any()):
-                return name, series, "food_basket"
+                return item.commodity_id, name, series, "food_basket"
 
-    candidates: list[tuple[int, str, pd.Series]] = []
+    id_and_unit_by_name: dict[str, tuple[int | None, str]] = {}
+    for entry in catalog_entries:
+        cname = str(entry.get("name") or "").strip()
+        if not cname:
+            continue
+        cid = int(entry["id"]) if entry.get("id") is not None else None
+        uname = str((unit_by_id or {}).get(cid, "") if cid is not None else "") or str(
+            entry.get("unit") or ""
+        )
+        id_and_unit_by_name[cname.casefold()] = (cid, uname)
+
+    candidates: list[tuple[int, int | None, str, pd.Series]] = []
     for name in eligible_names:
         if name not in national_13m.columns:
             continue
         if not any(tok in name.lower() for tok in _STAPLE_NAME_TOKENS):
             continue
+        cid, uname = id_and_unit_by_name.get(name.casefold(), (None, ""))
+        # MB-4.5: never divide daily wage by a non-kg sack/bundle and label it 'kg per day'.
+        if _unit_key(uname) not in {"kg", ""}:
+            continue
         series = pd.to_numeric(national_13m[name], errors="coerce")
         usable = int(series.dropna().gt(0).sum())
         if usable > 0:
-            candidates.append((usable, name, series))
+            candidates.append((usable, cid, name, series))
     if not candidates:
         return None
-    _, best_name, best_series = min(
-        candidates, key=lambda x: (-x[0], x[1].lower())
+    _, best_cid, best_name, best_series = min(
+        candidates, key=lambda x: (-x[0], x[2].lower())
     )
-    return best_name, best_series, "report_data"
+    return best_cid, best_name, best_series, "report_data"
 
 
 def _module_basket_relevance(
@@ -2318,17 +3004,24 @@ def _module_basket_relevance(
             ),
             basket_links=tuple(links),
         )
-    # labour_market
+    # labour_market: match primary staple by commodity_id first (fallback name).
     pp = module_payload.get("purchasing_power")
     staple = str(pp.get("staple_name") or "").strip() if isinstance(pp, Mapping) else ""
+    staple_cid = (
+        int(pp["staple_commodity_id"])
+        if isinstance(pp, Mapping) and pp.get("staple_commodity_id") is not None
+        else None
+    )
     matches = [
         json.loads(comp.model_dump_json())
         for comp in basket_context.primary.components
-        if staple and comp.commodity_name.casefold() == staple.casefold()
+        if (staple_cid is not None and comp.commodity_id == staple_cid)
+        or (staple_cid is None and staple and comp.commodity_name.casefold() == staple.casefold())
     ]
     primary_link = (
         {
             "basket_name": basket_context.primary.basket_name,
+            "staple_commodity_id": staple_cid,
             "staple_name": staple,
             "matching_components": matches,
         }

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Any, Optional, Sequence
@@ -9,6 +10,7 @@ from .validation import CANONICAL_PRICE_KEY_FIELDS, CANONICAL_PRICE_KEY_INT_FIEL
 
 
 REAL_PRICE_FLAG_COMPONENTS = {"actual", "aggregate", "aggregated"}
+NON_RETAIL_PRICE_TYPES = frozenset({"wholesale", "farm gate", "farmgate", "producer"})
 
 
 @dataclass(frozen=True)
@@ -31,6 +33,42 @@ class FuturePriceFilterResult:
     rows: list[dict[str, Any]]
     excluded_rows: int = 0
     max_excluded_date: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class PositivePriceFilterResult:
+    rows: list[dict[str, Any]]
+    excluded_rows: int = 0
+
+
+def is_valid_positive_price(value: Any) -> bool:
+    if value in (None, ""):
+        return False
+    try:
+        numeric = float(value)
+    except (TypeError, ValueError):
+        return False
+    return math.isfinite(numeric) and numeric > 0.0
+
+
+def filter_positive_monthly_price_rows(rows: Sequence[dict[str, Any]]) -> PositivePriceFilterResult:
+    kept: list[dict[str, Any]] = []
+    excluded_rows = 0
+    for row in rows:
+        if is_valid_positive_price(row.get("price")):
+            kept.append(dict(row))
+        else:
+            excluded_rows += 1
+    return PositivePriceFilterResult(rows=kept, excluded_rows=excluded_rows)
+
+
+def is_retail_price_type(price_type_name: Any, *, allow_blank: bool = False) -> bool:
+    normalized = str(price_type_name or "").strip().lower()
+    if not normalized:
+        return bool(allow_blank)
+    if normalized in NON_RETAIL_PRICE_TYPES:
+        return False
+    return normalized == "retail"
 
 
 def deduplicate_monthly_price_rows(rows: Sequence[dict[str, Any]]) -> PriceDeduplicationResult:

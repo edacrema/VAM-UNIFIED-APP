@@ -242,7 +242,11 @@ def build_market_bulletin_raw_table_downloads(
     comm_stat_rows = _commodity_stat_rows(profile)
 
     eligible_module_series = {
-        mod_id: profile.modules[mod_id].payload
+        mod_id: {
+            k: v
+            for k, v in profile.modules[mod_id].payload.items()
+            if k != "driver_hint"
+        }
         for mod_id in CANONICAL_MODULE_ORDER
         if mod_id in profile.modules and profile.modules[mod_id].status == "eligible"
     }

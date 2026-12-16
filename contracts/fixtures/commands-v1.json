@@ -1927,6 +1927,7 @@
         "comment": null,
         "document_artifact": null
       },
+      "reviewer_warnings": [],
       "replayed": false
     }
   },

@@ -224,12 +224,17 @@ def get_reportable_months(
     body: Annotated[s.ReportableMonthsRequest | None, Body()] = None,
 ):
     req = body or s.ReportableMonthsRequest()
+    include_secondary = (
+        req.include_secondary_basket
+        if body is not None and "include_secondary_basket" in req.model_fields_set
+        else None
+    )
     return service.get_reportable_months(
         deps,
         country,
         basket_version_id=req.basket_version_id,
         primary_basket_version_id=req.primary_basket_version_id,
-        include_secondary_basket=req.include_secondary_basket,
+        include_secondary_basket=include_secondary,
         secondary_basket_version_id=req.secondary_basket_version_id,
         admin1_list=req.admin1_list,
     )
@@ -247,12 +252,17 @@ def refresh_reportable_months(
     body: Annotated[s.RefreshReportableMonthsRequest | None, Body()] = None,
 ):
     req = body or s.RefreshReportableMonthsRequest()
+    include_secondary = (
+        req.include_secondary_basket
+        if body is not None and "include_secondary_basket" in req.model_fields_set
+        else None
+    )
     return service.refresh_reportable_months(
         deps,
         country,
         basket_version_id=req.basket_version_id,
         primary_basket_version_id=req.primary_basket_version_id,
-        include_secondary_basket=req.include_secondary_basket,
+        include_secondary_basket=include_secondary,
         secondary_basket_version_id=req.secondary_basket_version_id,
         admin1_list=req.admin1_list,
     )

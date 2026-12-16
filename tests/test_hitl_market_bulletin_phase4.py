@@ -1110,8 +1110,8 @@ def test_acknowledged_source_failure_renders_localized_limitation_in_report_and_
     ]
     expected_prefix = {
         "en": "External context retrieval for Seerist failed",
-        "fr": "La recuperation du contexte externe pour Seerist a echoue",
-        "es": "La recuperacion de contexto externo para Seerist fallo",
+        "fr": "La récupération du contexte externe pour Seerist a échoué",
+        "es": "La recuperación de contexto externo para Seerist falló",
     }[language]
     assert any(expected_prefix in text for text in limitation_texts), limitation_texts
     # Uncited third ReliefWeb document (S3) is omitted while cited S1 & S2 are preserved

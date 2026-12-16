@@ -28,6 +28,10 @@ from app.services.market_monitor.schemas import (
 )
 from app.shared.documents.rich_text.codec import has_prose, validate_citations
 from app.shared.documents.rich_text.schema import SourceCitation
+from app.shared.documents.rich_text.warnings import (
+    find_insert_graph_tokens,
+    find_raw_citation_markers,
+)
 
 API_VERSION = "1"
 DOMAIN_SCHEMA_VERSION = "1"
@@ -198,6 +202,32 @@ def validate_confirmation(
             ApiError(
                 code="empty_content",
                 message="Confirmation requires nonempty prose.",
+                request_id=command.request_id,
+            ),
+        )
+    graph_placeholders = find_insert_graph_tokens(command.document)
+    if graph_placeholders:
+        raise ContractError(
+            422,
+            ApiError(
+                code="invalid_confirmation_content",
+                message=(
+                    "Remove literal [INSERT GRAPH: ...] placeholders before confirming; "
+                    "charts are placed automatically during assembly."
+                ),
+                request_id=command.request_id,
+            ),
+        )
+    raw_markers = find_raw_citation_markers(command.document)
+    if raw_markers:
+        raise ContractError(
+            422,
+            ApiError(
+                code="invalid_confirmation_content",
+                message=(
+                    "Remove literal textual citation markers such as [S#] or [@source:...] "
+                    "before confirming; insert structured citations from the Evidence panel."
+                ),
                 request_id=command.request_id,
             ),
         )

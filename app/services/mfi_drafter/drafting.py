@@ -7,6 +7,7 @@ from pydantic import Field
 
 from app.services.mfi_drafter import prompt_policy
 from app.services.mfi_drafter import schemas as s
+from app.services.mfi_drafter.reviewer_warnings import detect_mfi_reviewer_warnings
 from app.services.mfi_drafter.context_service import digest
 from app.services.mfi_drafter.contracts import command_hash, conflict, validate_expected
 from app.services.mfi_drafter.draft_inputs import DraftInput
@@ -82,6 +83,7 @@ def start(deps, session_id, command):
                 "slice_not_eligible", "P07 permits the first one or two dimension units", session
             )
         first = eligible[0]
+        family = prompt_policy.family_for(record(session))
         revised = session.model_copy(
             update={
                 "revision": session.revision + 1,
@@ -90,9 +92,7 @@ def start(deps, session_id, command):
                 "status": s.SessionStatus.DRAFTING,
                 "available_actions": (),
                 "limitations": manifest.limitations,
-                "prompt_version": session.prompt_version
-                if prompt_policy.is_current(record(session))
-                else DRAFT_VERSION,
+                "prompt_version": family if family is not None else DRAFT_VERSION,
             }
         )
         op = new_operation(
@@ -117,9 +117,10 @@ def start(deps, session_id, command):
                         template_version=prompt_policy.template(
                             full=False,
                             integrated=manifest.context_policy == "integrated-drafting-v1",
+                            version=family,
                         )
                     )
-                    if prompt_policy.is_current(record(session))
+                    if family is not None
                     else DraftConfiguration()
                 ),
                 "boundary": "partial_report_review",
@@ -174,12 +175,20 @@ def read_unit(deps, session_id, unit_id):
             return cache[identity]
 
         review = tx.get("reviews", unit_id)
+        working_rev = revision(unit.working_revision_id)
+        confirmed_rev = revision(unit.confirmed_revision_id)
+        active_rev = working_rev or confirmed_rev
         return s.UnitDetail(
             unit=unit,
-            working_revision=revision(unit.working_revision_id),
-            confirmed_revision=revision(unit.confirmed_revision_id),
+            working_revision=working_rev,
+            confirmed_revision=confirmed_rev,
             review_id=review["review_id"] if review and review["status"] == "pending" else None,
             history=tuple(revision(identity) for identity in unit.history_revision_ids),
+            reviewer_warnings=detect_mfi_reviewer_warnings(
+                active_rev.document if active_rev is not None else None,
+                unit_kind=unit.kind,
+                unit_title=unit.title,
+            ),
         )
 
 
@@ -352,10 +361,12 @@ def assemble(deps, context):
         return
     manifest = read_evidence(deps, UUID(context.session_id))
     session = deps.repository.read("sessions", context.session_id)
+    family = prompt_policy.family_for(session)
     profile = read_json(deps.artifacts, manifest.analytical_profile)
     loaded = read_json(
         deps.artifacts, deps.repository.read("preparation", context.session_id)["loaded_input"]
     )
+    evidence_kwargs = {"v2": True} if prompt_policy.uses_v2_evidence(family) else {}
     quantities = quantitative_evidence(
         {**loaded, "assessment_profile": profile},
         "dimensions"
@@ -368,6 +379,7 @@ def assemble(deps, context):
         else [unit.market_key]
         if unit.kind == "market"
         else [],
+        **evidence_kwargs,
     )
     mapping = next(m for m in manifest.relevance if m.unit_id == unit.unit_id)
     confirmed = []
@@ -456,12 +468,14 @@ def assemble(deps, context):
     config = DraftConfiguration.model_validate(
         policy(deps.repository, context.session_id)["configuration"]
     )
-    current = prompt_policy.is_current(session)
+    current = family is not None
     if current:
-        expected = prompt_policy.template(full=full, integrated=integrated)
+        expected = prompt_policy.template(full=full, integrated=integrated, version=family)
         if config.template_version != expected:
             raise StorageConflict("prompt_configuration_mismatch")
-        effective = prompt_policy.template(full=full, integrated=integrated, rewrite=rewrite)
+        effective = prompt_policy.template(
+            full=full, integrated=integrated, rewrite=rewrite, version=family
+        )
         config = config.model_copy(update={"template_version": effective})
         payload["template_version"] = effective
     elif config.template_version.startswith("mfi-prompt-"):
@@ -469,7 +483,9 @@ def assemble(deps, context):
     payload = DraftInput.model_validate(payload).model_dump(mode="json")
     request = ModelRequest(
         profile="mfi_rewrite" if rewrite else "mfi_draft",
-        instructions=prompt_policy.instructions(unit.kind, integrated=integrated, rewrite=rewrite)
+        instructions=prompt_policy.instructions(
+            unit.kind, integrated=integrated, rewrite=rewrite, version=family
+        )
         if current
         else DRAFT_POLICY
         + (INTEGRATED_CONTEXT_POLICY if integrated else "")
@@ -526,16 +542,18 @@ def attempt_request(base, config, attempt):
     if payload["template_version"] != config.template_version or identity["repair_version"]:
         raise StorageConflict("prompt_configuration_mismatch")
     if attempt > 1:
+        version = identity["prompt_version"]
         effective = prompt_policy.template(
             full=identity["review_policy"] == "full",
             integrated=identity["context_mode"] == "integrated",
             rewrite=identity["operation_version"] == prompt_policy.REWRITE_VERSION,
             repair=True,
+            version=version,
         )
         payload["template_version"] = effective
         base = base.model_copy(
             update={
-                "instructions": base.instructions + prompt_policy.REPAIR_POLICY,
+                "instructions": base.instructions + prompt_policy.repair_policy(version),
                 "input_text": json.dumps(payload, ensure_ascii=False, sort_keys=True),
             }
         )

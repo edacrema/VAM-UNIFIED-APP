@@ -160,6 +160,7 @@ def _normalized_row_to_monthly_dict(
         or market_id is None
         or price_date is None
         or price is None
+        or price <= 0
     ):
         return None
     return {
@@ -480,6 +481,7 @@ class PriceCacheDataAdapter:
         end_date: date | str,
         commodity_ids: Sequence[int] | None = None,
         admin1_names: Sequence[str] | None = None,
+        price_type_name: str | None = None,
     ) -> list[dict[str, Any]]:
         iso3 = str(country_iso3 or "").strip().upper()
         start_wire = _iso_date(start_date)
@@ -499,8 +501,13 @@ class PriceCacheDataAdapter:
             end_wire,
             commodity_ids=ids,
             admin1_names=admin1_names,
+            price_type_name=price_type_name,
         )
-        return [_monthly_record_to_dict(record) for record in records]
+        return [
+            _monthly_record_to_dict(record)
+            for record in records
+            if math.isfinite(float(record.price)) and float(record.price) > 0
+        ]
 
     def fetch_exchange_rates(
         self,

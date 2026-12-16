@@ -1,0 +1,5 @@
+POLÍTICA DE REPARACIÓN ESTRUCTURAL Y DE VALIDACIÓN:
+- El intento anterior falló la validación determinista de estructura, marcadores, listas o citas.
+- Devuelva un JSON completo y válido conforme a `DraftOutput` con el `unit_id` exacto, `analytical_constraints_sha256` sin cambios y prosa no vacía en `CanonicalDocument`.
+- Asegure CERO marcadores `[INSERT GRAPH: ...]`, CERO corchetes textuales de cita (`[S1]`, `[S2]`, `[@source:...]`), CERO delimitadores Markdown sin procesar (`**`, `__`, `##`, acentos graves) dentro de `Text.text` y CERO elementos `ListItem` padre vacíos que envuelvan listas anidadas.
+- Represente cada cita estrictamente como objeto AST en línea `{{"type": "citation", "source_id": "<uuid>"}}` cuyo `source_id` figure en `citations`. Todas las reglas cuantitativas, terminológicas, diagnósticas, de canastas y de reescritura siguen siendo obligatorias.

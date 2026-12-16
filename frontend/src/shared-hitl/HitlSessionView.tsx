@@ -5,6 +5,9 @@ import EvidencePanel, {
   type PreparationLike,
   type SourceOutcomeLike,
 } from "./EvidencePanel";
+import ReviewerWarningsBanner, {
+  type ReviewerWarningItem,
+} from "./ReviewerWarningsBanner";
 import {
   modelFailureMessage,
   type FailureDiagnosticOperationLike,
@@ -69,6 +72,7 @@ export interface HitlSessionUnitDetail<
   confirmed_revision: TRevision | null;
   review_id?: string | null;
   history: TRevision[];
+  reviewer_warnings?: ReviewerWarningItem[];
 }
 
 export interface HitlSessionOperationLike extends FailureDiagnosticOperationLike {
@@ -116,6 +120,7 @@ export interface HitlSessionViewSchema extends HitlWorkspaceSchemaConstraint {
     session_revision: number;
     unit_revision: number;
     working_revision: HitlSessionTextRevision;
+    reviewer_warnings?: ReviewerWarningItem[];
   };
   ConfirmedUnit: {
     session_revision: number;
@@ -487,6 +492,8 @@ export default function HitlSessionView<TSchema extends HitlSessionViewSchema>({
           ...state.detail,
           unit: { ...state.detail.unit, revision: result.unit_revision },
           working_revision: result.working_revision,
+          reviewer_warnings:
+            result.reviewer_warnings ?? state.detail.reviewer_warnings ?? [],
         };
         authority.current = { session: nextSession, detail: nextDetail };
         setSession(nextSession);
@@ -1052,6 +1059,9 @@ export default function HitlSessionView<TSchema extends HitlSessionViewSchema>({
                 <div className="progress-fill progress-indeterminate" />
               </div>
             </div>
+          )}
+          {detail?.reviewer_warnings && detail.reviewer_warnings.length > 0 && (
+            <ReviewerWarningsBanner warnings={detail.reviewer_warnings} />
           )}
           {document && detail?.working_revision && (
             <SectionEditor

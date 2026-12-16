@@ -22,6 +22,7 @@ from app.shared.documents.rich_text.schema import (
     CanonicalDocument,
     SafeUrl,
 )
+from app.shared.documents.rich_text.warnings import ReviewerWarning
 from app.shared.llm.diagnostics import BackendSlug, ModelFailureDiagnostic
 from app.shared.types import ArtifactRef, Record, RevisionNumber, Sha256
 
@@ -349,6 +350,8 @@ class FrozenMarketDataset(Record):
     primary_basket: BasketVersionDTO
     secondary_basket: BasketVersionDTO | None = None
     commodity_catalog: tuple[dict[str, JsonValue], ...] = ()
+    unit_conversions: dict[int, float] = Field(default_factory=dict)
+    unit_names_by_id: dict[int, str] = Field(default_factory=dict)
     report_window_start: date
     report_window_end: date
     history_window_start: date
@@ -938,6 +941,7 @@ class SavedDraft(Record):
     session_revision: RevisionNumber
     unit_revision: RevisionNumber
     working_revision: TextRevision
+    reviewer_warnings: tuple[ReviewerWarning, ...] = ()
     replayed: bool = False
 
 
@@ -957,6 +961,7 @@ class UnitDetail(Record):
     confirmed_revision: TextRevision | None
     review_id: UUID | None = None
     history: tuple[TextRevision, ...] = ()
+    reviewer_warnings: tuple[ReviewerWarning, ...] = ()
 
 
 class ReportUnitInput(Record):
@@ -1198,7 +1203,7 @@ class BasketHistoryResponse(_CatalogWireModel):
 class ReportableMonthsRequest(Record):
     basket_version_id: str | None = None
     primary_basket_version_id: str | None = None
-    include_secondary_basket: bool = False
+    include_secondary_basket: bool = True
     secondary_basket_version_id: str | None = None
     admin1_list: tuple[str, ...] = ()
 

@@ -191,3 +191,24 @@ def test_mismatched_new_configuration_fails_before_publication(tmp_path):
 
     with pytest.raises(StorageConflict, match="prompt_configuration_mismatch"):
         seed(tmp_path, "integrated", "dimension", False, transform=mismatch)
+
+
+@pytest.mark.parametrize("mode", ["preclassified", "integrated"])
+@pytest.mark.parametrize("kind", ["slice", *old.KINDS])
+@pytest.mark.parametrize("rewrite", [False, True])
+def test_mfi_4b_v2_requests_match_reviewed_baseline_and_keep_v1_isolated(
+    tmp_path, mode, kind, rewrite
+):
+    expected = json.loads(
+        (ROOT / "contracts/prompt-baseline-4b-v2.json").read_text(encoding="utf-8")
+    )
+    name = f"{mode}/{kind}/{'rewrite' if rewrite else 'draft'}"
+    case = seed(tmp_path, mode, kind, rewrite, version=prompt_policy.VERSION_V2)
+    observed = capture(case)
+    assert observed == expected["requests"][name]
+    assert observed["base"]["instructions"].startswith(prompt_policy.ANALYTICAL_POLICY_V2)
+    assert observed["repair"]["instructions"] == (
+        observed["base"]["instructions"] + prompt_policy.REPAIR_POLICY_V2
+    )
+    assert observed["metadata"]["payload_template"].startswith("mfi-prompt-4b-v2/")
+    assert observed["lineage"]["prompt_identity"]["prompt_version"] == "mfi-prompt-4b-v2"

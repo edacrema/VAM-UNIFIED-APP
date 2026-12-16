@@ -89,6 +89,11 @@ export default function GuidePage({
             <em>Commodity Analysis</em> and <em>Regional Highlights</em> through
             eligible modules to <em>Market Overview</em> and <em>Highlights</em>{" "}
             with inline <code>[S#]</code> citations and dependency tracking.
+            Where Seerist commercial intelligence sources appear, note that full
+            Seerist reports require a named organizational seat; non-seat
+            analysts should request verification from a Seerist seat-holder—or
+            remove/replace a Seerist-cited claim—only if needed and only when
+            the same content cannot be verified from other sources.
           </li>
           <li>
             <strong>Assemble snapshot &amp; export DOCX:</strong> Click{" "}
@@ -145,7 +150,12 @@ export default function GuidePage({
             inspect underlying figures and numerical tables in the right-hand
             evidence panel, request a targeted model rewrite with{" "}
             <em>What should change?</em>, or click{" "}
-            <strong>Confirm exact visible section</strong>.
+            <strong>Confirm exact visible section</strong>. Where Seerist
+            commercial intelligence sources are cited, full Seerist reports
+            require a named organizational seat; non-seat analysts should seek
+            verification from a Seerist seat-holder—or remove/replace a
+            Seerist-cited claim—only if needed and only when the same content
+            cannot be verified from other sources.
           </li>
           <li>
             <strong>Reopen &amp; dependency tracking:</strong> Reopening and

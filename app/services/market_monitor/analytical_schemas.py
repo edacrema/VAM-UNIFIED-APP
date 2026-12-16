@@ -16,12 +16,15 @@ ANALYSIS_VERSION = "mb-analysis-v1"
 WORKFLOW_REVISION = "mb-hitl-v1"
 
 TERMINOLOGY_THRESHOLDS: dict[str, dict[str, Any]] = {
-    "hyperinflation": {"monthly_min": 50.0},
+    "hyperinflation": {"monthly_min": 50.0, "scope": "basket_only"},
+    "deflation": {"requires_basket_mom_below_band_and_yoy_negative": True, "scope": "basket_only"},
     "severe_inflation": {"yoy_min": 100.0},
     "high_inflation": {"yoy_min": 50.0},
     "severe_depreciation": {"yoy_min": 30.0, "mom_min": 10.0},
     "significant_depreciation": {"yoy_min": 15.0},
-    "stable_currency": {"mom_range": [-5.0, 5.0]},
+    "moderate_depreciation": {"yoy_min": 5.0, "mom_min": 5.0},
+    "stable_currency": {"mom_abs_lt": 5.0, "yoy_abs_lt": 5.0},
+    "immaterial_fx_movement": {"mom_abs_lt": 2.0, "yoy_abs_lt": 5.0},
 }
 
 COMMODITY_CATEGORY_ORDER: tuple[str, ...] = (
@@ -51,8 +54,12 @@ class MBAnalysisConfig(_FrozenModel):
     volatile_commodity_move_pct: float = 2.0
     volatile_commodity_spread_pct: float = 20.0
     regional_disparity_min_spread_pct: float = 10.0
-    five_year_min_observations: int = 5
+    five_year_min_observations: int = 3
     commodity_chart_max_lines: int = 6
+    extreme_anomaly_mom_pct: float = 50.0
+    extreme_anomaly_median_multiplier: float = 3.0
+    panel_drop_warning_pct: float = 25.0
+    panel_drop_min_lost_markets: int = 2
 
     @model_validator(mode="after")
     def _validate_thresholds(self) -> MBAnalysisConfig:
@@ -76,6 +83,8 @@ class FiveYearHistoricalStats(_FrozenModel):
     five_year_min: float | None = None
     five_year_max: float | None = None
     vs_five_year_mean_pct: float | None = None
+    disclosure_required: bool = False
+    disclosure_fraction: str | None = None
 
 
 class BasketMetricSnapshot(_FrozenModel):
@@ -222,6 +231,60 @@ class CurrencyTerminologyFlags(_FrozenModel):
     severe_depreciation: bool = False
     significant_depreciation: bool = False
     stable_currency: bool = False
+    mom_classification: Literal[
+        "stable",
+        "moderate_depreciation",
+        "sharp_depreciation",
+        "moderate_appreciation",
+        "sharp_appreciation",
+        "unavailable",
+    ] = "unavailable"
+    yoy_classification: Literal[
+        "stable",
+        "moderate_depreciation",
+        "significant_depreciation",
+        "severe_depreciation",
+        "moderate_appreciation",
+        "significant_appreciation",
+        "severe_appreciation",
+        "unavailable",
+    ] = "unavailable"
+    immaterial_fx_movement: bool = False
+
+
+class AnomalyWarning(_FrozenModel):
+    commodity_id: int | None = None
+    commodity_name: str
+    module_id: str | None = None
+    reason: Literal["extreme_mom_move", "extreme_vs_median", "both"]
+    mom_change_pct: float | None = None
+    current_price: float | None = None
+    historical_median: float | None = None
+    message: str
+
+
+class PanelCoverageSummary(_FrozenModel):
+    target_month_markets: int = 0
+    prev_month_markets: int = 0
+    yoy_month_markets: int = 0
+    mom_drop_pct: float | None = None
+    yoy_drop_pct: float | None = None
+    coverage_drop_warning: bool = False
+    by_region: dict[str, dict[str, int]] = Field(default_factory=dict)
+
+
+class TopCommodityMover(_FrozenModel):
+    rank: int
+    commodity_id: int
+    commodity_name: str
+    category: str
+    unit: str = ""
+    current_price: float | None = None
+    mom_change_pct: float
+    yoy_change_pct: float | None = None
+    is_core_food: bool = True
+    is_primary_basket_component: bool = False
+    is_secondary_basket_component: bool = False
 
 
 class OptionalModuleBasketRelevance(_FrozenModel):
@@ -349,4 +412,7 @@ class MarketBulletinAnalysisProfile(_FrozenModel):
     formatted_kpis: tuple[FormattedKpiItem, ...] = ()
     limitations: tuple[MarketBulletinLimitation, ...] = ()
     warnings: tuple[str, ...] = ()
+    panel_coverage: PanelCoverageSummary | None = None
+    anomaly_warnings: tuple[AnomalyWarning, ...] = ()
+    top_commodity_movers: tuple[TopCommodityMover, ...] = ()
     analytical_constraints_sha256: str = ""

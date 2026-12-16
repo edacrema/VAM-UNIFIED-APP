@@ -3558,6 +3558,34 @@ export interface components {
             /** Working Revision Id */
             working_revision_id?: string | null;
         };
+        /**
+         * ReviewerWarning
+         * @description Non-blocking deterministic advisory warning surfaced beside a HITL review unit.
+         */
+        ReviewerWarning: {
+            /** Category */
+            category: string;
+            /** Code */
+            code: string;
+            /** Excerpt */
+            excerpt?: string | null;
+            /** Message */
+            message: string;
+            /** Rule Id */
+            rule_id: string;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: "1";
+            /**
+             * Severity
+             * @default warning
+             * @enum {string}
+             */
+            severity: "warning" | "info";
+        };
         /** RevisionRef */
         RevisionRef: {
             /** Content Sha256 */
@@ -3684,6 +3712,11 @@ export interface components {
              * Format: uuid
              */
             request_id: string;
+            /**
+             * Reviewer Warnings
+             * @default []
+             */
+            reviewer_warnings: components["schemas"]["ReviewerWarning"][];
             /**
              * Schema Version
              * @default 1
@@ -4009,6 +4042,11 @@ export interface components {
             history: components["schemas"]["TextRevision"][];
             /** Review Id */
             review_id?: string | null;
+            /**
+             * Reviewer Warnings
+             * @default []
+             */
+            reviewer_warnings: components["schemas"]["ReviewerWarning"][];
             /**
              * Schema Version
              * @default 1

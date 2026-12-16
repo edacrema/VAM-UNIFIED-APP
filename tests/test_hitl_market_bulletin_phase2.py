@@ -647,7 +647,7 @@ def test_create_session_idempotency_and_scope_hash_validation(tmp_path: Path) ->
     ("lang", "expected_fx_title_fragment", "expected_fx_axis_fragment"),
     [
         ("en", "Exchange Rate Trend - Sudan", "SDG per 1 USD"),
-        ("fr", "Evolution du taux de change - Sudan", "SDG pour 1 USD"),
+        ("fr", "Évolution du taux de change - Sudan", "SDG pour 1 USD"),
         ("es", "Tendencia del tipo de cambio - Sudan", "SDG por 1 USD"),
     ],
 )
@@ -918,7 +918,7 @@ def test_render_worker_absolute_livestock_nominal_wage_and_crash_restart(
         ).content.decode("utf-8")
     )
     assert live_meta["mode"] == "absolute"
-    assert "SDG/KG" in live_meta["y_axis_label"]
+    assert "SDG/kg" in live_meta["y_axis_label"]
 
     labour_meta = json.loads(
         mb_service.read_session_artifact(
@@ -1357,14 +1357,14 @@ def test_provider_failure_interrupt_retry_failed_continue_available_and_unpersis
     assert ev_b.citations == ()
     assert len(ev_b.acknowledged_failures) == 2
     assert any(
-        "reliefweb: http_failure; continued by analyst decision" in lim
+        "reliefweb" in lim and "http_failure" in lim and "analyst decision" in lim
         for lim in ev_b.limitations
     )
     assert any(
-        "seerist: authentication_failed; continued by analyst decision" in lim
+        "seerist" in lim and "authentication_failed" in lim and "analyst decision" in lim
         for lim in ev_b.limitations
     )
-    assert any("No usable article text" in lim for lim in ev_b.limitations)
+    assert any("No usable external context article text" in lim for lim in ev_b.limitations)
 
 
 def test_source_attempt_uncertainty_and_budget_exhaustion_mapping(

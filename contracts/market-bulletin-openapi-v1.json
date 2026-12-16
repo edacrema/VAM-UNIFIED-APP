@@ -280,6 +280,90 @@
         "title": "AnalyticalPreparation",
         "type": "object"
       },
+      "AnomalyWarning": {
+        "additionalProperties": false,
+        "properties": {
+          "commodity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commodity Id"
+          },
+          "commodity_name": {
+            "title": "Commodity Name",
+            "type": "string"
+          },
+          "current_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Price"
+          },
+          "historical_median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Historical Median"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "module_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Module Id"
+          },
+          "mom_change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mom Change Pct"
+          },
+          "reason": {
+            "enum": [
+              "extreme_mom_move",
+              "extreme_vs_median",
+              "both"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "commodity_name",
+          "reason",
+          "message"
+        ],
+        "title": "AnomalyWarning",
+        "type": "object"
+      },
       "ApiError": {
         "additionalProperties": false,
         "properties": {
@@ -3045,6 +3129,24 @@
       "CurrencyTerminologyFlags": {
         "additionalProperties": false,
         "properties": {
+          "immaterial_fx_movement": {
+            "default": false,
+            "title": "Immaterial Fx Movement",
+            "type": "boolean"
+          },
+          "mom_classification": {
+            "default": "unavailable",
+            "enum": [
+              "stable",
+              "moderate_depreciation",
+              "sharp_depreciation",
+              "moderate_appreciation",
+              "sharp_appreciation",
+              "unavailable"
+            ],
+            "title": "Mom Classification",
+            "type": "string"
+          },
           "severe_depreciation": {
             "default": false,
             "title": "Severe Depreciation",
@@ -3059,6 +3161,21 @@
             "default": false,
             "title": "Stable Currency",
             "type": "boolean"
+          },
+          "yoy_classification": {
+            "default": "unavailable",
+            "enum": [
+              "stable",
+              "moderate_depreciation",
+              "significant_depreciation",
+              "severe_depreciation",
+              "moderate_appreciation",
+              "significant_appreciation",
+              "severe_appreciation",
+              "unavailable"
+            ],
+            "title": "Yoy Classification",
+            "type": "string"
           }
         },
         "title": "CurrencyTerminologyFlags",
@@ -3436,6 +3553,22 @@
           "available": {
             "default": false,
             "title": "Available",
+            "type": "boolean"
+          },
+          "disclosure_fraction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disclosure Fraction"
+          },
+          "disclosure_required": {
+            "default": false,
+            "title": "Disclosure Required",
             "type": "boolean"
           },
           "five_year_max": {
@@ -4120,6 +4253,14 @@
             "title": "Analytical Facts",
             "type": "object"
           },
+          "anomaly_warnings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AnomalyWarning"
+            },
+            "title": "Anomaly Warnings",
+            "type": "array"
+          },
           "basket_context": {
             "$ref": "#/components/schemas/BasketContextPayload"
           },
@@ -4190,6 +4331,16 @@
             "title": "Overall Trajectory",
             "type": "string"
           },
+          "panel_coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PanelCoverageSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "scope": {
             "$ref": "#/components/schemas/CanonicalScopeSpec"
           },
@@ -4206,6 +4357,14 @@
             "additionalProperties": true,
             "title": "Terminology Thresholds",
             "type": "object"
+          },
+          "top_commodity_movers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TopCommodityMover"
+            },
+            "title": "Top Commodity Movers",
+            "type": "array"
           },
           "trajectory_rationale": {
             "additionalProperties": true,
@@ -5108,6 +5267,65 @@
           "basket_relevance"
         ],
         "title": "OptionalModuleProfile",
+        "type": "object"
+      },
+      "PanelCoverageSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "by_region": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "title": "By Region",
+            "type": "object"
+          },
+          "coverage_drop_warning": {
+            "default": false,
+            "title": "Coverage Drop Warning",
+            "type": "boolean"
+          },
+          "mom_drop_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mom Drop Pct"
+          },
+          "prev_month_markets": {
+            "default": 0,
+            "title": "Prev Month Markets",
+            "type": "integer"
+          },
+          "target_month_markets": {
+            "default": 0,
+            "title": "Target Month Markets",
+            "type": "integer"
+          },
+          "yoy_drop_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yoy Drop Pct"
+          },
+          "yoy_month_markets": {
+            "default": 0,
+            "title": "Yoy Month Markets",
+            "type": "integer"
+          }
+        },
+        "title": "PanelCoverageSummary",
         "type": "object"
       },
       "Paragraph": {
@@ -7619,7 +7837,7 @@
             "title": "Basket Version Id"
           },
           "include_secondary_basket": {
-            "default": false,
+            "default": true,
             "title": "Include Secondary Basket",
             "type": "boolean"
           },
@@ -8071,6 +8289,71 @@
         "title": "ReviewUnit",
         "type": "object"
       },
+      "ReviewerWarning": {
+        "additionalProperties": false,
+        "description": "Non-blocking deterministic advisory warning surfaced beside a HITL review unit.",
+        "properties": {
+          "category": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Category",
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
+          },
+          "message": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "rule_id": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "severity": {
+            "default": "warning",
+            "enum": [
+              "warning",
+              "info"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "category",
+          "rule_id",
+          "message"
+        ],
+        "title": "ReviewerWarning",
+        "type": "object"
+      },
       "RevisionRef": {
         "additionalProperties": false,
         "properties": {
@@ -8342,6 +8625,14 @@
             "format": "uuid",
             "title": "Request Id",
             "type": "string"
+          },
+          "reviewer_warnings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReviewerWarning"
+            },
+            "title": "Reviewer Warnings",
+            "type": "array"
           },
           "schema_version": {
             "const": "1",
@@ -9300,6 +9591,82 @@
         "title": "TextRevision",
         "type": "object"
       },
+      "TopCommodityMover": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "commodity_id": {
+            "title": "Commodity Id",
+            "type": "integer"
+          },
+          "commodity_name": {
+            "title": "Commodity Name",
+            "type": "string"
+          },
+          "current_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Price"
+          },
+          "is_core_food": {
+            "default": true,
+            "title": "Is Core Food",
+            "type": "boolean"
+          },
+          "is_primary_basket_component": {
+            "default": false,
+            "title": "Is Primary Basket Component",
+            "type": "boolean"
+          },
+          "is_secondary_basket_component": {
+            "default": false,
+            "title": "Is Secondary Basket Component",
+            "type": "boolean"
+          },
+          "mom_change_pct": {
+            "title": "Mom Change Pct",
+            "type": "number"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "unit": {
+            "default": "",
+            "title": "Unit",
+            "type": "string"
+          },
+          "yoy_change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yoy Change Pct"
+          }
+        },
+        "required": [
+          "rank",
+          "commodity_id",
+          "commodity_name",
+          "category",
+          "mom_change_pct"
+        ],
+        "title": "TopCommodityMover",
+        "type": "object"
+      },
       "UnitDetail": {
         "additionalProperties": false,
         "properties": {
@@ -9332,6 +9699,14 @@
               }
             ],
             "title": "Review Id"
+          },
+          "reviewer_warnings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReviewerWarning"
+            },
+            "title": "Reviewer Warnings",
+            "type": "array"
           },
           "schema_version": {
             "const": "1",

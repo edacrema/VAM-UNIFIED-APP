@@ -6,7 +6,13 @@ from uuid import UUID, uuid4, uuid5
 from app.services.mfi_drafter.operation_runtime import ExecutionBudgetError, now
 from app.services.mfi_drafter.preparation_service import publish_artifact
 from app.services.mfi_drafter.schemas import AssessmentPeriod, SourceOutcome, SourceRecord
-from app.services.mfi_drafter.source_policy import PROVIDERS, QUERY_POLICY_VERSION, RETAINED_LIMIT
+from app.services.mfi_drafter.source_policy import (
+    LOOKBACK_DAYS,
+    PROVIDERS,
+    QUERY_POLICY_VERSION,
+    RETAINED_LIMIT,
+    retrieval_window,
+)
 from app.services.mfi_drafter.source_schemas import SourceAttempt, SourceState
 from app.shared.context.articles.models import SourceFailure
 from app.shared.persistence.records import record, require, update
@@ -60,10 +66,13 @@ def context_retrieval(deps, context):
             )
         )
     session = deps.repository.read("sessions", context.session_id)
+    assessment_start = session["assessment_period"]["start"]
+    assessment_end = session["assessment_period"]["end"]
+    retrieval_start, retrieval_end = retrieval_window(assessment_start, assessment_end)
     scope = {
         "country": session["country"],
-        "start_date": session["assessment_period"]["start"],
-        "end_date": session["assessment_period"]["end"],
+        "start_date": retrieval_start,
+        "end_date": retrieval_end,
         "limit": RETAINED_LIMIT,
     }
     for provider in PROVIDERS:
@@ -132,6 +141,9 @@ def context_retrieval(deps, context):
             request_scope=f"{scope['country']} / {scope['start_date']}..{scope['end_date']} / {QUERY_POLICY_VERSION}",
             configuration={
                 **scope,
+                "assessment_start": assessment_start,
+                "assessment_end": assessment_end,
+                "lookback_days": LOOKBACK_DAYS,
                 "query_policy": QUERY_POLICY_VERSION,
                 "page_size": client.page_size,
                 "timeout_seconds": client.timeout,

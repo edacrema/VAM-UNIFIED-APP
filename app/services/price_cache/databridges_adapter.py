@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import sys
 import time
@@ -621,7 +622,7 @@ def normalize_monthly_price_row(row: Any, *, country_iso3: Optional[str] = None)
         missing.append("market_id")
     if price_date is None:
         missing.append("price_date")
-    if price is None:
+    if price is None or price <= 0:
         missing.append("price")
     if missing:
         raise DataBridgesNormalizationError(f"Monthly price row missing required fields: {', '.join(missing)}")
@@ -740,7 +741,7 @@ def normalize_exchange_rate_row(row: Any, *, country_iso3: Optional[str] = None)
         missing.append("country_iso3")
     if rate_date is None:
         missing.append("date")
-    if value is None:
+    if value is None or value <= 0:
         missing.append("value")
     if missing:
         raise DataBridgesNormalizationError(f"Exchange rate row missing required fields: {', '.join(missing)}")
@@ -891,9 +892,10 @@ def _to_float(value: Any) -> Optional[float]:
     if value in (None, ""):
         return None
     try:
-        return float(value)
+        number = float(value)
     except (TypeError, ValueError):
         return None
+    return number if math.isfinite(number) else None
 
 
 def _optional_str(value: Any) -> Optional[str]:

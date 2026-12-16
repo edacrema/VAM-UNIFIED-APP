@@ -47,7 +47,7 @@ _FUEL_COLORS: dict[str, str] = {
 _FIVE_YEAR_LABELS: dict[str, tuple[str, str]] = {
     "en": ("5-year avg", "5-year range"),
     "fr": ("Moyenne 5 ans", "Plage 5 ans"),
-    "es": ("Promedio 5 anos", "Rango 5 anos"),
+    "es": ("Promedio 5 años", "Rango 5 años"),
 }
 
 

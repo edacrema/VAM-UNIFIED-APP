@@ -1,3 +1,17 @@
+export const SEERIST_NON_SEAT_NOTICE =
+  "Seerist commercial intelligence notice: Full Seerist reports require a named organizational seat. " +
+  "If you do not hold a Seerist seat, seek verification from a Seerist seat-holder—or remove/replace a " +
+  "Seerist-cited claim—only if needed and only when the same content cannot be verified from other sources.";
+
+export function hasSeeristSource(
+  items: readonly PublicSourceLike[] | null | undefined,
+): boolean {
+  if (!items?.length) return false;
+  return items.some(
+    (item) => (item.provider ?? "").trim().toLowerCase() === "seerist",
+  );
+}
+
 export interface PublicSourceLike {
   source_id?: string;
   label?: string | null;

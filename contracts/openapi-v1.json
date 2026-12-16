@@ -6422,6 +6422,71 @@
         "title": "ReviewUnit",
         "type": "object"
       },
+      "ReviewerWarning": {
+        "additionalProperties": false,
+        "description": "Non-blocking deterministic advisory warning surfaced beside a HITL review unit.",
+        "properties": {
+          "category": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Category",
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
+          },
+          "message": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "rule_id": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "severity": {
+            "default": "warning",
+            "enum": [
+              "warning",
+              "info"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "category",
+          "rule_id",
+          "message"
+        ],
+        "title": "ReviewerWarning",
+        "type": "object"
+      },
       "RevisionRef": {
         "additionalProperties": false,
         "properties": {
@@ -6693,6 +6758,14 @@
             "format": "uuid",
             "title": "Request Id",
             "type": "string"
+          },
+          "reviewer_warnings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReviewerWarning"
+            },
+            "title": "Reviewer Warnings",
+            "type": "array"
           },
           "schema_version": {
             "const": "1",
@@ -7421,6 +7494,14 @@
               }
             ],
             "title": "Review Id"
+          },
+          "reviewer_warnings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReviewerWarning"
+            },
+            "title": "Reviewer Warnings",
+            "type": "array"
           },
           "schema_version": {
             "const": "1",

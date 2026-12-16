@@ -6,6 +6,7 @@ import importlib.metadata
 from typing import Any
 from uuid import UUID
 
+from app.services.market_monitor import prompt_policy
 from app.services.market_monitor import schemas as s
 from app.services.market_monitor.analytical_schemas import (
     ANALYSIS_VERSION,
@@ -28,7 +29,7 @@ from app.shared.persistence.records import record, require, update
 from app.shared.types import ArtifactRef
 
 CONFIGURATION_VERSION = "mb-analysis-config-v1"
-PROMPT_VERSION = "mb-prompts-v1"
+PROMPT_VERSION = prompt_policy.DEFAULT_PROMPT_FAMILY
 CHART_RENDERER_VERSION = "mb-charts-v1"
 
 
@@ -97,7 +98,7 @@ def create_session(
             report_title=command.report_title,
             configuration_version=CONFIGURATION_VERSION,
             analytical_version=ANALYSIS_VERSION,
-            prompt_version=PROMPT_VERSION,
+            prompt_version=prompt_policy.default_prompt_family(),
             status=s.SessionStatus.PREPARING,
             limitations=preview.limitations,
         )

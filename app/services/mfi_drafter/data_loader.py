@@ -171,6 +171,12 @@ def load_mfi_from_dataframe(
     identities = source_metadata["market_identities"]
     for market_name in included_markets:
         market_df = prepared[prepared["MarketName"] == market_name]
+        representative = market_df.iloc[0]
+        admin1 = _clean_text(representative.get("Adm1Name")) or ""
+        market_key = str(representative["_market_key"])
+        traders, latitude, longitude, metadata_findings = source_metadata["market_metadata"][
+            market_key
+        ]
         rows_by_key = _rows_by_semantic_key(market_df)
         official_scores = _official_scores_for_market(rows_by_key)
         subsections, subsection_warnings = _extract_evidence_group(
@@ -181,6 +187,7 @@ def load_mfi_from_dataframe(
                 for definitions in SUBSECTIONS_BY_DIMENSION.values()
                 for definition in definitions
             ),
+            validated_traders=traders,
         )
         drivers, driver_warnings = _extract_evidence_group(
             rows_by_key,
@@ -190,6 +197,7 @@ def load_mfi_from_dataframe(
                 for definitions in DRIVERS_BY_DIMENSION.values()
                 for definition in definitions
             ),
+            validated_traders=traders,
         )
         methodology_warnings.extend(subsection_warnings)
         methodology_warnings.extend(driver_warnings)
@@ -207,12 +215,6 @@ def load_mfi_from_dataframe(
             methodology_warnings,
         )
 
-        representative = market_df.iloc[0]
-        admin1 = _clean_text(representative.get("Adm1Name")) or ""
-        market_key = str(representative["_market_key"])
-        traders, latitude, longitude, metadata_findings = source_metadata["market_metadata"][
-            market_key
-        ]
         input_findings.extend(metadata_findings)
         for metric in [*subsections, *drivers]:
             if metric.validation_status in {"duplicate", "out_of_range", "formula_mismatch"} or (
@@ -471,6 +473,39 @@ def _classify_market_records(
             variable in set(observed_level_one) for variable in OFFICIAL_FULL_SCORE_VARIABLES
         )
         has_mfir_signature = MFIR_SCORE_VARIABLE in set(observed_level_one)
+        observed_all_tokens = " ".join(
+            str(v)
+            for v in (
+                *market_df["DimensionName"].dropna().unique().tolist(),
+                *market_df["VariableName"].dropna().unique().tolist(),
+            )
+        ).casefold()
+        has_mfin_signature = (
+            not has_full_signature
+            and any(
+                marker in observed_all_tokens
+                for marker in ("mfi-n", "mfin", "nutrition", "nutritious")
+            )
+        )
+        if has_mfin_signature:
+            mfin_msg = (
+                f"{market_name}: detected MFI-N (Market Functionality Index for Nutrition) "
+                "signature. MFI Drafter supports only complete 9-dimension Full MFI exports."
+            )
+            failures.append(mfin_msg)
+            findings.append(
+                InputFinding(
+                    code="unsupported_mfin_instrument",
+                    severity="error",
+                    message=mfin_msg,
+                    market_key=str(market_df.iloc[0]["_market_key"]),
+                    row_references=sorted(
+                        {int(row) for rows in market_df["_source_rows"] for row in rows}
+                    ),
+                    fields=["DimensionName", "VariableName"],
+                ).model_dump()
+            )
+            continue
         if not has_full_signature and has_mfir_signature:
             excluded.append(
                 MFIExcludedMarketRecord(
@@ -562,6 +597,8 @@ def _extract_evidence_group(
     rows_by_key: dict[tuple[int, str, str], pd.DataFrame],
     market_name: str,
     definitions: Iterable[MetricDefinition],
+    *,
+    validated_traders: int | None = None,
 ) -> tuple[list[MFIMetric], list[MFIMethodologyWarning]]:
     metrics: list[MFIMetric] = []
     warnings: list[MFIMethodologyWarning] = []
@@ -645,12 +682,14 @@ def _extract_evidence_group(
             question_group=definition.question_group,
             item_name=definition.item_name,
             severity_weight=definition.severity_weight,
-            traders_sample_size=_nullable_int(_first_non_null(rows["TradersSampleSize"]))
-            if count
-            else None,
+            traders_sample_size=validated_traders if count else None,
         )
         metrics.append(metric)
 
+        explicit_not_applicable = semantic_applicability in {
+            "not_applicable",
+            "not_represented",
+        }
         should_warn = (
             definition.role
             in {
@@ -658,6 +697,7 @@ def _extract_evidence_group(
                 "dimension_validation_component",
             }
             and validation != "valid"
+            and not (explicit_not_applicable and validation == "missing")
         )
         if should_warn:
             warnings.append(
@@ -669,11 +709,10 @@ def _extract_evidence_group(
                     count,
                 )
             )
-        elif validation in {"duplicate", "out_of_range"} or parse_status in {
-            "nonnumeric",
-            "nonfinite",
-            "empty",
-        }:
+        elif validation in {"duplicate", "out_of_range"} or (
+            parse_status in {"nonnumeric", "nonfinite", "empty"}
+            and not explicit_not_applicable
+        ):
             warnings.append(
                 _evidence_warning(
                     market_name,

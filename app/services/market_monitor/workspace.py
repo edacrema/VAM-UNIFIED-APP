@@ -12,6 +12,7 @@ from app.services.market_monitor.analytical_schemas import (
     MarketBulletinAnalysisProfile,
 )
 from app.services.market_monitor.contracts import validate_unit_plan
+from app.services.market_monitor.i18n import t as i18n_t
 from app.services.market_monitor.identity import unit_uuid
 from app.services.market_monitor.preparation import read_json
 from app.services.market_monitor.runtime import MarketBulletinRuntime
@@ -51,6 +52,8 @@ class PreparedContext(Record):
 def integrated_context(
     deps: MarketBulletinRuntime,
     source: SourceState,
+    *,
+    language: s.ReportLanguage = "en",
 ) -> tuple[PreparedContext, list[ArtifactRef]]:
     """Verify every retained article body; narrative interpretation belongs to Phase 3 drafting."""
     refs: list[ArtifactRef] = []
@@ -58,7 +61,12 @@ def integrated_context(
     for outcome in source.outcomes:
         if outcome.status == "failed":
             limitations.append(
-                f"{outcome.provider}: {outcome.diagnostic_code}; continued by analyst decision"
+                i18n_t(
+                    language,
+                    "limitation.source_failed_continued",
+                    provider=outcome.provider,
+                    diagnostic_code=outcome.diagnostic_code or "unavailable",
+                )
             )
     available = articles(source)
     for item in available:
@@ -70,9 +78,7 @@ def integrated_context(
         if item.article is not None:
             refs.append(item.article)
     if not any(a.quality == "full_text" for a in available):
-        limitations.append(
-            "No usable article text; draft from quantitative market evidence only"
-        )
+        limitations.append(i18n_t(language, "limitation.no_usable_article_text"))
     return (
         PreparedContext(
             template_version="mb-integrated-context-v1",
@@ -208,7 +214,9 @@ def readiness(
     ):
         raise StorageConflict("sources_not_resolved")
 
-    context_result, context_refs = integrated_context(deps, source)
+    context_result, context_refs = integrated_context(
+        deps, source, language=profile.scope.language
+    )
     required: list[ArtifactRef] = [
         ArtifactRef.model_validate(session["scope_artifact"]),
         ArtifactRef.model_validate(session["dataset_artifact"]),

@@ -18,7 +18,7 @@ from app.services.market_monitor.contracts import (
     validate_expected,
 )
 from app.services.market_monitor.identity import confirmation_uuid
-from app.services.market_monitor.preparation import json_artifact
+from app.services.market_monitor.preparation import json_artifact, read_json
 from app.services.market_monitor.preparation_service import new_operation
 from app.services.market_monitor.runtime import MarketBulletinRuntime
 from app.services.market_monitor.workspace import readiness
@@ -339,8 +339,22 @@ def save_draft(
     command: s.SaveDraftCommand,
 ) -> s.SavedDraft:
     """Synchronous optimistic-locked human draft save preserving exact analyst text."""
+    from app.services.market_monitor.reviewer_warnings import (
+        detect_market_bulletin_reviewer_warnings,
+    )
+    from app.services.market_monitor.workspace import read_evidence
+
     result = commit_editor(deps, session_id, unit_id, command, confirm=False)
-    return s.SavedDraft.model_validate(result)
+    saved = s.SavedDraft.model_validate(result)
+    unit_row = deps.repository.read("units", unit_id) or {}
+    manifest = read_evidence(deps, session_id)
+    profile_payload = read_json(deps.artifacts, manifest.analytical_profile)
+    warnings = detect_market_bulletin_reviewer_warnings(
+        saved.working_revision.document,
+        unit_kind=str(unit_row.get("kind") or ""),
+        profile=profile_payload,
+    )
+    return saved.model_copy(update={"reviewer_warnings": warnings})
 
 
 def confirm_unit(

@@ -1,5 +1,10 @@
 import { vamApiBase } from "../api/config";
-import { formatSourceCardMeta, type PublicSourceLike } from "./sourceFormat";
+import {
+  formatSourceCardMeta,
+  hasSeeristSource,
+  SEERIST_NON_SEAT_NOTICE,
+  type PublicSourceLike,
+} from "./sourceFormat";
 
 export interface LiveOutputArtifact {
   label?: string;
@@ -121,6 +126,16 @@ export default function LiveOutputsPanel({
           )}
           {section.kind === "documents" && (
             <div className="stack">
+              {Array.isArray(section.documents) &&
+                hasSeeristSource(section.documents) && (
+                  <div
+                    className="warning-box"
+                    role="note"
+                    data-testid="live-seerist-non-seat-notice"
+                  >
+                    <p>{SEERIST_NON_SEAT_NOTICE}</p>
+                  </div>
+                )}
               {Array.isArray(section.documents) && section.documents.length ? (
                 section.documents.map((doc, dIdx) => {
                   const heading = doc.label

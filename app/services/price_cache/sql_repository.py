@@ -321,6 +321,7 @@ class SqlPriceCacheRepository:
                     FROM cached_price_monthly
                     WHERE cache_version_id = :cache_version_id
                       AND country_iso3 = :country_iso3
+                      AND price > 0
                     """
                 ),
                 params,
@@ -332,6 +333,7 @@ class SqlPriceCacheRepository:
                     FROM cached_price_monthly
                     WHERE cache_version_id = :cache_version_id
                       AND country_iso3 = :country_iso3
+                      AND price > 0
                     ORDER BY commodity_id
                     """
                 ),
@@ -349,6 +351,7 @@ class SqlPriceCacheRepository:
                      AND m.market_id = p.market_id
                     WHERE p.cache_version_id = :cache_version_id
                       AND p.country_iso3 = :country_iso3
+                      AND p.price > 0
                       AND COALESCE(NULLIF(p.admin1_name, ''), m.admin1_name) IS NOT NULL
                     ORDER BY admin1_name
                     """
@@ -364,6 +367,7 @@ class SqlPriceCacheRepository:
                     FROM cached_price_monthly
                     WHERE cache_version_id = :cache_version_id
                       AND country_iso3 = :country_iso3
+                      AND price > 0
                       AND commodity_unit_id IS NOT NULL
                       AND commodity_unit_name IS NOT NULL
                       AND commodity_unit_name <> ''
@@ -415,6 +419,7 @@ class SqlPriceCacheRepository:
         commodity_ids: Optional[Sequence[int]] = None,
         market_ids: Optional[Sequence[int]] = None,
         admin1_names: Optional[Sequence[str]] = None,
+        price_type_name: Optional[str] = None,
     ) -> List[MonthlyPriceRecord]:
         active_version_id = self.get_active_version_id_for_country(country_iso3)
         if active_version_id is None:
@@ -425,6 +430,7 @@ class SqlPriceCacheRepository:
             "p.country_iso3 = :country_iso3",
             "p.price_date >= :start_date",
             "p.price_date <= :end_date",
+            "p.price > 0",
         ]
         params: Dict[str, Any] = {
             "cache_version_id": active_version_id,
@@ -432,6 +438,9 @@ class SqlPriceCacheRepository:
             "start_date": _date_wire(start_date),
             "end_date": _date_wire(end_date),
         }
+        if price_type_name is not None and str(price_type_name).strip():
+            clauses.append("LOWER(TRIM(COALESCE(p.price_type_name, ''))) = :price_type_name")
+            params["price_type_name"] = str(price_type_name).strip().lower()
         admin1_expr = "COALESCE(NULLIF(p.admin1_name, ''), m.admin1_name)"
         _add_in_clause(clauses, params, "p.commodity_id", commodity_ids, "commodity_id")
         _add_in_clause(clauses, params, "p.market_id", market_ids, "market_id")
@@ -494,6 +503,7 @@ class SqlPriceCacheRepository:
         clauses = [
             "cache_version_id = :cache_version_id",
             "country_iso3 = :country_iso3",
+            "price > 0",
             "commodity_unit_name IS NOT NULL",
             "commodity_unit_name <> ''",
         ]
@@ -503,7 +513,11 @@ class SqlPriceCacheRepository:
         }
         _add_in_clause(clauses, params, "commodity_id", commodity_ids, "commodity_id")
         query = f"""
-            SELECT commodity_id, commodity_unit_id, commodity_unit_name
+            SELECT
+                commodity_id,
+                commodity_unit_id,
+                commodity_unit_name,
+                MAX(price_date) AS latest_price_date
             FROM cached_price_monthly
             WHERE {' AND '.join(clauses)}
             GROUP BY commodity_id, commodity_unit_id, commodity_unit_name
@@ -511,16 +525,20 @@ class SqlPriceCacheRepository:
         with self.engine.begin() as conn:
             rows = conn.execute(text(query), params).mappings().all()
 
-        # Deterministic pick per commodity, sorted in Python because NULL
-        # ordering differs between sqlite and postgres.
+        # Deterministic pick per commodity aligned with basket_adapter: prefer the
+        # most recently priced unit (then non-null unit_id, then unit name).
         units: Dict[int, Tuple[Optional[int], str]] = {}
-        def _sort_key(row: Mapping[str, Any]) -> Tuple[int, str, int, Any]:
+
+        def _sort_key(row: Mapping[str, Any]) -> Tuple[int, int, int, str, int]:
             unit_id = row.get("commodity_unit_id")
+            latest = _to_date(row.get("latest_price_date"))
+            latest_ord = -latest.toordinal() if latest is not None else 0
             return (
                 int(row["commodity_id"]),
-                str(row["commodity_unit_name"]),
+                latest_ord,
                 1 if unit_id is None else 0,
-                unit_id if unit_id is not None else 0,
+                str(row["commodity_unit_name"]),
+                int(unit_id) if unit_id is not None else 0,
             )
 
         for row in sorted(rows, key=_sort_key):

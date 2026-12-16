@@ -17,29 +17,55 @@ logger = logging.getLogger(__name__)
 
 SUPPORTED_REPORT_LANGUAGES = {"en", "fr", "es"}
 LANGUAGE_LOCALES = {"en": "en_US", "fr": "fr_FR", "es": "es_ES"}
-LANGUAGE_NAMES = {"en": "English", "fr": "French", "es": "Spanish"}
+LANGUAGE_NAMES = {"en": "English", "fr": "français", "es": "español"}
 
 FRENCH_DEFAULT_ISO3 = {
     "BDI",
+    "BEN",
     "BFA",
     "CAF",
+    "CIV",
     "CMR",
     "COD",
     "COG",
-    "CIV",
+    "COM",
     "DJI",
+    "DZA",
+    "GAB",
     "GIN",
     "GNB",
     "HTI",
+    "MAR",
     "MDG",
     "MLI",
     "MRT",
     "NER",
     "SEN",
     "TCD",
+    "TGO",
+    "TUN",
 }
 
-SPANISH_DEFAULT_ISO3 = {"BOL", "COL", "ECU", "GTM", "HND", "SLV", "VEN"}
+SPANISH_DEFAULT_ISO3 = {
+    "ARG",
+    "BOL",
+    "CHL",
+    "COL",
+    "CRI",
+    "CUB",
+    "DOM",
+    "ECU",
+    "GTM",
+    "HND",
+    "MEX",
+    "NIC",
+    "PAN",
+    "PER",
+    "PRY",
+    "SLV",
+    "URY",
+    "VEN",
+}
 
 
 STRINGS: Dict[str, Dict[str, str]] = {
@@ -56,12 +82,20 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "module.fuel_energy": "Fuel & Energy",
         "module.livestock_animal_products": "Livestock & Animal Products",
         "module.labour_market": "Labour Market",
+        "fuel.diesel": "Diesel",
+        "fuel.petrol_gasoline": "Petrol/Gasoline",
         "figure.food_basket_trend": "Food basket cost trend",
         "figure.basket_trend_role": "{basket} cost trend ({scope})",
         "figure.basket_regional_role": "{basket} regional cost ({scope}, {period})",
         "figure.fuel_prices": "Fuel retail price trend",
         "figure.livestock_animal_products": "Livestock and animal product price trend",
         "figure.labour_market": "Labour market trend",
+        "figure.reason.no_basket_observations": "No complete monthly observations were available for {basket}.",
+        "figure.reason.no_regional_coverage": "No region had complete target-month component coverage for {basket} in {period}.",
+        "figure.reason.no_fx_series": "No usable monthly exchange-rate series was available.",
+        "figure.reason.no_fuel_series": "No transport fuel price series was available.",
+        "figure.reason.no_livestock_series": "No livestock or animal-product price series was available.",
+        "figure.reason.no_labour_series": "No wage price series was available.",
         "chart.label.current": "Current",
         "chart.label.official": "Official",
         "chart.label.unofficial": "Unofficial",
@@ -89,6 +123,7 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "basket.role.secondary": "Secondary",
         "basket.scope.national": "National",
         "basket.scope.selected_regions": "Selected regions",
+        "basket.scope.selected_regions_avg": "Average across selected regions",
         "basket.scope.selected_regions_named": "Selected regions: {regions}",
         "basket.table.header.basket": "Basket / role",
         "basket.table.header.description": "Description",
@@ -105,8 +140,8 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "ui.language": "Language",
         "ui.language.auto": "Auto",
         "ui.language.en": "English",
-        "ui.language.fr": "Francais",
-        "ui.language.es": "Espanol",
+        "ui.language.fr": "Français",
+        "ui.language.es": "Español",
         "ui.resolved_language": "Report language: {language_name}",
         "ui.run_id": "Run ID",
         "ui.country": "Country",
@@ -139,70 +174,71 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "live.docs.summary": "{count} {source} documents retrieved.",
         "live.docs.unavailable": "{source} retrieval unavailable: {error}",
         "warning.partial_basket": "Food basket for {period} is based on {latest_count} of {selected_count} selected commodities with target-month data ({latest_names}). Missing target-month components: {missing_names}.",
-        "warning.exchange_stable_driver": "Exchange rate classification is 'stable' but trend_analysis.key_market_drivers references currency depreciation. Avoid asserting current depreciation; if mentioned, frame as context/discrepancy.",
-        "warning.skip_exchange_usd": "Skipped exchange_rate module because currency_code is USD (no exchange-rate pair to fetch).",
-        "warning.skip_fuel_missing": "Skipped fuel_energy module because no transport fuel price data was available.",
-        "warning.skip_livestock_missing": "Skipped livestock_animal_products module because no livestock or animal product price data was available.",
-        "warning.skip_labour_missing": "Skipped labour_market module because no wage price data was available.",
-        "warning.skip_exchange_required": "Skipped exchange_rate module due to missing required inputs: {missing}",
-        "warning.skip_exchange_source": "Skipped exchange_rate module because no exchange-rate source was available: {error}",
-        "warning.skip_fuel_error": "Skipped fuel_energy module because no transport fuel price data was available: {error}",
-        "warning.skip_livestock_error": "Skipped livestock_animal_products module because no livestock or animal product price data was available: {error}",
-        "warning.skip_labour_error": "Skipped labour_market module because no wage price data was available: {error}",
+        "warning.skip_exchange_usd": "Exchange Rate Analysis section omitted because the reporting currency is USD (no local exchange-rate pair to monitor).",
+        "warning.skip_fuel_missing": "Fuel & Energy section omitted because no recent transport fuel price series was available.",
+        "warning.skip_livestock_missing": "Livestock & Animal Products section omitted because no recent livestock or animal-product price series was available.",
+        "warning.skip_labour_missing": "Labour Market section omitted because no recent daily market wage series was available.",
+        "warning.skip_exchange_required": "Exchange Rate Analysis section omitted due to missing required inputs: {missing}.",
+        "warning.skip_exchange_source": "Exchange Rate Analysis section omitted because no usable exchange-rate source was available: {error}.",
+        "warning.skip_fuel_error": "Fuel & Energy section omitted because no transport fuel price data was available: {error}.",
+        "warning.skip_livestock_error": "Livestock & Animal Products section omitted because no livestock or animal-product price data was available: {error}.",
+        "warning.skip_labour_error": "Labour Market section omitted because no daily wage data was available: {error}.",
         "warning.qa_unresolved": "Automated QA completed with {count} unresolved high/medium issue(s). Review the structured QA findings before publication.",
-        "fallback.exchange": "The {currency} is at {rate} per USD.",
-        "fallback.fuel.driver": "The movement is consistent with fuel-market, logistics, or administered price conditions.",
-        "fallback.fuel.implication": "Fuel prices affect transport and distribution costs, feeding into staple and food-basket prices and shaping household purchasing power.",
-        "fallback.fuel.regional": " Regional differences were notable, with {highest} above {lowest} for {label}.",
-        "fallback.fuel.metric": "{label} averaged {current} {unit} in {month}, {mom} month-on-month{yoy}",
-        "fallback.yoy": " and {value} year-on-year",
-        "fallback.livestock.driver": "The movement is consistent with seasonal demand, supply, feed, pasture, or water conditions.",
-        "fallback.livestock.implication": "These prices shape animal-source protein affordability and dietary diversity for households.",
-        "fallback.livestock.live_animal": " Live-animal prices also affect pastoralist income and livestock-to-cereal terms of trade.",
-        "fallback.livestock.regional": " Regional differences were notable, with {highest} above {lowest} for {label}.",
-        "fallback.livestock.metric": "{label} averaged {current} {unit} in {month}, {mom} month-on-month{yoy}",
-        "fallback.labour.metric": "{label} averaged {current} {unit} in {month}, {mom} month-on-month{yoy}.",
-        "fallback.labour.skilled": " {label} averaged {current} {unit}.",
-        "fallback.labour.availability": " Labour availability was {availability}.",
-        "fallback.labour.purchasing_power": " One day's wage bought about {kg} kg of {staple} in {month}, {mom} month-on-month.",
-        "fallback.labour.driver": "The movement is consistent with seasonal labour demand, harvest-cycle effects, or broader economic conditions.",
-        "report.methodology_statement": "Monthly retail and wholesale price series are sourced from WFP DataBridges / PriceCache ({currency}). Food basket costs are calculated from locked country basket weights for {period} without cross-basket aggregation.",
+        "limitation.multiple_currencies_excluded": "Cached prices for {country} are quoted in multiple currencies; this bulletin uses {currency} and excludes {excluded}.",
+        "limitation.basket_mom_incomplete": "{role_label} basket ({basket_name}) has incomplete previous-month coverage; month-on-month comparison is unavailable.",
+        "limitation.basket_yoy_incomplete": "{role_label} basket ({basket_name}) has incomplete year-ago coverage; year-on-year comparison is unavailable.",
+        "limitation.regional_basket_omitted": "{role_label} basket ({basket_name}) regional breakdown for {region} was omitted because components are incomplete: {missing}.",
+        "limitation.module_disabled": "{module_title} section omitted because this optional module is disabled by service configuration.",
+        "limitation.module_lagged_one_month": "{module_title}: latest available observations are from {reference_month} (1-month lag relative to {time_period}).",
+        "limitation.panel_coverage_drop": "Monitored market reporting coverage declined to {target_count} market(s) in {time_period} (compared with {prev_count} in the prior month and {yoy_count} a year earlier); changes in reporting markets may affect averages.",
+        "limitation.extreme_price_anomaly": "Data-quality check: extreme single-month price anomaly for {commodity} ({details}); verify unit and entry accuracy before publication.",
+        "limitation.no_usable_article_text": "No usable external context article text was available; narrative is drafted from quantitative market evidence only.",
+        "limitation.source_failed_continued": "External context retrieval for {provider} failed ({diagnostic_code}); continued with available sources by analyst decision.",
+        "report.methodology_statement": "Monthly retail price series are sourced from WFP DataBridges / PriceCache ({currency}). Food basket costs are calculated from locked country basket weights for {period} without cross-basket aggregation.",
         "report.acknowledged_source_failure": "External context retrieval for {provider} failed ({diagnostic_code}) and was acknowledged by the analyst to continue with available evidence.",
     },
     "fr": {
-        "report.title": "Suivi des marches",
+        "report.title": "Suivi des marchés",
         "section.HIGHLIGHTS": "Points saillants",
-        "section.BASKET_DEFINITIONS": "Definitions des paniers",
-        "section.MARKET_OVERVIEW": "Apercu du marche",
+        "section.BASKET_DEFINITIONS": "Définitions des paniers",
+        "section.MARKET_OVERVIEW": "Aperçu du marché",
         "section.COMMODITY_ANALYSIS": "Analyse des produits",
-        "section.REGIONAL_HIGHLIGHTS": "Points saillants regionaux",
-        "section.METHODOLOGY_AND_LIMITATIONS": "Methodologie et limites",
-        "section.REFERENCES": "References",
+        "section.REGIONAL_HIGHLIGHTS": "Points saillants régionaux",
+        "section.METHODOLOGY_AND_LIMITATIONS": "Méthodologie et limites",
+        "section.REFERENCES": "Références",
         "module.exchange_rate": "Analyse du taux de change",
-        "module.fuel_energy": "Carburants et energie",
-        "module.livestock_animal_products": "Betail et produits animaux",
-        "module.labour_market": "Marche du travail",
-        "figure.food_basket_trend": "Evolution du cout du panier alimentaire",
-        "figure.basket_trend_role": "Evolution du cout de {basket} ({scope})",
-        "figure.basket_regional_role": "Cout regional de {basket} ({scope}, {period})",
-        "figure.fuel_prices": "Evolution des prix de detail des carburants",
-        "figure.livestock_animal_products": "Evolution des prix du betail et des produits animaux",
-        "figure.labour_market": "Evolution du marche du travail",
+        "module.fuel_energy": "Carburants et énergie",
+        "module.livestock_animal_products": "Bétail et produits animaux",
+        "module.labour_market": "Marché du travail",
+        "fuel.diesel": "Diesel",
+        "fuel.petrol_gasoline": "Essence",
+        "figure.food_basket_trend": "Évolution du coût du panier alimentaire",
+        "figure.basket_trend_role": "Évolution du coût de {basket} ({scope})",
+        "figure.basket_regional_role": "Coût régional de {basket} ({scope}, {period})",
+        "figure.fuel_prices": "Évolution des prix de détail des carburants",
+        "figure.livestock_animal_products": "Évolution des prix du bétail et des produits animaux",
+        "figure.labour_market": "Évolution du marché du travail",
+        "figure.reason.no_basket_observations": "Aucune observation mensuelle complète n'était disponible pour {basket}.",
+        "figure.reason.no_regional_coverage": "Aucune région ne disposait d'une couverture complète des composants pour {basket} en {period}.",
+        "figure.reason.no_fx_series": "Aucune série mensuelle utilisable du taux de change n'était disponible.",
+        "figure.reason.no_fuel_series": "Aucune série de prix des carburants de transport n'était disponible.",
+        "figure.reason.no_livestock_series": "Aucune série de prix du bétail ou des produits animaux n'était disponible.",
+        "figure.reason.no_labour_series": "Aucune série de salaires journaliers n'était disponible.",
         "chart.label.current": "Actuel",
         "chart.label.official": "Officiel",
-        "chart.label.unofficial": "Parallele",
-        "chart.axis.cost": "Cout",
+        "chart.label.unofficial": "Parallèle",
+        "chart.axis.cost": "Coût",
         "chart.axis.price": "Prix",
         "chart.axis.wage": "Salaire",
-        "chart.title.food_basket": "Evolution du cout du panier alimentaire - {country}",
-        "chart.title.basket_trend_role": "Evolution du cout de {basket} - {scope} - {country}",
-        "chart.title.basket_regional_role": "Cout regional de {basket} - {scope} - {period}",
-        "chart.title.commodity": "Evolution des prix des produits - {country} - {title_suffix}",
-        "chart.title.exchange_rate": "Evolution du taux de change - {country}",
+        "chart.title.food_basket": "Évolution du coût du panier alimentaire - {country}",
+        "chart.title.basket_trend_role": "Évolution du coût de {basket} - {scope} - {country}",
+        "chart.title.basket_regional_role": "Coût régional de {basket} - {scope} - {period}",
+        "chart.title.commodity": "Évolution des prix des produits - {country} - {title_suffix}",
+        "chart.title.exchange_rate": "Évolution du taux de change - {country}",
         "chart.title.fuel": "Prix des carburants - {country}",
-        "chart.title.livestock": "Betail et produits animaux - {country}",
-        "chart.title.labour": "Marche du travail - {country}",
-        "chart.title.regional": "Cout regional du panier alimentaire - {period}",
+        "chart.title.livestock": "Bétail et produits animaux - {country}",
+        "chart.title.labour": "Marché du travail - {country}",
+        "chart.title.regional": "Coût régional du panier alimentaire - {period}",
         "chart.axis.currency": "{label} ({currency})",
         "chart.axis.fx": "{currency} pour 1 USD",
         "chart.axis.fuel": "{currency}/litre",
@@ -214,106 +250,108 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "basket.role.primary": "Principal",
         "basket.role.secondary": "Secondaire",
         "basket.scope.national": "National",
-        "basket.scope.selected_regions": "Regions selectionnees",
-        "basket.scope.selected_regions_named": "Regions selectionnees : {regions}",
-        "basket.table.header.basket": "Panier / role",
+        "basket.scope.selected_regions": "Régions sélectionnées",
+        "basket.scope.selected_regions_avg": "Moyenne des régions sélectionnées",
+        "basket.scope.selected_regions_named": "Régions sélectionnées : {regions}",
+        "basket.table.header.basket": "Panier / rôle",
         "basket.table.header.description": "Description",
-        "basket.table.header.scope": "Portee",
+        "basket.table.header.scope": "Portée",
         "basket.table.header.composition": "Composition",
-        "commodity_category.cereals": "Cereales",
-        "commodity_category.pulses": "Legumineuses",
+        "commodity_category.cereals": "Céréales",
+        "commodity_category.pulses": "Légumineuses",
         "commodity_category.oil": "Huile",
         "commodity_category.sugar": "Sucre",
         "commodity_category.condiments": "Condiments",
-        "commodity_category.vegetables": "Legumes",
-        "commodity_category.livestock": "Betail",
+        "commodity_category.vegetables": "Légumes",
+        "commodity_category.livestock": "Bétail",
         "commodity_category.other": "Autres",
         "ui.language": "Langue",
         "ui.language.auto": "Auto",
         "ui.language.en": "English",
-        "ui.language.fr": "Francais",
-        "ui.language.es": "Espanol",
+        "ui.language.fr": "Français",
+        "ui.language.es": "Español",
         "ui.resolved_language": "Langue du rapport : {language_name}",
-        "ui.run_id": "ID d'execution",
+        "ui.run_id": "ID d'exécution",
         "ui.country": "Pays",
-        "ui.time_period": "Periode",
+        "ui.time_period": "Période",
         "ui.llm_calls": "Appels LLM",
         "ui.warnings": "Avertissements",
-        "ui.qa_review": "Controle qualite",
+        "ui.qa_review": "Contrôle qualité",
         "ui.qa_status": "Statut : {status} ; tentatives de correction : {attempts}",
         "ui.qa_flag": "[{severity}] {section} : {details}",
-        "ui.cache_metadata": "Metadonnees du cache",
+        "ui.cache_metadata": "Métadonnées du cache",
         "ui.report_sections": "Sections du rapport",
         "ui.visualizations": "Visualisations",
-        "ui.data_statistics": "Statistiques des donnees",
-        "ui.export_unavailable": "L'export est disponible uniquement pour les executions asynchrones.",
-        "ui.preparing_docx": "Preparation du DOCX...",
-        "ui.download_docx": "Generer et telecharger le DOCX",
-        "ui.report_ready": "Rapport pret",
-        "ui.report_ready_caption": "Votre rapport a ete genere. Telechargez le fichier Word ou affichez-le sur cette page.",
-        "ui.download_report": "Telecharger le rapport (.docx)",
+        "ui.data_statistics": "Statistiques des données",
+        "ui.export_unavailable": "L'export est disponible uniquement pour les exécutions asynchrones.",
+        "ui.preparing_docx": "Préparation du DOCX...",
+        "ui.download_docx": "Générer et télécharger le DOCX",
+        "ui.report_ready": "Rapport prêt",
+        "ui.report_ready_caption": "Votre rapport a été généré. Téléchargez le fichier Word ou affichez-le sur cette page.",
+        "ui.download_report": "Télécharger le rapport (.docx)",
         "ui.view_report": "Afficher le rapport sur cette page",
-        "ui.hide_report": "Masquer l'apercu du rapport",
-        "ui.technical_details": "Details techniques",
-        "ui.export_error": "Le fichier Word n'a pas pu etre prepare. Vous pouvez toujours afficher le rapport ci-dessous.",
-        "ui.retry_export": "Reessayer de preparer le telechargement",
-        "live.price_data.title": "Donnees de prix",
-        "live.price_data.summary": "{rows} ligne(s) de prix recuperee(s) pour {country} ({period}) depuis le cache et les retours cibles.",
-        "live.price_data.mock": "Les donnees factices sont activees pour cette execution; aucune ligne de prix n'a ete lue.",
+        "ui.hide_report": "Masquer l'aperçu du rapport",
+        "ui.technical_details": "Détails techniques",
+        "ui.export_error": "Le fichier Word n'a pas pu être préparé. Vous pouvez toujours afficher le rapport ci-dessous.",
+        "ui.retry_export": "Réessayer de préparer le téléchargement",
+        "live.price_data.title": "Données de prix",
+        "live.price_data.summary": "{rows} ligne(s) de prix récupérée(s) pour {country} ({period}) depuis le cache et les compléments ciblés.",
+        "live.price_data.mock": "Les données simulées sont activées pour cette exécution ; aucune ligne de prix n'a été lue.",
         "live.seerist.title": "Documents Seerist",
         "live.reliefweb.title": "Documents ReliefWeb",
-        "live.docs.summary": "{count} documents {source} recuperes.",
-        "live.docs.unavailable": "Recuperation {source} indisponible : {error}",
-        "warning.partial_basket": "Le panier alimentaire pour {period} repose sur {latest_count} des {selected_count} produits selectionnes avec des donnees du mois cible ({latest_names}). Composants manquants pour le mois cible : {missing_names}.",
-        "warning.exchange_stable_driver": "La classification du taux de change est 'stable', mais trend_analysis.key_market_drivers mentionne une depreciation de la monnaie. Eviter d'affirmer une depreciation actuelle; si elle est mentionnee, la presenter comme contexte ou divergence.",
-        "warning.skip_exchange_usd": "Module exchange_rate ignore car currency_code est USD (aucune paire de change a recuperer).",
-        "warning.skip_fuel_missing": "Module fuel_energy ignore car aucune donnee de prix des carburants de transport n'etait disponible.",
-        "warning.skip_livestock_missing": "Module livestock_animal_products ignore car aucune donnee de prix du betail ou des produits animaux n'etait disponible.",
-        "warning.skip_labour_missing": "Module labour_market ignore car aucune donnee de salaire n'etait disponible.",
-        "warning.skip_exchange_required": "Module exchange_rate ignore en raison d'entrees obligatoires manquantes : {missing}",
-        "warning.skip_exchange_source": "Module exchange_rate ignore car aucune source de taux de change n'etait disponible : {error}",
-        "warning.skip_fuel_error": "Module fuel_energy ignore car aucune donnee de prix des carburants de transport n'etait disponible : {error}",
-        "warning.skip_livestock_error": "Module livestock_animal_products ignore car aucune donnee de prix du betail ou des produits animaux n'etait disponible : {error}",
-        "warning.skip_labour_error": "Module labour_market ignore car aucune donnee de salaire n'etait disponible : {error}",
-        "warning.qa_unresolved": "Le controle qualite automatise s'est termine avec {count} probleme(s) eleve(s)/moyen(s) non resolu(s). Examinez les resultats structures avant publication.",
-        "fallback.exchange": "Le {currency} s'etablit a {rate} par USD.",
-        "fallback.fuel.driver": "L'evolution est coherente avec les conditions du marche des carburants, de la logistique ou des prix administres.",
-        "fallback.fuel.implication": "Les prix des carburants influencent les couts de transport et de distribution, avec des effets sur les prix des denrees de base, le panier alimentaire et le pouvoir d'achat des menages.",
-        "fallback.fuel.regional": " Les ecarts regionaux etaient notables, avec {highest} au-dessus de {lowest} pour {label}.",
-        "fallback.fuel.metric": "{label} s'est etabli a {current} {unit} en {month}, soit {mom} en glissement mensuel{yoy}",
-        "fallback.yoy": " et {value} en glissement annuel",
-        "fallback.livestock.driver": "L'evolution est coherente avec la demande saisonniere, l'offre, les aliments pour animaux, les paturages ou les conditions hydriques.",
-        "fallback.livestock.implication": "Ces prix influencent l'accessibilite economique des proteines animales et la diversite alimentaire des menages.",
-        "fallback.livestock.live_animal": " Les prix du betail vivant influencent aussi les revenus pastoraux et les termes de l'echange betail/cereales.",
-        "fallback.livestock.regional": " Les ecarts regionaux etaient notables, avec {highest} au-dessus de {lowest} pour {label}.",
-        "fallback.livestock.metric": "{label} s'est etabli a {current} {unit} en {month}, soit {mom} en glissement mensuel{yoy}",
-        "fallback.labour.metric": "{label} s'est etabli a {current} {unit} en {month}, soit {mom} en glissement mensuel{yoy}.",
-        "fallback.labour.skilled": " {label} s'est etabli a {current} {unit}.",
-        "fallback.labour.availability": " La disponibilite de la main-d'oeuvre etait {availability}.",
-        "fallback.labour.purchasing_power": " Une journee de salaire permettait d'acheter environ {kg} kg de {staple} en {month}, soit {mom} en glissement mensuel.",
-        "fallback.labour.driver": "L'evolution est coherente avec la demande saisonniere de main-d'oeuvre, le cycle des recoltes ou les conditions economiques generales.",
-        "report.methodology_statement": "Les series mensuelles de prix sont issues de WFP DataBridges / PriceCache ({currency}). Les couts des paniers alimentaires sont calcules selon les ponderations verrouillees pour {period}, sans agregation entre paniers.",
-        "report.acknowledged_source_failure": "La recuperation du contexte externe pour {provider} a echoue ({diagnostic_code}) et l'analyste a choisi de poursuivre avec les sources disponibles.",
+        "live.docs.summary": "{count} documents {source} récupérés.",
+        "live.docs.unavailable": "Récupération {source} indisponible : {error}",
+        "warning.partial_basket": "Le panier alimentaire pour {period} repose sur {latest_count} des {selected_count} produits sélectionnés avec des données du mois cible ({latest_names}). Composants manquants pour le mois cible : {missing_names}.",
+        "warning.skip_exchange_usd": "Section Analyse du taux de change omise car la devise du rapport est l'USD (aucune paire de change locale à suivre).",
+        "warning.skip_fuel_missing": "Section Carburants et énergie omise car aucune série récente de prix des carburants de transport n'était disponible.",
+        "warning.skip_livestock_missing": "Section Bétail et produits animaux omise car aucune série récente de prix du bétail ou des produits animaux n'était disponible.",
+        "warning.skip_labour_missing": "Section Marché du travail omise car aucune série récente de salaires journaliers n'était disponible.",
+        "warning.skip_exchange_required": "Section Analyse du taux de change omise en raison d'entrées obligatoires manquantes : {missing}.",
+        "warning.skip_exchange_source": "Section Analyse du taux de change omise car aucune source utilisable de taux de change n'était disponible : {error}.",
+        "warning.skip_fuel_error": "Section Carburants et énergie omise car aucune donnée de prix des carburants de transport n'était disponible : {error}.",
+        "warning.skip_livestock_error": "Section Bétail et produits animaux omise car aucune donnée de prix du bétail ou des produits animaux n'était disponible : {error}.",
+        "warning.skip_labour_error": "Section Marché du travail omise car aucune donnée de salaires journaliers n'était disponible : {error}.",
+        "warning.qa_unresolved": "Le contrôle qualité automatisé s'est terminé avec {count} problème(s) élevé(s)/moyen(s) non résolu(s). Examinez les résultats structurés avant publication.",
+        "limitation.multiple_currencies_excluded": "Les prix en cache pour {country} sont cotés en plusieurs devises ; ce bulletin utilise {currency} et exclut {excluded}.",
+        "limitation.basket_mom_incomplete": "Le panier {role_label} ({basket_name}) présente une couverture incomplète pour le mois précédent ; la variation mensuelle n'est pas disponible.",
+        "limitation.basket_yoy_incomplete": "Le panier {role_label} ({basket_name}) présente une couverture incomplète sur un an ; la variation annuelle n'est pas disponible.",
+        "limitation.regional_basket_omitted": "La ventilation régionale du panier {role_label} ({basket_name}) pour {region} a été omise en raison de composants incomplets : {missing}.",
+        "limitation.module_disabled": "Section {module_title} omise car ce module optionnel est désactivé dans la configuration du service.",
+        "limitation.module_lagged_one_month": "{module_title} : les dernières observations disponibles datent de {reference_month} (décalage d'un mois par rapport à {time_period}).",
+        "limitation.panel_coverage_drop": "Le nombre de marchés suivis ayant rapporté des prix a reculé à {target_count} marché(s) en {time_period} (contre {prev_count} le mois précédent et {yoy_count} un an plus tôt) ; les variations de composition du panel peuvent influencer les moyennes.",
+        "limitation.extreme_price_anomaly": "Contrôle de qualité des données : anomalie de prix extrême sur un mois pour {commodity} ({details}) ; vérifier l'unité et la saisie avant publication.",
+        "limitation.no_usable_article_text": "Aucun texte d'article de contexte externe utilisable n'était disponible ; le texte est rédigé uniquement à partir des données quantitatives de marché.",
+        "limitation.source_failed_continued": "La récupération du contexte externe pour {provider} a échoué ({diagnostic_code}) ; poursuite avec les sources disponibles sur décision de l'analyste.",
+        "report.methodology_statement": "Les séries mensuelles de prix de détail sont issues de WFP DataBridges / PriceCache ({currency}). Les coûts des paniers alimentaires sont calculés selon les pondérations verrouillées pour {period}, sans agrégation entre paniers.",
+        "report.acknowledged_source_failure": "La récupération du contexte externe pour {provider} a échoué ({diagnostic_code}) et l'analyste a choisi de poursuivre avec les sources disponibles.",
     },
     "es": {
         "report.title": "Monitor de mercados",
         "section.HIGHLIGHTS": "Aspectos destacados",
         "section.BASKET_DEFINITIONS": "Definiciones de las canastas",
         "section.MARKET_OVERVIEW": "Panorama del mercado",
-        "section.COMMODITY_ANALYSIS": "Analisis de productos",
+        "section.COMMODITY_ANALYSIS": "Análisis de productos",
         "section.REGIONAL_HIGHLIGHTS": "Aspectos regionales destacados",
-        "section.METHODOLOGY_AND_LIMITATIONS": "Metodologia y limitaciones",
+        "section.METHODOLOGY_AND_LIMITATIONS": "Metodología y limitaciones",
         "section.REFERENCES": "Referencias",
-        "module.exchange_rate": "Analisis del tipo de cambio",
-        "module.fuel_energy": "Combustibles y energia",
+        "module.exchange_rate": "Análisis del tipo de cambio",
+        "module.fuel_energy": "Combustibles y energía",
         "module.livestock_animal_products": "Ganado y productos animales",
         "module.labour_market": "Mercado laboral",
+        "fuel.diesel": "Diésel",
+        "fuel.petrol_gasoline": "Gasolina",
         "figure.food_basket_trend": "Tendencia del costo de la canasta alimentaria",
         "figure.basket_trend_role": "Tendencia del costo de {basket} ({scope})",
         "figure.basket_regional_role": "Costo regional de {basket} ({scope}, {period})",
         "figure.fuel_prices": "Tendencia de precios minoristas de combustibles",
         "figure.livestock_animal_products": "Tendencia de precios de ganado y productos animales",
         "figure.labour_market": "Tendencia del mercado laboral",
+        "figure.reason.no_basket_observations": "No había observaciones mensuales completas disponibles para {basket}.",
+        "figure.reason.no_regional_coverage": "Ninguna región contó con cobertura completa de componentes para {basket} en {period}.",
+        "figure.reason.no_fx_series": "No había una serie mensual utilizable del tipo de cambio.",
+        "figure.reason.no_fuel_series": "No había una serie de precios de combustibles de transporte disponible.",
+        "figure.reason.no_livestock_series": "No había una serie de precios de ganado o productos animales disponible.",
+        "figure.reason.no_labour_series": "No había una serie de salarios diarios disponible.",
         "chart.label.current": "Actual",
         "chart.label.official": "Oficial",
         "chart.label.unofficial": "Paralelo",
@@ -333,23 +371,24 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "chart.axis.fx": "{currency} por 1 USD",
         "chart.axis.fuel": "{currency}/litro",
         "chart.axis.unit": "{currency}/{unit}",
-        "chart.axis.day": "{currency}/dia",
-        "chart.axis.index_first_month": "Indice (primer mes = 100)",
-        "chart.axis.kg_per_wage": "kg de {staple} por dia de salario",
-        "chart.page_suffix": "{category} (pagina {page_idx}/{page_count})",
+        "chart.axis.day": "{currency}/día",
+        "chart.axis.index_first_month": "Índice (primer mes = 100)",
+        "chart.axis.kg_per_wage": "kg de {staple} por día de salario",
+        "chart.page_suffix": "{category} (página {page_idx}/{page_count})",
         "basket.role.primary": "Primaria",
         "basket.role.secondary": "Secundaria",
         "basket.scope.national": "Nacional",
         "basket.scope.selected_regions": "Regiones seleccionadas",
+        "basket.scope.selected_regions_avg": "Promedio de las regiones seleccionadas",
         "basket.scope.selected_regions_named": "Regiones seleccionadas: {regions}",
         "basket.table.header.basket": "Canasta / rol",
-        "basket.table.header.description": "Descripcion",
-        "basket.table.header.scope": "Ambito",
-        "basket.table.header.composition": "Composicion",
+        "basket.table.header.description": "Descripción",
+        "basket.table.header.scope": "Ámbito",
+        "basket.table.header.composition": "Composición",
         "commodity_category.cereals": "Cereales",
         "commodity_category.pulses": "Legumbres",
         "commodity_category.oil": "Aceite",
-        "commodity_category.sugar": "Azucar",
+        "commodity_category.sugar": "Azúcar",
         "commodity_category.condiments": "Condimentos",
         "commodity_category.vegetables": "Verduras",
         "commodity_category.livestock": "Ganado",
@@ -357,69 +396,62 @@ STRINGS: Dict[str, Dict[str, str]] = {
         "ui.language": "Idioma",
         "ui.language.auto": "Auto",
         "ui.language.en": "English",
-        "ui.language.fr": "Francais",
-        "ui.language.es": "Espanol",
+        "ui.language.fr": "Français",
+        "ui.language.es": "Español",
         "ui.resolved_language": "Idioma del informe: {language_name}",
-        "ui.run_id": "ID de ejecucion",
-        "ui.country": "Pais",
-        "ui.time_period": "Periodo",
+        "ui.run_id": "ID de ejecución",
+        "ui.country": "País",
+        "ui.time_period": "Período",
         "ui.llm_calls": "Llamadas LLM",
         "ui.warnings": "Advertencias",
-        "ui.qa_review": "Revision de calidad",
-        "ui.qa_status": "Estado: {status}; intentos de correccion: {attempts}",
+        "ui.qa_review": "Revisión de calidad",
+        "ui.qa_status": "Estado: {status}; intentos de corrección: {attempts}",
         "ui.qa_flag": "[{severity}] {section}: {details}",
-        "ui.cache_metadata": "Metadatos de cache",
+        "ui.cache_metadata": "Metadatos de caché",
         "ui.report_sections": "Secciones del informe",
         "ui.visualizations": "Visualizaciones",
-        "ui.data_statistics": "Estadisticas de datos",
-        "ui.export_unavailable": "La exportacion solo esta disponible para ejecuciones asincronas.",
+        "ui.data_statistics": "Estadísticas de datos",
+        "ui.export_unavailable": "La exportación solo está disponible para ejecuciones asíncronas.",
         "ui.preparing_docx": "Preparando DOCX...",
         "ui.download_docx": "Generar y descargar DOCX",
         "ui.report_ready": "Informe listo",
-        "ui.report_ready_caption": "Su informe se ha generado. Descargue el archivo de Word o visualicelo en esta pagina.",
+        "ui.report_ready_caption": "Su informe se ha generado. Descargue el archivo de Word o visualícelo en esta página.",
         "ui.download_report": "Descargar informe (.docx)",
-        "ui.view_report": "Ver informe en esta pagina",
+        "ui.view_report": "Ver informe en esta página",
         "ui.hide_report": "Ocultar vista previa del informe",
-        "ui.technical_details": "Detalles tecnicos",
-        "ui.export_error": "No se pudo preparar el archivo de Word. Aun puede ver el informe a continuacion.",
-        "ui.retry_export": "Reintentar la preparacion de la descarga",
+        "ui.technical_details": "Detalles técnicos",
+        "ui.export_error": "No se pudo preparar el archivo de Word. Aún puede ver el informe a continuación.",
+        "ui.retry_export": "Reintentar la preparación de la descarga",
         "live.price_data.title": "Datos de precios",
-        "live.price_data.summary": "{rows} fila(s) de precios recuperada(s) para {country} ({period}) desde cache y reposiciones dirigidas.",
-        "live.price_data.mock": "Los datos simulados estan habilitados para esta ejecucion; no se leyeron filas de precios.",
+        "live.price_data.summary": "{rows} fila(s) de precios recuperada(s) para {country} ({period}) desde la caché y reposiciones dirigidas.",
+        "live.price_data.mock": "Los datos simulados están habilitados para esta ejecución; no se leyeron filas de precios.",
         "live.seerist.title": "Documentos Seerist",
         "live.reliefweb.title": "Documentos ReliefWeb",
         "live.docs.summary": "{count} documentos de {source} recuperados.",
-        "live.docs.unavailable": "Recuperacion de {source} no disponible: {error}",
+        "live.docs.unavailable": "Recuperación de {source} no disponible: {error}",
         "warning.partial_basket": "La canasta alimentaria de {period} se basa en {latest_count} de {selected_count} productos seleccionados con datos del mes objetivo ({latest_names}). Componentes faltantes del mes objetivo: {missing_names}.",
-        "warning.exchange_stable_driver": "La clasificacion del tipo de cambio es 'stable', pero trend_analysis.key_market_drivers menciona depreciacion de la moneda. Evite afirmar depreciacion actual; si se menciona, presentela como contexto o discrepancia.",
-        "warning.skip_exchange_usd": "Se omitio el modulo exchange_rate porque currency_code es USD (no hay par cambiario que recuperar).",
-        "warning.skip_fuel_missing": "Se omitio el modulo fuel_energy porque no habia datos de precios de combustibles de transporte.",
-        "warning.skip_livestock_missing": "Se omitio el modulo livestock_animal_products porque no habia datos de precios de ganado o productos animales.",
-        "warning.skip_labour_missing": "Se omitio el modulo labour_market porque no habia datos de salarios.",
-        "warning.skip_exchange_required": "Se omitio el modulo exchange_rate por entradas obligatorias faltantes: {missing}",
-        "warning.skip_exchange_source": "Se omitio el modulo exchange_rate porque no habia fuente de tipo de cambio disponible: {error}",
-        "warning.skip_fuel_error": "Se omitio el modulo fuel_energy porque no habia datos de precios de combustibles de transporte: {error}",
-        "warning.skip_livestock_error": "Se omitio el modulo livestock_animal_products porque no habia datos de precios de ganado o productos animales: {error}",
-        "warning.skip_labour_error": "Se omitio el modulo labour_market porque no habia datos de salarios: {error}",
-        "warning.qa_unresolved": "La revision automatizada termino con {count} problema(s) alto(s)/medio(s) sin resolver. Revise los hallazgos estructurados antes de publicar.",
-        "fallback.exchange": "El {currency} se situa en {rate} por USD.",
-        "fallback.fuel.driver": "El movimiento es coherente con condiciones del mercado de combustibles, logistica o precios administrados.",
-        "fallback.fuel.implication": "Los precios de los combustibles afectan los costos de transporte y distribucion, con efectos sobre los alimentos basicos, la canasta alimentaria y el poder adquisitivo de los hogares.",
-        "fallback.fuel.regional": " Las diferencias regionales fueron notables, con {highest} por encima de {lowest} para {label}.",
-        "fallback.fuel.metric": "{label} promedio {current} {unit} en {month}, {mom} intermensual{yoy}",
-        "fallback.yoy": " y {value} interanual",
-        "fallback.livestock.driver": "El movimiento es coherente con demanda estacional, oferta, alimento animal, pasturas o condiciones de agua.",
-        "fallback.livestock.implication": "Estos precios influyen en la asequibilidad de proteina animal y la diversidad alimentaria de los hogares.",
-        "fallback.livestock.live_animal": " Los precios de animales vivos tambien afectan los ingresos pastoriles y los terminos de intercambio ganado/cereales.",
-        "fallback.livestock.regional": " Las diferencias regionales fueron notables, con {highest} por encima de {lowest} para {label}.",
-        "fallback.livestock.metric": "{label} promedio {current} {unit} en {month}, {mom} intermensual{yoy}",
-        "fallback.labour.metric": "{label} promedio {current} {unit} en {month}, {mom} intermensual{yoy}.",
-        "fallback.labour.skilled": " {label} promedio {current} {unit}.",
-        "fallback.labour.availability": " La disponibilidad de mano de obra fue {availability}.",
-        "fallback.labour.purchasing_power": " Un dia de salario permitio comprar aproximadamente {kg} kg de {staple} en {month}, {mom} intermensual.",
-        "fallback.labour.driver": "El movimiento es coherente con demanda laboral estacional, ciclo de cosecha o condiciones economicas generales.",
-        "report.methodology_statement": "Las series mensuales de precios provienen de WFP DataBridges / PriceCache ({currency}). Los costos de las canastas alimentarias se calculan con ponderaciones bloqueadas para {period}, sin agregacion entre canastas.",
-        "report.acknowledged_source_failure": "La recuperacion de contexto externo para {provider} fallo ({diagnostic_code}) y fue aceptada por el analista para continuar con la evidencia disponible.",
+        "warning.skip_exchange_usd": "Se omitió la sección Análisis del tipo de cambio porque la moneda del informe es USD (no hay par cambiario local que monitorear).",
+        "warning.skip_fuel_missing": "Se omitió la sección Combustibles y energía porque no había una serie reciente de precios de combustibles de transporte.",
+        "warning.skip_livestock_missing": "Se omitió la sección Ganado y productos animales porque no había una serie reciente de precios de ganado o productos animales.",
+        "warning.skip_labour_missing": "Se omitió la sección Mercado laboral porque no había una serie reciente de salarios diarios.",
+        "warning.skip_exchange_required": "Se omitió la sección Análisis del tipo de cambio por entradas obligatorias faltantes: {missing}.",
+        "warning.skip_exchange_source": "Se omitió la sección Análisis del tipo de cambio porque no había una fuente utilizable de tipo de cambio disponible: {error}.",
+        "warning.skip_fuel_error": "Se omitió la sección Combustibles y energía porque no había datos de precios de combustibles de transporte: {error}.",
+        "warning.skip_livestock_error": "Se omitió la sección Ganado y productos animales porque no había datos de precios de ganado o productos animales: {error}.",
+        "warning.skip_labour_error": "Se omitió la sección Mercado laboral porque no había datos de salarios diarios: {error}.",
+        "warning.qa_unresolved": "La revisión automatizada terminó con {count} problema(s) alto(s)/medio(s) sin resolver. Revise los hallazgos estructurados antes de publicar.",
+        "limitation.multiple_currencies_excluded": "Los precios en caché para {country} están cotizados en varias monedas; este boletín utiliza {currency} y excluye {excluded}.",
+        "limitation.basket_mom_incomplete": "La canasta {role_label} ({basket_name}) tiene cobertura incompleta del mes anterior; la variación intermensual no está disponible.",
+        "limitation.basket_yoy_incomplete": "La canasta {role_label} ({basket_name}) tiene cobertura incompleta de hace un año; la variación interanual no está disponible.",
+        "limitation.regional_basket_omitted": "Se omitió el desglose regional de la canasta {role_label} ({basket_name}) para {region} porque faltan componentes: {missing}.",
+        "limitation.module_disabled": "Se omitió la sección {module_title} porque este módulo opcional está deshabilitado en la configuración del servicio.",
+        "limitation.module_lagged_one_month": "{module_title}: las últimas observaciones disponibles corresponden a {reference_month} (rezago de un mes respecto a {time_period}).",
+        "limitation.panel_coverage_drop": "La cobertura de mercados monitoreados disminuyó a {target_count} mercado(s) en {time_period} (frente a {prev_count} el mes anterior y {yoy_count} un año antes); los cambios en el panel pueden afectar los promedios.",
+        "limitation.extreme_price_anomaly": "Control de calidad de datos: anomalía extrema de precio en un mes para {commodity} ({details}); verifique la unidad y el registro antes de publicar.",
+        "limitation.no_usable_article_text": "No había texto utilizable de artículos de contexto externo; la narrativa se redactó únicamente con evidencia cuantitativa de mercado.",
+        "limitation.source_failed_continued": "La recuperación de contexto externo para {provider} falló ({diagnostic_code}); se continuó con las fuentes disponibles por decisión del analista.",
+        "report.methodology_statement": "Las series mensuales de precios minoristas provienen de WFP DataBridges / PriceCache ({currency}). Los costos de las canastas alimentarias se calculan con ponderaciones bloqueadas para {period}, sin agregación entre canastas.",
+        "report.acknowledged_source_failure": "La recuperación de contexto externo para {provider} falló ({diagnostic_code}) y fue aceptada por el analista para continuar con la evidencia disponible.",
     },
 }
 
@@ -434,31 +466,64 @@ GLOSSARY: Dict[str, Dict[str, str]] = {
         "staple foods": "staple foods",
         "fuel prices": "fuel prices",
         "currency depreciation": "currency depreciation",
-        "livestock-to-cereal terms of trade": "livestock-to-cereal terms of trade",
     },
     "fr": {
         "food basket": "panier alimentaire",
-        "terms of trade": "termes de l'echange",
-        "lean season": "periode de soudure",
+        "terms of trade": "termes de l'échange",
+        "lean season": "période de soudure",
         "exchange rate": "taux de change",
         "price bulletin": "bulletin des prix",
         "purchasing power": "pouvoir d'achat",
-        "staple foods": "denrees alimentaires de base",
+        "staple foods": "denrées alimentaires de base",
         "fuel prices": "prix des carburants",
-        "currency depreciation": "depreciation de la monnaie",
-        "livestock-to-cereal terms of trade": "termes de l'echange betail/cereales",
+        "currency depreciation": "dépréciation de la monnaie",
     },
     "es": {
         "food basket": "canasta alimentaria",
-        "terms of trade": "terminos de intercambio",
+        "terms of trade": "términos de intercambio",
         "lean season": "temporada de escasez",
         "exchange rate": "tipo de cambio",
-        "price bulletin": "boletin de precios",
+        "price bulletin": "boletín de precios",
         "purchasing power": "poder adquisitivo",
-        "staple foods": "alimentos basicos",
+        "staple foods": "alimentos básicos",
         "fuel prices": "precios de los combustibles",
-        "currency depreciation": "depreciacion de la moneda",
-        "livestock-to-cereal terms of trade": "terminos de intercambio ganado/cereales",
+        "currency depreciation": "depreciación de la moneda",
+    },
+}
+
+_AXIS_UNIT_TRANSLATIONS: Dict[str, Dict[str, str]] = {
+    "en": {
+        "litre": "Litre",
+        "liter": "Litre",
+        "l": "L",
+        "day": "day",
+        "head": "Head",
+        "piece": "piece",
+        "gallon": "Gallon",
+        "unit": "unit",
+        "kg": "KG",
+    },
+    "fr": {
+        "litre": "litre",
+        "liter": "litre",
+        "l": "L",
+        "day": "jour",
+        "head": "tête",
+        "piece": "pièce",
+        "gallon": "gallon",
+        "unit": "unité",
+        "kg": "kg",
+    },
+    "es": {
+        "litre": "litro",
+        "liter": "litro",
+        "l": "L",
+        "day": "día",
+        "head": "cabeza",
+        "piece": "unidad",
+        "gallon": "galón",
+        "unit": "unidad",
+        "kg": "kg",
     },
 }
 
@@ -530,13 +595,13 @@ def locale_instruction(language: Optional[str]) -> str:
     lang = normalize_language(language or "en")
     if lang == "fr":
         return (
-            "Use French locale formatting: decimal comma, space for thousands, a space before %, "
-            "and month names in French (for example: 2 307,0 CDF; 1,5 %; mai 2026)."
+            "Utilisez le formatage français : virgule décimale, espace pour les milliers, "
+            "espace avant %, et noms de mois en français (par exemple : 2 307,0 CDF ; 1,5 % ; mai 2026)."
         )
     if lang == "es":
         return (
-            "Use Spanish locale formatting: decimal comma, period for thousands, a space before %, "
-            "and month names in Spanish (for example: 2.307,0 CDF; 1,5 %; mayo 2026)."
+            "Utilice el formato español: coma decimal, punto para los miles, espacio antes de %, "
+            "y nombres de meses en español (por ejemplo: 2.307,0 CDF; 1,5 %; mayo 2026)."
         )
     return (
         "Use English locale formatting: decimal point, comma for thousands, no space before %, "
@@ -660,17 +725,20 @@ def localize_axis_label(axis_label: Any, language: Optional[str] = "en") -> str:
     text = str(axis_label or "").strip()
     if not text:
         return text
+    lang = normalize_language(language or "en")
     if text == "Index (first month = 100)":
-        return t(language, "chart.axis.index_first_month")
+        return t(lang, "chart.axis.index_first_month")
     m = re.match(r"^kg of (.+) per day's wage$", text, flags=re.IGNORECASE)
     if m:
-        return t(language, "chart.axis.kg_per_wage", staple=m.group(1))
-    m = re.match(r"^([A-Z]{3})/Litre$", text)
+        return t(lang, "chart.axis.kg_per_wage", staple=m.group(1))
+    m = re.match(r"^([A-Z]{3})/(.+)$", text)
     if m:
-        return t(language, "chart.axis.fuel", currency=m.group(1))
-    m = re.match(r"^([A-Z]{3})/day$", text, flags=re.IGNORECASE)
-    if m:
-        return t(language, "chart.axis.day", currency=m.group(1))
+        currency, raw_unit = m.group(1), m.group(2).strip()
+        unit_key = raw_unit.lower()
+        translated = _AXIS_UNIT_TRANSLATIONS.get(lang, {}).get(unit_key)
+        if translated is not None:
+            return t(lang, "chart.axis.unit", currency=currency, unit=translated)
+        return t(lang, "chart.axis.unit", currency=currency, unit=raw_unit)
     return text
 
 
@@ -692,13 +760,74 @@ def _restore(text: str, protected: List[str]) -> str:
     return out
 
 
+def _reformat_number_preserving_precision(raw_num: str, lang: str) -> Optional[str]:
+    """Reformat decimal & thousands separators for `fr`/`es` WITHOUT rounding or changing digit count."""
+    cleaned = _clean_spaces(raw_num).strip()
+    if not cleaned:
+        return None
+    sign = ""
+    if cleaned[0] in "+-":
+        sign = cleaned[0]
+        cleaned = cleaned[1:].strip()
+    compact = cleaned.replace(" ", "")
+    if not compact:
+        return None
+
+    int_part = ""
+    frac_part = ""
+    if "," in compact and "." in compact:
+        if compact.rfind(",") > compact.rfind("."):
+            # European 1.234,56
+            int_part, frac_part = compact.rsplit(",", 1)
+            int_part = int_part.replace(".", "")
+        else:
+            # English 1,234.56
+            int_part, frac_part = compact.rsplit(".", 1)
+            int_part = int_part.replace(",", "")
+    elif "," in compact:
+        parts = compact.split(",")
+        if len(parts) > 1 and all(p.isdigit() for p in parts) and all(len(p) == 3 for p in parts[1:]):
+            int_part = "".join(parts)
+        elif len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+            int_part, frac_part = parts[0], parts[1]
+        else:
+            return None
+    elif "." in compact:
+        parts = compact.split(".")
+        if len(parts) > 2 and all(p.isdigit() for p in parts) and all(len(p) == 3 for p in parts[1:]):
+            int_part = "".join(parts)
+        elif len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+            int_part, frac_part = parts[0], parts[1]
+        else:
+            return None
+    else:
+        if not compact.isdigit():
+            return None
+        int_part = compact
+
+    if not int_part.isdigit() or (frac_part and not frac_part.isdigit()):
+        return None
+
+    thousands_sep = " " if lang == "fr" else "."
+    if len(int_part) >= 4:
+        rev_groups = [int_part[max(i - 3, 0) : i] for i in range(len(int_part), 0, -3)]
+        grouped_int = thousands_sep.join(reversed(rev_groups))
+    else:
+        grouped_int = int_part
+
+    if frac_part:
+        return f"{sign}{grouped_int},{frac_part}"
+    return f"{sign}{grouped_int}"
+
+
 def normalize_generated_text(
     text: Any,
     language: Optional[str] = "en",
     *,
     reference_titles: Optional[Iterable[str]] = None,
+    protected_phrases: Optional[Iterable[str]] = None,
 ) -> Tuple[str, List[str]]:
-    """Normalize obvious generated numeric tokens without touching protected references."""
+    """Normalize decimal/thousands separators for `fr`/`es` WITHOUT rounding or mutating protected phrases."""
     lang = normalize_language(language or "en")
     value = str(text or "")
     if lang == "en" or not value:
@@ -716,17 +845,25 @@ def normalize_generated_text(
             r"\b(?:19|20)\d{2}\b",
         ]
         work = _shield(value, patterns, protected)
-        for title in reference_titles or []:
-            title_text = str(title or "").strip()
-            if title_text and title_text in work:
-                protected.append(title_text)
-                work = work.replace(title_text, f"@@MM_PROTECTED_{len(protected) - 1}@@")
+        all_protected = sorted(
+            {
+                str(item).strip()
+                for item in (*(reference_titles or ()), *(protected_phrases or ()))
+                if str(item or "").strip()
+            },
+            key=len,
+            reverse=True,
+        )
+        for phrase in all_protected:
+            if phrase in work:
+                protected.append(phrase)
+                work = work.replace(phrase, f"@@MM_PROTECTED_{len(protected) - 1}@@")
 
         def pct_repl(match: re.Match[str]) -> str:
-            parsed = _to_decimal(match.group("number"))
-            if parsed is None:
+            reformatted = _reformat_number_preserving_precision(match.group("number"), lang)
+            if reformatted is None:
                 return match.group(0)
-            protected.append(format_percent_value(parsed, lang, include_arrow=False))
+            protected.append(f"{reformatted} %")
             return f"@@MM_PROTECTED_{len(protected) - 1}@@"
 
         work = re.sub(
@@ -736,11 +873,11 @@ def normalize_generated_text(
         )
 
         def currency_repl(match: re.Match[str]) -> str:
-            parsed = _to_decimal(match.group("number"))
+            reformatted = _reformat_number_preserving_precision(match.group("number"), lang)
             code = match.group("code")
-            if parsed is None:
+            if reformatted is None:
                 return match.group(0)
-            protected.append(format_currency_value(parsed, code, lang, decimals=1))
+            protected.append(f"{reformatted} {code}")
             return f"@@MM_PROTECTED_{len(protected) - 1}@@"
 
         work = re.sub(
@@ -750,20 +887,10 @@ def normalize_generated_text(
         )
 
         def decimal_repl(match: re.Match[str]) -> str:
-            raw_num = match.group("number")
-            parsed = _to_decimal(raw_num)
-            if parsed is None:
+            reformatted = _reformat_number_preserving_precision(match.group("number"), lang)
+            if reformatted is None:
                 return match.group(0)
-            has_fraction = (
-                parsed != parsed.to_integral_value()
-                or ("." in raw_num and "," in raw_num)
-                or (
-                    ("," in raw_num or "." in raw_num)
-                    and len(re.split(r"[.,]", raw_num)[-1]) != 3
-                )
-            )
-            decimals = 1 if has_fraction else 0
-            return format_decimal_value(parsed, lang, decimals=decimals)
+            return reformatted
 
         work = re.sub(
             r"(?<![\w@.,])(?P<number>[+-]?(?:\d{1,3}(?:[,.]\d{3})+(?:[,.]\d+)?|\d+[,.]\d+))(?![\w@.,])",

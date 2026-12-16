@@ -28,6 +28,7 @@ from app.services.market_monitor.basket_calculation import (
     calculate_basket_series,
     canonicalize_run_regions,
     missing_required_commodity_ids,
+    normalize_frame_commodity_units,
     resolve_spec_regions,
     target_coverage_gaps,
 )
@@ -38,6 +39,7 @@ from app.services.market_monitor.features import (
 )
 from app.services.market_monitor.catalog_service import (
     current_month_start_utc,
+    extract_catalog_unit_maps,
     infer_commodity_category,
     load_validated_country_catalog,
     price_rows_to_report_frame,
@@ -182,15 +184,23 @@ def select_single_report_currency(
         chosen_name = default_name if chosen_code == default_code else chosen_code
         return df, chosen_code, chosen_name, []
 
-    labels = df["Currency"].fillna("").astype(str)
+    labels = df["Currency"].fillna("").astype(str).str.strip()
     codes = (
-        df["Currency Code"].fillna("").astype(str)
+        df["Currency Code"].fillna("").astype(str).str.strip().str.upper()
         if "Currency Code" in df.columns
-        else labels
+        else pd.Series("", index=df.index, dtype=str)
     )
-    distinct_labels = sorted({lbl for lbl in labels if lbl.strip()})
-    if len(distinct_labels) <= 1:
-        selected_label = distinct_labels[0] if distinct_labels else None
+    # Group by canonical Currency Code when present so e.g. "USD" and "US Dollar"
+    # sharing Currency Code="USD" are never split as separate currencies (MB-1.1).
+    canonical_keys = codes.where(codes != "", labels.str.casefold())
+    distinct_keys = sorted({k for k in canonical_keys if k})
+    if len(distinct_keys) <= 1:
+        selected_key = distinct_keys[0] if distinct_keys else None
+        selected_label = (
+            str(labels[canonical_keys == selected_key].iloc[0])
+            if selected_key is not None and bool((canonical_keys == selected_key).any())
+            else None
+        )
         resolved_code = _resolve_code_from_subset(
             df, selected_label, explicit_code=explicit_code, default_code=default_code
         )
@@ -204,20 +214,29 @@ def select_single_report_currency(
     if default_name:
         preferences.append(default_name)
 
-    selected_label: str | None = None
+    selected_key: str | None = None
     for pref in preferences:
         if not pref:
             continue
         mask = (codes.str.lower() == pref.lower()) | (labels.str.lower() == pref.lower())
         if bool(mask.any()):
-            selected_label = str(labels[mask].iloc[0])
+            selected_key = str(canonical_keys[mask].iloc[0])
             break
-    if selected_label is None:
-        non_blank = labels[labels.str.strip() != ""]
-        selected_label = str(non_blank.value_counts().idxmax())
+    if selected_key is None:
+        non_blank = canonical_keys[canonical_keys != ""]
+        selected_key = str(non_blank.value_counts().idxmax())
 
-    excluded = sorted(set(distinct_labels) - {selected_label})
-    filtered = df[labels == selected_label].copy()
+    filtered = df[canonical_keys == selected_key].copy()
+    selected_label = str(labels[canonical_keys == selected_key].iloc[0]) if not filtered.empty else None
+    excluded_labels: list[str] = []
+    for other_key in distinct_keys:
+        if other_key == selected_key:
+            continue
+        other_mask = canonical_keys == other_key
+        other_display = str(labels[other_mask].iloc[0] or other_key)
+        if other_display not in excluded_labels:
+            excluded_labels.append(other_display)
+    excluded = sorted(excluded_labels)
     resolved_code = _resolve_code_from_subset(
         filtered,
         selected_label,
@@ -332,7 +351,7 @@ def fuel_transport_kind(name: Any) -> str | None:
         return None
     if "diesel" in text:
         return "diesel"
-    if "petrol" in text or "gasoline" in text or "super petrol" in text or "parallel" in text:
+    if "petrol" in text or "gasoline" in text or "super petrol" in text or "benzine" in text:
         return "petrol_gasoline"
     return None
 
@@ -359,6 +378,12 @@ def labour_wage_kind(name: Any, unit: Any = None) -> str | None:
     text = str(name or "").strip().lower()
     ukey = _unit_key(unit)
     if not text.startswith("wage (") or ukey not in {"day", ""}:
+        return None
+    # MB-4.5: exclude outdated statutory / minimum / monthly / garment salary series.
+    if any(
+        bad in text
+        for bad in ("minimum", "statutory", "monthly", "salary", "garment", "formal sector")
+    ):
         return None
     if "non-qualified" in text or "non qualified" in text or "casual" in text or "unskilled" in text:
         return "casual_unskilled"
@@ -494,13 +519,16 @@ def assess_fx_usability(
         bool(usability["near_static"]) and bool(usability["price_scale_inconsistent"])
     )
     usability["official_usable"] = official_usable
-    if official_usable:
-        usability["selected_series"] = "official"
-    elif unofficial_present:
+    # MB-4.2 (WFP Exchange Rate Monitoring Guidance 2019): prioritize active
+    # parallel / unofficial market rates over official pegs whenever both exist.
+    if unofficial_present:
         usability["selected_series"] = "unofficial"
-        usability["omitted_reason"] = (
-            "near-static official rate inconsistent with local price scale"
-        )
+        if not official_usable:
+            usability["omitted_reason"] = (
+                "near-static official rate inconsistent with local price scale"
+            )
+    elif official_usable:
+        usability["selected_series"] = "official"
     else:
         usability["selected_series"] = None
         usability["omitted_reason"] = (
@@ -528,14 +556,48 @@ def monthly_fx_series_from_databridges(
     df = pd.DataFrame(
         [{"Date": pd.Timestamp(r.date), "Value": float(r.value)} for r in matching]
     )
+    df = df[np.isfinite(df["Value"]) & (df["Value"] > 0.0)]
+    if df.empty:
+        return None, [m.strftime("%Y-%m") for m in full_date_index]
     df["Month"] = df["Date"].dt.to_period("M").dt.to_timestamp()
     monthly = df.groupby("Month")["Value"].mean().reindex(full_date_index)
     missing = [
         m.strftime("%Y-%m") for m in full_date_index if pd.isna(monthly.loc[m])
     ]
-    if missing:
+    # MB-4.2: relax completeness from strict 13/13 to target month + M-1
+    # (YoY computed opportunistically when M-12 is present).
+    target_month = pd.Timestamp(full_date_index[-1])
+    prev_month = target_month - pd.DateOffset(months=1)
+    if pd.isna(monthly.get(target_month, np.nan)) or pd.isna(monthly.get(prev_month, np.nan)):
         return None, missing
-    return monthly.astype(float).round(6), []
+    return monthly.astype(float).round(6), missing
+
+
+def monthly_fx_series_from_fallback(
+    fallback_fx: HistoricalFxFetchDTO,
+    *,
+    full_date_index: pd.DatetimeIndex,
+    report_end: date,
+) -> tuple[pd.Series | None, date | None]:
+    """Aggregate TradingEconomics closes into monthly means requiring target + M-1."""
+    if not fallback_fx.available or not fallback_fx.rows:
+        return None, None
+    valid_rows = [
+        {"Date": pd.Timestamp(r.date), "Close": float(r.close)}
+        for r in fallback_fx.rows
+        if r.date <= report_end and np.isfinite(float(r.close)) and float(r.close) > 0.0
+    ]
+    if not valid_rows:
+        return None, None
+    df_te = pd.DataFrame(valid_rows).sort_values("Date")
+    latest_obs_date = pd.Timestamp(df_te["Date"].iloc[-1]).date()
+    df_te["Month"] = df_te["Date"].dt.to_period("M").dt.to_timestamp()
+    monthly = df_te.groupby("Month")["Close"].mean().reindex(full_date_index)
+    target_month = pd.Timestamp(full_date_index[-1])
+    prev_month = target_month - pd.DateOffset(months=1)
+    if pd.isna(monthly.get(target_month, np.nan)) or pd.isna(monthly.get(prev_month, np.nan)):
+        return None, latest_obs_date
+    return monthly.astype(float).round(6), latest_obs_date
 
 
 def _has_consecutive_monthly_pair(
@@ -545,8 +607,10 @@ def _has_consecutive_monthly_pair(
     full_date_index: pd.DatetimeIndex,
     target_ts: pd.Timestamp,
 ) -> bool:
+    """MB-4.1: require consecutive monthly observations ending in target month or M-1."""
     if df.empty:
         return False
+    min_allowed_latest = target_ts - pd.DateOffset(months=1)
     working = df.copy()
     working["Month"] = working["Price Date"].dt.to_period("M").dt.to_timestamp()
     monthly = working.groupby(["Month", group_col], dropna=True)["Price"].mean().reset_index()
@@ -560,6 +624,8 @@ def _has_consecutive_monthly_pair(
         if valid.empty:
             continue
         latest = pd.Timestamp(valid.index[-1])
+        if latest < min_allowed_latest:
+            continue
         prev = latest - pd.DateOffset(months=1)
         if pd.notna(series.get(prev, np.nan)):
             return True
@@ -744,11 +810,14 @@ def validate_scope(
             commodity_ids=resolved_commodity_ids,
         )
     ]
+    unit_conversions, unit_names_by_id = extract_catalog_unit_maps(catalog)
+    scope_limitations: list[str] = []
     df = price_rows_to_report_frame(
         cached_report_rows,
         canonical_country=canonical_country,
         iso3=iso3,
         name_by_id=name_by_id,
+        price_type_mode="retail_only",
     )
     df, resolved_currency_code, resolved_currency_name, excluded_currencies = (
         select_single_report_currency(
@@ -759,13 +828,18 @@ def validate_scope(
             catalog_currency_name=catalog.currency_name,
         )
     )
+    all_excluded_currencies: list[str] = list(excluded_currencies)
     if excluded_currencies:
-        msg = (
-            f"Cached prices for {canonical_country} are quoted in multiple currencies; "
-            f"bulletin uses {resolved_currency_code} and excludes {excluded_currencies}."
+        msg = t(
+            resolved_language,
+            "limitation.multiple_currencies_excluded",
+            country=canonical_country,
+            currency=resolved_currency_code,
+            excluded=", ".join(excluded_currencies),
         )
         issues.append(Issue(code="multiple_currencies_excluded", message=msg, field="currency_code"))
         warning_texts.append(msg)
+        scope_limitations.append(msg)
 
     requirements, commodity_specs = _build_price_requirements(
         resolved_commodity_ids=resolved_commodity_ids,
@@ -807,6 +881,8 @@ def validate_scope(
                     months=list(full_date_index),
                     run_regions=normalized_regions,
                     available_regions=available_regions,
+                    unit_conversions=unit_conversions,
+                    unit_names_by_id=unit_names_by_id,
                 ),
             ]
         )
@@ -851,8 +927,9 @@ def validate_scope(
             canonical_country=canonical_country,
             iso3=iso3,
             name_by_id=name_by_id,
+            price_type_mode="retail_only",
         )
-        df, resolved_currency_code, resolved_currency_name, excluded_currencies = (
+        df, resolved_currency_code, resolved_currency_name, post_excluded = (
             select_single_report_currency(
                 df,
                 requested_code=command.currency_code,
@@ -861,6 +938,21 @@ def validate_scope(
                 catalog_currency_name=catalog.currency_name,
             )
         )
+        for cur in post_excluded:
+            if cur not in all_excluded_currencies:
+                all_excluded_currencies.append(cur)
+        if post_excluded:
+            msg = t(
+                resolved_language,
+                "limitation.multiple_currencies_excluded",
+                country=canonical_country,
+                currency=resolved_currency_code,
+                excluded=", ".join(sorted(all_excluded_currencies)),
+            )
+            issues.append(Issue(code="multiple_currencies_excluded", message=msg, field="currency_code"))
+            warning_texts.append(msg)
+            scope_limitations.append(msg)
+        excluded_currencies = sorted(all_excluded_currencies)
         statuses = _detect_price_gaps(
             df,
             commodity_specs=commodity_specs,
@@ -881,6 +973,8 @@ def validate_scope(
         full_date_index=full_date_index,
         run_regions=normalized_regions,
         available_regions=available_regions,
+        unit_conversions=unit_conversions,
+        unit_names_by_id=unit_names_by_id,
     )
     coverage_gaps = target_coverage_gaps(
         basket_specs, basket_calc, target_date=target_ts
@@ -928,12 +1022,23 @@ def validate_scope(
             issues.append(Issue(code="trailing_window_price_gap", message=soft_msg))
 
     # Build national frame with FoodBasket alias for FX usability price-scale diagnostics
+    preferred_units: dict[int, tuple[int | None, str]] = {}
+    for spec in basket_specs:
+        for item in spec.items:
+            if item.unit_id is not None or item.unit_name:
+                preferred_units.setdefault(item.commodity_id, (item.unit_id, item.unit_name))
+    unit_clean_df = normalize_frame_commodity_units(
+        df,
+        preferred_unit_by_id=preferred_units,
+        unit_conversions=unit_conversions,
+        unit_names_by_id=unit_names_by_id,
+    )
     national_pivot = (
-        df.assign(Month=df["Price Date"].dt.to_period("M").dt.to_timestamp())
+        unit_clean_df.assign(Month=unit_clean_df["Price Date"].dt.to_period("M").dt.to_timestamp())
         .pivot_table(index="Month", columns="Commodity", values="Price", aggfunc="mean")
         .reindex(full_date_index)
         .round(2)
-        if not df.empty
+        if not unit_clean_df.empty
         else pd.DataFrame(index=full_date_index)
     )
     national_pivot, _ = apply_primary_food_basket_aliases(
@@ -1063,7 +1168,7 @@ def validate_scope(
         )
 
     deduped_warnings = tuple(_dedupe_preserve_order(warning_texts))
-    deduped_limitations = tuple(_dedupe_preserve_order(limitations))
+    deduped_limitations = tuple(_dedupe_preserve_order([*scope_limitations, *limitations]))
     deduped_issues = _dedupe_issues(issues)
 
     preview = ScopeValidationPreview(
@@ -1111,6 +1216,8 @@ def validate_scope(
         primary_basket=primary_basket,
         secondary_basket=secondary_basket if secondary_preview is not None else None,
         commodity_catalog=tuple(catalog_commodities),
+        unit_conversions=unit_conversions,
+        unit_names_by_id=unit_names_by_id,
         report_window_start=report_start_ts.date(),
         report_window_end=report_end_ts.date(),
         history_window_start=history_start_ts.date(),
@@ -1202,7 +1309,11 @@ def _evaluate_optional_modules(
             )
         )
     elif not _module_env_enabled(environ, "MARKET_MONITOR_FX_ENABLED"):
-        lim = "Exchange Rate module omitted: MARKET_MONITOR_FX_ENABLED is disabled."
+        lim = t(
+            language,
+            "limitation.module_disabled",
+            module_title=t(language, "module.exchange_rate"),
+        )
         limitations.append(lim)
         evaluations.append(
             ModuleEligibilityPreview(
@@ -1267,10 +1378,19 @@ def _evaluate_optional_modules(
                     budget_deadline=budget_deadline,
                 )
             )
-            if fallback_fx.available and any(
-                r.date <= report_end for r in fallback_fx.rows
-            ):
-                selected_fx_source = "TradingEconomics fallback"
+            te_monthly, _ = monthly_fx_series_from_fallback(
+                fallback_fx,
+                full_date_index=full_date_index,
+                report_end=report_end,
+            )
+            if te_monthly is not None:
+                te_usability = assess_fx_usability(
+                    official_series=te_monthly,
+                    unofficial_series=None,
+                    national_price_frame=national_price_frame,
+                )
+                if te_usability.get("selected_series") == "official":
+                    selected_fx_source = "TradingEconomics fallback"
 
         if selected_fx_source is not None:
             evaluations.append(
@@ -1348,12 +1468,24 @@ def _evaluate_optional_modules(
             )
         ]
 
-    mod_df = filter_frame_to_report_currency(
+    mod_df_retail = filter_frame_to_report_currency(
         price_rows_to_report_frame(
             module_report_rows,
             canonical_country=canonical_country,
             iso3=iso3,
             name_by_id=name_by_id,
+            price_type_mode="retail_only",
+        ),
+        currency_code=currency_code,
+        currency_name=currency_name,
+    )
+    mod_df_labour = filter_frame_to_report_currency(
+        price_rows_to_report_frame(
+            module_report_rows,
+            canonical_country=canonical_country,
+            iso3=iso3,
+            name_by_id=name_by_id,
+            price_type_mode="retail_or_blank",
         ),
         currency_code=currency_code,
         currency_name=currency_name,
@@ -1375,6 +1507,7 @@ def _evaluate_optional_modules(
         ),
     ):
         typed_mod: OptionalModuleId = module_id  # type: ignore[assignment]
+        mod_df = mod_df_labour if typed_mod == "labour_market" else mod_df_retail
         if typed_mod not in requested_set:
             evaluations.append(
                 ModuleEligibilityPreview(
@@ -1385,7 +1518,11 @@ def _evaluate_optional_modules(
             )
             continue
         if not _module_env_enabled(environ, env_key):
-            lim = f"{typed_mod} module omitted: {env_key} is disabled."
+            lim = t(
+                language,
+                "limitation.module_disabled",
+                module_title=t(language, f"module.{typed_mod}"),
+            )
             limitations.append(lim)
             evaluations.append(
                 ModuleEligibilityPreview(

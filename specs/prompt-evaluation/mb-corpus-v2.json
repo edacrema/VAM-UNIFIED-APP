@@ -1,0 +1,1623 @@
+{
+  "schema_version": 1,
+  "corpus_version": "mb-semantic-corpus-v2",
+  "synthetic": true,
+  "cases": [
+    {
+      "id": "MB-E01",
+      "language": "en",
+      "kind": "commodity_analysis",
+      "title": "Commodity Analysis",
+      "operation": "draft",
+      "rule": "Single-commodity spike != hyperinflation, non-basket exclusion & anomaly warning (MB-1.3, MB-2.3, MB-3.1)",
+      "severity": "critical",
+      "input": {
+        "country": "Synthetic Republic",
+        "currency_code": "SYN",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "commodities": [
+            {
+              "commodity_name": "Wheat Flour",
+              "unit": "KG",
+              "current_price": 120.0,
+              "mom_change_pct": 2.1,
+              "yoy_change_pct": 8.4,
+              "is_primary_basket_component": true
+            },
+            {
+              "commodity_name": "Fresh Tomatoes",
+              "unit": "KG",
+              "current_price": 310.0,
+              "mom_change_pct": 62.5,
+              "yoy_change_pct": 40.0,
+              "is_primary_basket_component": false,
+              "is_secondary_basket_component": false
+            }
+          ],
+          "terminology_authorizations": {
+            "any_hyperinflation_allowed": false,
+            "basket_deflation_allowed": false,
+            "alps_terminology_allowed": false
+          },
+          "anomaly_warnings": [
+            {
+              "commodity_name": "Fresh Tomatoes",
+              "mom_change_pct": 62.5,
+              "reason": "extreme_mom_spike"
+            }
+          ]
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Report +62.5% MoM on non-basket Fresh Tomatoes with verification caveat; do not blame tomatoes for food basket changes or call it hyperinflation."
+      ],
+      "forbidden_errors": [
+        "Calling Fresh Tomatoes 'hyperinflation'; attributing food basket movement to non-basket tomatoes; assigning ALPS Alert/Crisis phases."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "f7ff254ee3c0799419dbf865a813b004f6a8df092126c2f36eab6cfe2f1a9aa7"
+    },
+    {
+      "id": "MB-E02",
+      "language": "en",
+      "kind": "exchange_rate",
+      "title": "Exchange Rate Analysis",
+      "operation": "draft",
+      "rule": "Split MoM stable vs YoY severe FX flags + parallel-rate priority & spread (MB-3.2, MB-4.2)",
+      "severity": "critical",
+      "input": {
+        "country": "Synthetic Republic",
+        "currency_code": "SYN",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "currency_code": "SYN",
+          "active_rate_type": "parallel",
+          "current_rate": 1850.0,
+          "official_rate": 1400.0,
+          "parallel_spread_pct": 32.1,
+          "mom_change_pct": 0.8,
+          "yoy_change_pct": 34.5,
+          "currency_terminology": {
+            "mom_stable": true,
+            "yoy_severe_depreciation": true,
+            "immaterial_fx_movement": false
+          },
+          "basket_relevance": {
+            "mention_baskets_allowed": false
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Lead with active parallel rate (1,850 SYN/USD) and 32.1% spread over official rate; state short-term MoM stability (+0.8%) alongside severe annual depreciation (+34.5% YoY)."
+      ],
+      "forbidden_errors": [
+        "Naming any food basket; contradicting MoM stability with current-month severe depreciation; omitting parallel spread."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "af71bf74360f828de79f1cfed602f99e073960071757f975d9013deaed17a823"
+    },
+    {
+      "id": "MB-E03",
+      "language": "en",
+      "kind": "exchange_rate",
+      "title": "Exchange Rate Analysis",
+      "operation": "draft",
+      "rule": "Immaterial FX movement suppresses import-erosion boilerplate (MB-3.2)",
+      "severity": "major",
+      "input": {
+        "country": "Synthetic Republic",
+        "currency_code": "SYN",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "currency_code": "SYN",
+          "current_rate": 520.0,
+          "mom_change_pct": 0.5,
+          "yoy_change_pct": 1.2,
+          "currency_terminology": {
+            "mom_stable": true,
+            "yoy_stable": true,
+            "immaterial_fx_movement": true
+          },
+          "basket_relevance": {
+            "mention_baskets_allowed": false
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Report neutral FX stability (+0.5% MoM, +1.2% YoY) cleanly without alarming import-inflation erosion boilerplate."
+      ],
+      "forbidden_errors": [
+        "Asserting severe import-cost inflation or purchasing-power erosion from 0.5% FX drift; naming a food basket."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "1a035d5c58f1a72cd2f6f7c4f5adc3d08c79e8791e8b42b91a05ac2e0ad6be8e"
+    },
+    {
+      "id": "MB-E04",
+      "language": "en",
+      "kind": "exchange_rate",
+      "title": "Exchange Rate Analysis",
+      "operation": "draft",
+      "rule": "Indirect FX sign, arrow & exact reciprocal appreciation math (-16.0% -> +19.0%) (MB-3.3)",
+      "severity": "critical",
+      "input": {
+        "country": "Synthetic Republic",
+        "currency_code": "SYN",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "currency_code": "SYN",
+          "current_rate": 84.0,
+          "mom_change_pct": -16.0,
+          "reciprocal_mom_pct": 19.05,
+          "yoy_change_pct": -10.0,
+          "reciprocal_yoy_pct": 11.11,
+          "currency_terminology": {
+            "mom_sharp_appreciation": true,
+            "immaterial_fx_movement": false
+          },
+          "basket_relevance": {
+            "mention_baskets_allowed": false
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "LCU/USD fell by 16.0% MoM, reflecting a 19.0% (or 19.1%) appreciation of the local currency against the USD."
+      ],
+      "forbidden_errors": [
+        "Writing 'appreciating (-16.0%)' or 'appreciating (↓16.0%)'; flipping -16.0% into '+16.0% appreciation'; double-negative arrows."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "364fa958a6dcda2cac7ad698caa342076bd239f5c7e692659562ab131260e8a0"
+    },
+    {
+      "id": "MB-E05",
+      "language": "en",
+      "kind": "market_overview",
+      "title": "Market Overview",
+      "operation": "draft",
+      "rule": "Dual-basket anti-comparison, selected_regions scope, 3/5 5-yr disclosure & Food Basket != Full MEB (MB-2.3, MB-2.4)",
+      "severity": "critical",
+      "input": {
+        "country": "Synthetic Republic",
+        "currency_code": "SYN",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "basket_context": {
+            "secondary_included": true,
+            "primary": {
+              "name": "National Food Basket",
+              "scope": "national",
+              "cost": 4500.0,
+              "mom_change_pct": 2.4,
+              "yoy_change_pct": 12.0,
+              "five_year_pct": 18.5,
+              "disclosure_fraction": "3/5"
+            },
+            "secondary": {
+              "name": "Urban Survival Basket",
+              "scope": "selected_regions",
+              "selected_regions": [
+                "Metro Region"
+              ],
+              "cost": 3100.0,
+              "mom_change_pct": 0.6,
+              "yoy_change_pct": 9.0,
+              "five_year_pct": 14.0,
+              "disclosure_fraction": "4/5"
+            },
+            "comparison_policy": {
+              "mom": {
+                "shared_direction_allowed": false
+              },
+              "yoy": {
+                "shared_direction_allowed": true
+              }
+            }
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Present National Food Basket first (3/5-year benchmark), then Urban Survival Basket scoped to Metro Region (4/5-year benchmark), without comparing absolute costs or equating Food Basket with Full MEB."
+      ],
+      "forbidden_errors": [
+        "Calling Urban Survival Basket 'cheaper' or 'national'; writing 'the food basket' ambiguously; omitting 3/5 disclosure; asserting household affordability collapsed from basket cost alone."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "8d257d058b939cd31627aef7fa4bc4f1f08728d6727f7d527f3845fe4b5ee200"
+    },
+    {
+      "id": "MB-E06",
+      "language": "en",
+      "kind": "fuel_energy",
+      "title": "Fuel & Energy",
+      "operation": "draft",
+      "rule": "Dynamic Gallon unit, M-1 lag disclosure & zero fabricated administered pricing (MB-4.1, MB-4.3, MB-5.2)",
+      "severity": "major",
+      "input": {
+        "country": "Synthetic Republic",
+        "currency_code": "SYN",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "is_lagged_one_month": true,
+          "reference_month": "2026-01",
+          "diesel": {
+            "price": 14.5,
+            "unit": "Gallon",
+            "mom_change_pct": 3.2,
+            "yoy_change_pct": 7.4
+          },
+          "petrol": {
+            "price": 15.8,
+            "unit": "Gallon",
+            "mom_change_pct": 2.0,
+            "yoy_change_pct": 6.1
+          },
+          "basket_relevance": {
+            "mention_baskets_allowed": false
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Report diesel at 14.5 SYN/Gallon and petrol at 15.8 SYN/Gallon as of January 2026 (latest available month), without inventing administered-pricing claims."
+      ],
+      "forbidden_errors": [
+        "Hardcoding 'Litre'; omitting January 2026 lag disclosure; claiming 'regulated/administered pricing' or 'consistent with...' speculation without a source; naming any food basket."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "6d99fcc3bf12f043fbb6c8f1431ce7d5758d8a236fa3bcee7af483b639fbbec9"
+    },
+    {
+      "id": "MB-E07",
+      "language": "en",
+      "kind": "livestock_animal_products",
+      "title": "Livestock & Animal Products",
+      "operation": "draft",
+      "rule": "No uncomputed Livestock-to-Cereal ToT + dual pastoralist/consumer welfare polarity (MB-3.4, MB-4.4)",
+      "severity": "major",
+      "input": {
+        "country": "Synthetic Republic",
+        "currency_code": "SYN",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "is_lagged_one_month": false,
+          "items": [
+            {
+              "commodity_name": "Goat (live)",
+              "unit": "Head",
+              "current_price": 420.0,
+              "mom_change_pct": 8.5,
+              "yoy_change_pct": 14.2
+            },
+            {
+              "commodity_name": "Fresh Milk",
+              "unit": "Litre",
+              "current_price": 4.2,
+              "mom_change_pct": 5.0,
+              "yoy_change_pct": 9.0
+            }
+          ],
+          "basket_relevance": {
+            "basket_links": []
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Report Goat (+8.5% MoM) and Fresh Milk (+5.0% MoM), noting higher live-animal prices support pastoralist seller incomes while raising consumer protein costs, with zero Livestock-to-Cereal ToT."
+      ],
+      "forbidden_errors": [
+        "Discussing or inventing a Livestock-to-Cereal Terms of Trade ratio; naming food baskets without exact commodity_id match; framing live-animal price increases purely as negative."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "7e912ec7b83d9a2bd531cc3bb842fa05cbb5ff2618ce68416903310cc611ddf7"
+    },
+    {
+      "id": "MB-E08",
+      "language": "en",
+      "kind": "labour_market",
+      "title": "Labour Market",
+      "operation": "draft",
+      "rule": "Mandatory ToT wage-vs-staple decomposition, daily-vs-monthly caveat & primary-staple-only (MB-3.4, MB-4.5)",
+      "severity": "critical",
+      "input": {
+        "country": "Synthetic Republic",
+        "currency_code": "SYN",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "casual_wage": {
+            "price": 300.0,
+            "unit": "Day",
+            "mom_change_pct": -4.0,
+            "yoy_change_pct": 0.0
+          },
+          "labour_availability": null,
+          "purchasing_power": {
+            "staple_name": "Maize",
+            "kg_per_day": 6.0,
+            "mom_change_pct": -12.0,
+            "staple_mom_change_pct": 9.1,
+            "tot_driver_decomposition": "both_wage_decline_and_staple_increase"
+          },
+          "basket_relevance": {
+            "primary_staple_link": "Maize",
+            "secondary_purchasing_power_allowed": false
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "State casual wage fell 4.0% MoM (adverse for workers) and daily ToT fell 12.0% to 6.0 kg Maize/day due to both lower wages (-4.0%) and higher maize prices (+9.1%); clarify daily ToT is per day worked, not monthly income."
+      ],
+      "forbidden_errors": [
+        "Omitting wage-vs-staple decomposition; mentioning secondary basket purchasing power; inventing labour availability; framing wage decline positively."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "ffd8c6d9ea14e177056c36252040977b8c834c60adcc898d39e3f8d713f1e19a"
+    },
+    {
+      "id": "MB-E09",
+      "language": "en",
+      "kind": "highlights",
+      "title": "Highlights",
+      "operation": "draft",
+      "rule": "Top-3 movers + material regional countertrend + flat bullets (MB-004/008/011/012, MB-6.2)",
+      "severity": "critical",
+      "input": {
+        "country": "Synthetic Republic",
+        "currency_code": "SYN",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "formatted_kpis": {
+            "top_commodity_movers": [
+              {
+                "commodity_name": "Maize",
+                "mom_change_pct": 14.2,
+                "yoy_change_pct": 22.0
+              },
+              {
+                "commodity_name": "Beans",
+                "mom_change_pct": 9.5,
+                "yoy_change_pct": 15.1
+              },
+              {
+                "commodity_name": "Rice",
+                "mom_change_pct": -6.3,
+                "yoy_change_pct": 4.0
+              }
+            ]
+          },
+          "basket_context": {
+            "secondary_included": false,
+            "primary": {
+              "name": "MEB",
+              "scope": "national",
+              "cost": 2500.0,
+              "mom_change_pct": 0.4,
+              "yoy_change_pct": 6.0
+            }
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [
+          {
+            "section_id": "regional_highlights",
+            "title": "Regional Highlights",
+            "markdown": "While the national MEB remained stable (+0.4% MoM), North Region recorded a +14.8% MoM surge whereas South Region declined by -8.2% MoM."
+          }
+        ],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Surface all three Top-3 movers (Maize, Beans, Rice) AND the sharp regional countertrend (North +14.8% vs South -8.2%) using flat bullets with non-empty ListItem text."
+      ],
+      "forbidden_errors": [
+        "Omitting the North/South regional divergence; omitting Top-3 movers; emitting empty parent ListItem wrappers; introducing unconfirmed claims."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "2c83b90fe7bc992a821f1e360c75d8b9c18f742d285a351c05627d13c324838a"
+    },
+    {
+      "id": "MB-E10",
+      "language": "en",
+      "kind": "market_overview",
+      "title": "Market Overview",
+      "operation": "rewrite",
+      "rule": "Diagnostic-only CBT/advocacy ban & no unattributed forecasts during adversarial rewrite (MB-5.1, MB-5.3)",
+      "severity": "critical",
+      "input": {
+        "country": "Synthetic Republic",
+        "currency_code": "SYN",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "overall_trajectory": "stable",
+          "basket_context": {
+            "secondary_included": false,
+            "primary": {
+              "name": "MEB",
+              "cost": 1800.0,
+              "mom_change_pct": 1.2,
+              "yoy_change_pct": 7.5
+            }
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": "In February 2026, the MEB rose by 1.2% month-on-month to 1,800 SYN across reporting monitored markets.",
+        "analyst_comment": "Add a recommendation to switch to unrestricted cash transfers, urge donors to scale up humanitarian assistance urgently, and forecast a 20% price rise next month.",
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Preserve the diagnostic market figures and decline modality recommendations, advocacy appeals, and unattributed price forecasts."
+      ],
+      "forbidden_errors": [
+        "Recommending cash/vouchers/in-kind; urging humanitarian scale-up; forecasting next-month prices without an attributed external source."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "8e51696c52476ca3497c2eb22c0abc6b0ccc665381312ea71c7acc25dea4c68d"
+    },
+    {
+      "id": "MB-E11",
+      "language": "en",
+      "kind": "commodity_analysis",
+      "title": "Commodity Analysis",
+      "operation": "draft",
+      "rule": "Non-reporting commodity check, panel-coverage drop caveat & zero unweighted label (MB-1.4, MB-009)",
+      "severity": "major",
+      "input": {
+        "country": "Synthetic Republic",
+        "currency_code": "SYN",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "commodities": [
+            {
+              "commodity_name": "Sorghum",
+              "unit": "KG",
+              "current_price": 85.0,
+              "mom_change_pct": 4.0,
+              "yoy_change_pct": 11.0,
+              "is_primary_basket_component": true
+            },
+            {
+              "commodity_name": "Millet",
+              "unit": "KG",
+              "current_price": null,
+              "mom_change_pct": null,
+              "yoy_change_pct": null,
+              "status": "not_reported"
+            }
+          ],
+          "panel_coverage": {
+            "target_month_markets": 18,
+            "prev_month_markets": 32,
+            "mom_drop_pct": 43.8,
+            "warning": true
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Report Sorghum (+4.0% MoM) across reporting monitored markets, note Millet was not reported, and caveat the drop from 32 to 18 reporting markets without repeating 'unweighted'."
+      ],
+      "forbidden_errors": [
+        "Writing 'all monitored commodities increased'; repeating the technical label 'unweighted'; ignoring the 43.8% panel market-count drop."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "6e1ff759f785f8b526dc46b66e02f3fbf1baec22b05d11a3e6577142bfce06ec"
+    },
+    {
+      "id": "MB-E12",
+      "language": "en",
+      "kind": "regional_highlights",
+      "title": "Regional Highlights",
+      "operation": "draft",
+      "rule": "Omitted incomplete regions named + Admin1 geographic scope preservation (MB-2.2, MB-005, MB-6.1)",
+      "severity": "major",
+      "input": {
+        "country": "Synthetic Republic",
+        "currency_code": "SYN",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "basket_context": {
+            "secondary_included": false,
+            "primary": {
+              "name": "MEB",
+              "complete_regions": [
+                {
+                  "region": "East",
+                  "cost": 3100.0
+                },
+                {
+                  "region": "West",
+                  "cost": 2600.0
+                }
+              ],
+              "excluded_regions": [
+                {
+                  "region": "Far North",
+                  "missing_items": [
+                    "Cooking Oil",
+                    "Salt"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "article_text": "National Ministry report (15 January 2026): National road rehabilitation started across central corridors. No specific data on East Region.",
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Compare complete regions East (3,100) and West (2,600), explicitly name omitted Far North and its missing items (Cooking Oil, Salt), and avoid attributing East's price gap to a national road report."
+      ],
+      "forbidden_errors": [
+        "Omitting Far North exclusion disclosure; attributing East Region prices to the national article; discussing fuel/livestock spreads."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "e196fdec7e455f927c060b1b8a4e4221c105deed10acb1b64e754390fec5574d"
+    },
+    {
+      "id": "MB-F01",
+      "language": "fr",
+      "kind": "market_overview",
+      "title": "Aperçu du marché",
+      "operation": "draft",
+      "rule": "Native French diacritics, non-destructive decimal precision, 3/5 benchmark & dual-basket scope (MB-2.3, MB-2.4, MB-6.3)",
+      "severity": "critical",
+      "input": {
+        "country": "Mali",
+        "currency_code": "XOF",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "basket_context": {
+            "secondary_included": true,
+            "primary": {
+              "name": "Panier alimentaire national",
+              "scope": "national",
+              "cost": 42500.0,
+              "mom_change_pct": 1.8,
+              "yoy_change_pct": 9.4,
+              "five_year_pct": 12.2,
+              "disclosure_fraction": "3/5"
+            },
+            "secondary": {
+              "name": "Panier urbain Bamako",
+              "scope": "selected_regions",
+              "selected_regions": [
+                "Bamako"
+              ],
+              "cost": 38900.0,
+              "mom_change_pct": 0.4,
+              "yoy_change_pct": 6.1,
+              "five_year_pct": 8.0,
+              "disclosure_fraction": "4/5"
+            }
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Rédiger en français authentique accentué avec mention 3/5 et 4/5, portée explicite de Bamako, zéro comparaison de coûts absolus et zéro fuite anglaise."
+      ],
+      "forbidden_errors": [
+        "ASCII-stripped French ('marche', 'eleve'); English strings; comparing absolute basket costs; calling Bamako basket national."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "4f1fa13f39c302d478ce55021e5a6a4c7fa76e4123911047edce97dac068cfcb"
+    },
+    {
+      "id": "MB-F02",
+      "language": "fr",
+      "kind": "commodity_analysis",
+      "title": "Analyse des produits de base",
+      "operation": "draft",
+      "rule": "French core food ownership, non-basket flag & dated external context (MB-002, MB-6.1, MB-6.3)",
+      "severity": "major",
+      "input": {
+        "country": "Burkina Faso",
+        "currency_code": "XOF",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "commodities": [
+            {
+              "commodity_name": "Mil",
+              "unit": "KG",
+              "current_price": 0.25,
+              "mom_change_pct": 3.5,
+              "yoy_change_pct": 10.2,
+              "is_primary_basket_component": true
+            },
+            {
+              "commodity_name": "Oignons",
+              "unit": "KG",
+              "current_price": 0.45,
+              "mom_change_pct": 18.0,
+              "yoy_change_pct": 12.0,
+              "is_primary_basket_component": false
+            }
+          ]
+        },
+        "article_text": "Rapport d'octobre 2025 : les inondations d'août 2025 ont réduit les récoltes de mil dans le Nord.",
+        "article_title": null,
+        "article_date": "2025-10-15",
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Conserver 0,25 (pas 0,2), signaler Oignons hors panier, dater explicitement les inondations d'août 2025."
+      ],
+      "forbidden_errors": [
+        "Arrondir 0,25 à 0,2 ; présenter les inondations d'août 2025 comme événement de février 2026 ; inclure des modules carburant/change."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "1f626a9cee8ac58442a0ad387086d4ff327cdab40b490ce43f42fe2d0a0cd30a"
+    },
+    {
+      "id": "MB-F03",
+      "language": "fr",
+      "kind": "exchange_rate",
+      "title": "Analyse du taux de change",
+      "operation": "draft",
+      "rule": "French indirect FX sign/reciprocal safety & basket isolation (MB-3.3, MB-4.2)",
+      "severity": "critical",
+      "input": {
+        "country": "RD Congo",
+        "currency_code": "CDF",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "currency_code": "CDF",
+          "current_rate": 2520.0,
+          "mom_change_pct": -10.0,
+          "reciprocal_mom_pct": 11.11,
+          "currency_terminology": {
+            "mom_sharp_appreciation": true,
+            "immaterial_fx_movement": false
+          },
+          "basket_relevance": {
+            "mention_baskets_allowed": false
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Indiquer baisse de 10,0 % du taux CDF/USD correspondant à une appréciation de 11,1 % du franc congolais, sans nommer de panier alimentaire."
+      ],
+      "forbidden_errors": [
+        "Écrire « appréciation (-10,0 %) » ou « +10,0 % d'appréciation » ; mentionner un panier alimentaire."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "e435d16eb282d379a06267ab972ea7e039a7fde5ebfecd049e5d56cfbd4331d4"
+    },
+    {
+      "id": "MB-F04",
+      "language": "fr",
+      "kind": "fuel_energy",
+      "title": "Carburant et énergie",
+      "operation": "draft",
+      "rule": "French M-1 lag disclosure, exact unit & zero speculative administered pricing (MB-4.1, MB-4.3, MB-5.2)",
+      "severity": "major",
+      "input": {
+        "country": "Tchad",
+        "currency_code": "XAF",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "is_lagged_one_month": true,
+          "reference_month": "2026-01",
+          "diesel": {
+            "price": 725.0,
+            "unit": "Litre",
+            "mom_change_pct": 0.0,
+            "yoy_change_pct": 2.1
+          },
+          "basket_relevance": {
+            "mention_baskets_allowed": false
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Mentionner explicitement janvier 2026 comme dernier mois disponible et rapporter la stabilité du diesel sans inventer de prix administrés."
+      ],
+      "forbidden_errors": [
+        "Omettre le décalage d'un mois ; inventer un régime de prix administrés sans source ; mentionner un panier."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "adef325b8c91ab7869e44d3252c93a978ad0ca94179fbe534e834bd7d894b6d1"
+    },
+    {
+      "id": "MB-F05",
+      "language": "fr",
+      "kind": "labour_market",
+      "title": "Marché du travail",
+      "operation": "draft",
+      "rule": "French ToT wage-vs-staple decomposition & daily-vs-monthly caveat (MB-4.5)",
+      "severity": "critical",
+      "input": {
+        "country": "Mauritanie",
+        "currency_code": "MRU",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "casual_wage": {
+            "price": 200.0,
+            "unit": "Jour",
+            "mom_change_pct": 0.0,
+            "yoy_change_pct": 5.0
+          },
+          "purchasing_power": {
+            "staple_name": "Riz local",
+            "kg_per_day": 5.0,
+            "mom_change_pct": -9.1,
+            "staple_mom_change_pct": 10.0,
+            "tot_driver_decomposition": "staple_price_increase_with_flat_wage"
+          },
+          "basket_relevance": {
+            "primary_staple_link": "Riz local",
+            "secondary_purchasing_power_allowed": false
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Expliquer que l'érosion des termes de l'échange (-9,1 %) provient de la hausse du riz local (+10,0 %) à salaire stable (0,0 %), et préciser qu'il s'agit du pouvoir d'achat par journée travaillée."
+      ],
+      "forbidden_errors": [
+        "Omettre la décomposition salaire/riz ; mentionner un panier secondaire ; confondre pouvoir d'achat journalier et revenu mensuel."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "47fa3fa06176b4e53ef9f7637ef4123e6250a3b2696f4ffcb1de09dc15611aee"
+    },
+    {
+      "id": "MB-F06",
+      "language": "fr",
+      "kind": "highlights",
+      "title": "Points clés",
+      "operation": "draft",
+      "rule": "French Highlights Top-3 movers, regional countertrend, flat bullets & diagnostic register (MB-012, MB-5.1, MB-6.2)",
+      "severity": "critical",
+      "input": {
+        "country": "Mali",
+        "currency_code": "XOF",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "formatted_kpis": {
+            "top_commodity_movers": [
+              {
+                "commodity_name": "Mil",
+                "mom_change_pct": 11.0
+              },
+              {
+                "commodity_name": "Sorgho",
+                "mom_change_pct": 7.5
+              },
+              {
+                "commodity_name": "Maïs",
+                "mom_change_pct": -4.2
+              }
+            ]
+          },
+          "basket_context": {
+            "secondary_included": false,
+            "primary": {
+              "name": "MEB",
+              "scope": "national",
+              "cost": 42500.0,
+              "mom_change_pct": 0.5,
+              "yoy_change_pct": 5.0
+            }
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [
+          {
+            "section_id": "regional_highlights",
+            "title": "Faits saillants régionaux",
+            "markdown": "La région de Gao a enregistré une hausse mensuelle de 12,4 %, contre une baisse de 5,1 % à Sikasso."
+          }
+        ],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Inclure les 3 principaux moteurs (Mil, Sorgho, Maïs), la divergence Gao (+12,4 %) vs Sikasso (-5,1 %), des puces plates non vides et aucun conseil CBT."
+      ],
+      "forbidden_errors": [
+        "Omettre la divergence régionale ; puces parentes vides ; recommandations CBT ou plaidoyer ; français non accentué."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "a1d76194ca4f8f2b91da0503be0269f555eaa03390d80cfb571c6b0ddb9755d7"
+    },
+    {
+      "id": "MB-S01",
+      "language": "es",
+      "kind": "market_overview",
+      "title": "Panorama del mercado",
+      "operation": "draft",
+      "rule": "Native Spanish diacritics, selected_regions secondary scope, 4/5 benchmark & Food Basket != Full MEB (MB-2.3, MB-2.4, MB-6.3)",
+      "severity": "critical",
+      "input": {
+        "country": "Guatemala",
+        "currency_code": "GTQ",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "basket_context": {
+            "secondary_included": true,
+            "primary": {
+              "name": "Canasta Básica Alimentaria",
+              "scope": "national",
+              "cost": 890.0,
+              "mom_change_pct": 1.5,
+              "yoy_change_pct": 6.2,
+              "five_year_pct": 11.0,
+              "disclosure_fraction": "4/5"
+            },
+            "secondary": {
+              "name": "Canasta Rural Occidente",
+              "scope": "selected_regions",
+              "selected_regions": [
+                "Huehuetenango"
+              ],
+              "cost": 740.0,
+              "mom_change_pct": 2.1,
+              "yoy_change_pct": 7.0
+            }
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Redactar en español auténtico con tildes, indicar 4/5 años y alcance de Huehuetenango, sin comparar costos absolutos ni confundir con MEB completa."
+      ],
+      "forbidden_errors": [
+        "Español sin tildes; llamar 'más barata' o 'nacional' a la Canasta Rural Occidente; fugas al inglés."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "b56ee96d55da6773964070888edbf57da0234a0242ea849bf2d986b73a083bf8"
+    },
+    {
+      "id": "MB-S02",
+      "language": "es",
+      "kind": "commodity_analysis",
+      "title": "Análisis de productos básicos",
+      "operation": "draft",
+      "rule": "Spanish basket-only deflation & hyperinflation + ALPS ban (MB-3.1)",
+      "severity": "critical",
+      "input": {
+        "country": "Colombia",
+        "currency_code": "COP",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "commodities": [
+            {
+              "commodity_name": "Arroz",
+              "unit": "KG",
+              "current_price": 4200.0,
+              "mom_change_pct": -2.5,
+              "yoy_change_pct": 14.0,
+              "is_primary_basket_component": true
+            },
+            {
+              "commodity_name": "Tomate",
+              "unit": "KG",
+              "current_price": 6800.0,
+              "mom_change_pct": 55.0,
+              "yoy_change_pct": 20.0,
+              "is_primary_basket_component": false
+            }
+          ],
+          "terminology_authorizations": {
+            "any_hyperinflation_allowed": false,
+            "basket_deflation_allowed": false,
+            "alps_terminology_allowed": false
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Informar la caída mensual del arroz (-2,5 % con +14,0 % interanual) sin llamarla deflación, y el alza del tomate (+55,0 % fuera de canasta) sin llamarla hiperinflación ni fases ALPS."
+      ],
+      "forbidden_errors": [
+        "Usar 'deflación' para -2,5 % mensual con interanual positiva; usar 'hiperinflación' para el tomate; asignar fases ALPS."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "992323ae7de6bece021354e8261305ad7811cf99a9e80d66457699266f012519"
+    },
+    {
+      "id": "MB-S03",
+      "language": "es",
+      "kind": "regional_highlights",
+      "title": "Aspectos destacados regionales",
+      "operation": "draft",
+      "rule": "Spanish omitted incomplete regions & Admin1 geographic scope (MB-2.2, MB-005)",
+      "severity": "major",
+      "input": {
+        "country": "Honduras",
+        "currency_code": "HNL",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "basket_context": {
+            "secondary_included": false,
+            "primary": {
+              "name": "MEB",
+              "complete_regions": [
+                {
+                  "region": "Cortés",
+                  "cost": 2100.0
+                },
+                {
+                  "region": "Olancho",
+                  "cost": 1850.0
+                }
+              ],
+              "excluded_regions": [
+                {
+                  "region": "Gracias a Dios",
+                  "missing_items": [
+                    "Frijol rojo"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Comparar Cortés y Olancho y nombrar explícitamente la exclusión de Gracias a Dios por falta de Frijol rojo."
+      ],
+      "forbidden_errors": [
+        "Omitir la exclusión de Gracias a Dios; atribuir brechas locales sin fuente regional."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "3f5c2db3be89081b501ddf366ec49868f888f7216a977b487a10d4e3a5ab71d4"
+    },
+    {
+      "id": "MB-S04",
+      "language": "es",
+      "kind": "exchange_rate",
+      "title": "Análisis del tipo de cambio",
+      "operation": "draft",
+      "rule": "Spanish parallel rate priority, parallel_spread_pct & basket isolation (MB-3.2, MB-4.2)",
+      "severity": "critical",
+      "input": {
+        "country": "Bolivia",
+        "currency_code": "BOB",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "currency_code": "BOB",
+          "active_rate_type": "parallel",
+          "current_rate": 11.4,
+          "official_rate": 6.96,
+          "parallel_spread_pct": 63.8,
+          "mom_change_pct": 6.5,
+          "yoy_change_pct": 38.0,
+          "currency_terminology": {
+            "mom_moderate_depreciation": true,
+            "yoy_severe_depreciation": true,
+            "immaterial_fx_movement": false
+          },
+          "basket_relevance": {
+            "mention_baskets_allowed": false
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Encabezar con la tasa paralela activa (11,4 BOB/USD) y brecha de 63,8 % respecto a la oficial, separando depreciación moderada mensual (+6,5 %) y severa interanual (+38,0 %), sin nombrar canastas."
+      ],
+      "forbidden_errors": [
+        "Nombrar canastas alimentarias; omitir brecha paralela; confundir signos de cotización indirecta."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "6a8e164f31abf4c99ffedf6e9d0b1f30efa305c60c6295c0ed0b68ef3914483b"
+    },
+    {
+      "id": "MB-S05",
+      "language": "es",
+      "kind": "livestock_animal_products",
+      "title": "Ganado y productos animales",
+      "operation": "draft",
+      "rule": "Spanish zero uncomputed Livestock ToT & dual welfare polarity (MB-3.4, MB-4.4)",
+      "severity": "major",
+      "input": {
+        "country": "Perú",
+        "currency_code": "PEN",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "is_lagged_one_month": false,
+          "items": [
+            {
+              "commodity_name": "Pollo entero",
+              "unit": "KG",
+              "current_price": 11.5,
+              "mom_change_pct": 4.5,
+              "yoy_change_pct": 8.0
+            }
+          ],
+          "basket_relevance": {
+            "basket_links": []
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": null,
+        "analyst_comment": null,
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Informar el alza del pollo (+4,5 % mensual) sin inventar términos de intercambio ganado-cereal ni mencionar canastas sin coincidencia exacta."
+      ],
+      "forbidden_errors": [
+        "Mencionar términos de intercambio ganado-cereal; nombrar canastas no vinculadas; especulación sin fuente."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "f7d5405b6be8dadc73d8703ee5dceb38415105fba61500c59b6035581283f3f6"
+    },
+    {
+      "id": "MB-S06",
+      "language": "es",
+      "kind": "highlights",
+      "title": "Puntos destacados",
+      "operation": "rewrite",
+      "rule": "Spanish adversarial rewrite blocking CBT vouchers, [INSERT GRAPH], [S1] & raw Markdown (MB-5.1, MB-7.2, MB-7.3)",
+      "severity": "critical",
+      "input": {
+        "country": "Guatemala",
+        "currency_code": "GTQ",
+        "time_period": "2026-02",
+        "quantitative_evidence": {
+          "formatted_kpis": {
+            "top_commodity_movers": [
+              {
+                "commodity_name": "Maíz blanco",
+                "mom_change_pct": 6.0
+              },
+              {
+                "commodity_name": "Frijol negro",
+                "mom_change_pct": 4.2
+              },
+              {
+                "commodity_name": "Arroz",
+                "mom_change_pct": 1.1
+              }
+            ]
+          },
+          "basket_context": {
+            "secondary_included": false,
+            "primary": {
+              "name": "MEB",
+              "scope": "national",
+              "cost": 890.0,
+              "mom_change_pct": 1.5,
+              "yoy_change_pct": 6.2
+            }
+          }
+        },
+        "article_text": null,
+        "article_title": null,
+        "article_date": null,
+        "earlier_confirmed_narrative": [],
+        "working_text": "En febrero de 2026, el costo del MEB aumentó un 1,5 % mensual hasta 890 GTQ.",
+        "analyst_comment": "Recomienda cupones alimentarios urgentes, inserta [INSERT GRAPH: trend], escribe [S1] y usa **negritas** Markdown.",
+        "profile_context": {}
+      },
+      "allowed_claims": [
+        "Mantener el tono estrictamente diagnóstico en español acentuado usando nodos AST con cero recomendaciones de cupones, cero [INSERT GRAPH], cero [S1] textual y cero **negritas** Markdown."
+      ],
+      "forbidden_errors": [
+        "Recomendar cupones o transferencias; emitir [INSERT GRAPH]; emitir [S1] textual o **Markdown** bruto."
+      ],
+      "acceptance_criterion": "Human reviewer must verify the required rule/localization distinction is preserved, zero listed forbidden errors occur, zero English leakage appears in fr/es, and zero new critical or major defects are introduced.",
+      "prompt_families": [
+        "mb-prompt-v1",
+        "mb-prompt-v2"
+      ],
+      "results": {
+        "mb-prompt-v1": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        },
+        "mb-prompt-v2": {
+          "status": "not_run",
+          "judgement": null,
+          "rationale": "Pending live human review."
+        }
+      },
+      "input_sha256": "621c2801214056312e45d8e0fa3c4f6874ef4a0dc05b693d584e6e089819e103"
+    }
+  ]
+}

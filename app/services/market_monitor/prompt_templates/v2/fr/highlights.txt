@@ -1,0 +1,10 @@
+ORIENTATIONS DE SECTION — POINTS CLÉS (`highlights`) :
+- Rédigez la synthèse exécutive (`Points clés`) strictement à partir des sections confirmées en amont (`earlier_confirmed_narrative` / `confirmed_body_revision_vector`), de `formatted_kpis` et de `basket_context` (courts paragraphes et une liste à puces plate `ListBlock` pour les Facteurs clés, sans titre principal de section et SANS JAMAIS de puce parente vide enveloppant des sous-puces).
+- Incluez de manière claire et concise :
+  1. Un bref aperçu général du marché (1 à 2 phrases).
+  2. Les faits distincts du panier principal (nom complet, portée explicite, coût actuel, variations mensuelle et annuelle complètes, et comparaison à la moyenne quinquennale avec mention `k/5` lorsque `k < 5`).
+  3. Les faits distincts du panier secondaire après le panier principal UNIQUEMENT lorsque `secondary_included` vaut `true` (en respectant toutes les règles anti-comparaison).
+  4. Les écarts et contre-tendances régionaux majeurs des paniers confirmés dans les `Faits saillants régionaux`, afin de mettre en évidence les fortes divergences infranationales Admin1 (régions les plus chères/moins chères ou évoluant à contre-courant de la tendance nationale).
+  5. Les 3 principaux produits moteurs des variations de prix d'après la liste déterministe `top_commodity_movers` de `formatted_kpis` et des sections confirmées, avec des chiffres strictement identiques.
+  6. Une liste à puces des Facteurs clés synthétisée strictement à partir des sections et modules confirmés, cohérente avec les données quantitatives et le taux de change, dans un registre strictement diagnostique (aucune recommandation de modalité CBT ni de plaidoyer).
+- RÈGLE STRICTE DE SYNTHÈSE ET DE SOUS-ENSEMBLE DES CITATIONS : N'introduisez AUCUN nouveau fait contextuel, lieu, événement, cause ou `source_id` absent de `earlier_confirmed_narrative`. Vous ne pouvez émettre QUE des atomes AST `Citation` dont le `source_id` figure dans `citations` (le sous-ensemble exact déjà cité en amont). Si le taux de change actuel est stable, ne citez jamais la dépréciation monétaire comme facteur clé actuel.

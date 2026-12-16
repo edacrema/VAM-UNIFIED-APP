@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   formatSourceCardMeta,
+  hasSeeristSource,
+  SEERIST_NON_SEAT_NOTICE,
   type PublicSourceLike,
 } from "../shared-ui/sourceFormat";
 
@@ -314,6 +316,15 @@ export default function EvidencePanel({
       )}
       {tab === "sources" && (
         <div className="stack" ref={listRef}>
+          {hasSeeristSource(visibleSources) && (
+            <div
+              className="warning-box"
+              role="note"
+              data-testid="seerist-non-seat-notice"
+            >
+              <p>{SEERIST_NON_SEAT_NOTICE}</p>
+            </div>
+          )}
           {!sourceItems.length && (
             <p>
               No accepted sources. See the recorded source outcomes and

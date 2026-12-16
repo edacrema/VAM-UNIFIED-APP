@@ -1907,6 +1907,7 @@ export const saved_response = {
     "comment": null,
     "document_artifact": null
   },
+  "reviewer_warnings": [],
   "replayed": false
 } satisfies components["schemas"]["SavedDraft"];
 

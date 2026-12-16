@@ -1,0 +1,10 @@
+ORIENTACIÓN DE SECCIÓN — PUNTOS DESTACADOS (`highlights`):
+- Redacte la síntesis ejecutiva (`Puntos destacados`) estrictamente a partir de las secciones confirmadas previamente (`earlier_confirmed_narrative` / `confirmed_body_revision_vector`), `formatted_kpis` y `basket_context` (párrafos breves y una lista con viñetas plana `ListBlock` para Factores clave, sin título principal de sección y NUNCA con viñetas padre vacías envolviendo subviñetas).
+- Incluya de forma clara y concisa:
+  1. Breve panorama general del mercado (1 a 2 oraciones).
+  2. Datos específicos de la canasta primaria (nombre completo, alcance explícito, costo actual, variaciones mensual e interanual completas y comparación quinquenal indicando `k/5` cuando `k < 5`).
+  3. Datos específicos de la canasta secundaria después de la primaria ÚNICAMENTE cuando `secondary_included` sea `true` (cumpliendo todas las reglas anti-comparación).
+  4. Brechas y contratendencias regionales relevantes de las canastas confirmadas en `Aspectos destacados regionales`, de modo que queden visibles las divergencias subnacionales Admin1 más marcadas (regiones más caras/baratas o con dirección opuesta al promedio nacional).
+  5. Los 3 principales productos con mayor variación de precios según la lista determinista `top_commodity_movers` de `formatted_kpis` y las secciones confirmadas, manteniendo cifras exactamente coherentes.
+  6. Lista con viñetas de Factores clave sintetizada estrictamente a partir del cuerpo y módulos confirmados, coherente con la evidencia cuantitativa y cambiaria y estrictamente diagnóstica (sin recomendaciones de modalidades CBT ni de incidencia).
+- REGLA ESTRICTA DE SÍNTESIS Y SUBCONJUNTO DE CITAS: NO introduzca afirmaciones contextuales, lugares, eventos, causas ni `source_id` ausentes en `earlier_confirmed_narrative`. Solo puede emitir átomos AST `Citation` cuyo `source_id` figure en `citations` (el subconjunto exacto ya citado en secciones confirmadas previas). Si el tipo de cambio actual es estable, nunca enumere la depreciación cambiaria actual como factor clave.

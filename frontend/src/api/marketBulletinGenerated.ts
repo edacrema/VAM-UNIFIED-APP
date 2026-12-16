@@ -812,6 +812,28 @@ export interface components {
              */
             validated_scope_id: string;
         };
+        /** AnomalyWarning */
+        AnomalyWarning: {
+            /** Commodity Id */
+            commodity_id?: number | null;
+            /** Commodity Name */
+            commodity_name: string;
+            /** Current Price */
+            current_price?: number | null;
+            /** Historical Median */
+            historical_median?: number | null;
+            /** Message */
+            message: string;
+            /** Module Id */
+            module_id?: string | null;
+            /** Mom Change Pct */
+            mom_change_pct?: number | null;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "extreme_mom_move" | "extreme_vs_median" | "both";
+        };
         /** ApiError */
         ApiError: {
             /** Code */
@@ -1947,6 +1969,17 @@ export interface components {
         /** CurrencyTerminologyFlags */
         CurrencyTerminologyFlags: {
             /**
+             * Immaterial Fx Movement
+             * @default false
+             */
+            immaterial_fx_movement: boolean;
+            /**
+             * Mom Classification
+             * @default unavailable
+             * @enum {string}
+             */
+            mom_classification: "stable" | "moderate_depreciation" | "sharp_depreciation" | "moderate_appreciation" | "sharp_appreciation" | "unavailable";
+            /**
              * Severe Depreciation
              * @default false
              */
@@ -1961,6 +1994,12 @@ export interface components {
              * @default false
              */
             stable_currency: boolean;
+            /**
+             * Yoy Classification
+             * @default unavailable
+             * @enum {string}
+             */
+            yoy_classification: "stable" | "moderate_depreciation" | "significant_depreciation" | "severe_depreciation" | "moderate_appreciation" | "significant_appreciation" | "severe_appreciation" | "unavailable";
         };
         /** DateRangeWindow */
         DateRangeWindow: {
@@ -2154,6 +2193,13 @@ export interface components {
              * @default false
              */
             available: boolean;
+            /** Disclosure Fraction */
+            disclosure_fraction?: string | null;
+            /**
+             * Disclosure Required
+             * @default false
+             */
+            disclosure_required: boolean;
             /** Five Year Max */
             five_year_max?: number | null;
             /** Five Year Mean */
@@ -2489,6 +2535,11 @@ export interface components {
             analytical_facts?: {
                 [key: string]: components["schemas"]["MarketBulletinFact"];
             };
+            /**
+             * Anomaly Warnings
+             * @default []
+             */
+            anomaly_warnings: components["schemas"]["AnomalyWarning"][];
             basket_context: components["schemas"]["BasketContextPayload"];
             /**
              * Basket Series National
@@ -2533,6 +2584,7 @@ export interface components {
              * @enum {string}
              */
             overall_trajectory: "increasing_prices" | "decreasing_prices" | "stable" | "volatile";
+            panel_coverage?: components["schemas"]["PanelCoverageSummary"] | null;
             scope: components["schemas"]["CanonicalScopeSpec"];
             /** Scope Sha256 */
             scope_sha256: string;
@@ -2544,6 +2596,11 @@ export interface components {
             terminology_thresholds?: {
                 [key: string]: unknown;
             };
+            /**
+             * Top Commodity Movers
+             * @default []
+             */
+            top_commodity_movers: components["schemas"]["TopCommodityMover"][];
             /** Trajectory Rationale */
             trajectory_rationale: {
                 [key: string]: unknown;
@@ -2899,6 +2956,39 @@ export interface components {
              * @enum {string}
              */
             status: "eligible" | "not_applicable" | "disabled";
+        };
+        /** PanelCoverageSummary */
+        PanelCoverageSummary: {
+            /** By Region */
+            by_region?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /**
+             * Coverage Drop Warning
+             * @default false
+             */
+            coverage_drop_warning: boolean;
+            /** Mom Drop Pct */
+            mom_drop_pct?: number | null;
+            /**
+             * Prev Month Markets
+             * @default 0
+             */
+            prev_month_markets: number;
+            /**
+             * Target Month Markets
+             * @default 0
+             */
+            target_month_markets: number;
+            /** Yoy Drop Pct */
+            yoy_drop_pct?: number | null;
+            /**
+             * Yoy Month Markets
+             * @default 0
+             */
+            yoy_month_markets: number;
         };
         /** Paragraph */
         Paragraph: {
@@ -4060,7 +4150,7 @@ export interface components {
             basket_version_id?: string | null;
             /**
              * Include Secondary Basket
-             * @default false
+             * @default true
              */
             include_secondary_basket: boolean;
             /** Primary Basket Version Id */
@@ -4246,6 +4336,34 @@ export interface components {
             /** Working Revision Id */
             working_revision_id?: string | null;
         };
+        /**
+         * ReviewerWarning
+         * @description Non-blocking deterministic advisory warning surfaced beside a HITL review unit.
+         */
+        ReviewerWarning: {
+            /** Category */
+            category: string;
+            /** Code */
+            code: string;
+            /** Excerpt */
+            excerpt?: string | null;
+            /** Message */
+            message: string;
+            /** Rule Id */
+            rule_id: string;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: "1";
+            /**
+             * Severity
+             * @default warning
+             * @enum {string}
+             */
+            severity: "warning" | "info";
+        };
         /** RevisionRef */
         RevisionRef: {
             /** Content Sha256 */
@@ -4372,6 +4490,11 @@ export interface components {
              * Format: uuid
              */
             request_id: string;
+            /**
+             * Reviewer Warnings
+             * @default []
+             */
+            reviewer_warnings: components["schemas"]["ReviewerWarning"][];
             /**
              * Schema Version
              * @default 1
@@ -4798,6 +4921,43 @@ export interface components {
              */
             unit_id: string;
         };
+        /** TopCommodityMover */
+        TopCommodityMover: {
+            /** Category */
+            category: string;
+            /** Commodity Id */
+            commodity_id: number;
+            /** Commodity Name */
+            commodity_name: string;
+            /** Current Price */
+            current_price?: number | null;
+            /**
+             * Is Core Food
+             * @default true
+             */
+            is_core_food: boolean;
+            /**
+             * Is Primary Basket Component
+             * @default false
+             */
+            is_primary_basket_component: boolean;
+            /**
+             * Is Secondary Basket Component
+             * @default false
+             */
+            is_secondary_basket_component: boolean;
+            /** Mom Change Pct */
+            mom_change_pct: number;
+            /** Rank */
+            rank: number;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /** Yoy Change Pct */
+            yoy_change_pct?: number | null;
+        };
         /** UnitDetail */
         UnitDetail: {
             confirmed_revision: components["schemas"]["TextRevision"] | null;
@@ -4808,6 +4968,11 @@ export interface components {
             history: components["schemas"]["TextRevision"][];
             /** Review Id */
             review_id?: string | null;
+            /**
+             * Reviewer Warnings
+             * @default []
+             */
+            reviewer_warnings: components["schemas"]["ReviewerWarning"][];
             /**
              * Schema Version
              * @default 1

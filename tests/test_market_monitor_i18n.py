@@ -36,8 +36,8 @@ def test_babel_formatting_helpers_for_supported_languages():
 
 def test_resolved_language_caption_uses_non_conflicting_placeholder():
     assert t("en", "ui.resolved_language", language_name="English") == "Report language: English"
-    assert t("fr", "ui.resolved_language", language_name="French") == "Langue du rapport : French"
-    assert t("es", "ui.resolved_language", language_name="Spanish") == "Idioma del informe: Spanish"
+    assert t("fr", "ui.resolved_language", language_name="français") == "Langue du rapport : français"
+    assert t("es", "ui.resolved_language", language_name="español") == "Idioma del informe: español"
 
 
 def test_generated_text_normalizer_preserves_protected_tokens():
@@ -66,9 +66,9 @@ def test_generated_text_normalizer_preserves_protected_tokens():
 def test_phase5_basket_chart_and_table_labels_are_localized():
     assert t("en", "section.BASKET_DEFINITIONS") == "Basket Definitions"
     assert t("fr", "basket.scope.selected_regions_named", regions="Nord, Sud") == (
-        "Regions selectionnees : Nord, Sud"
+        "Régions sélectionnées : Nord, Sud"
     )
-    assert t("es", "basket.table.header.composition") == "Composicion"
+    assert t("es", "basket.table.header.composition") == "Composición"
     assert t(
         "es",
         "chart.title.basket_trend_role",

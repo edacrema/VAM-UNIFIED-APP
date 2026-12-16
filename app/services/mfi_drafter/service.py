@@ -17,6 +17,7 @@ from app.services.mfi_drafter.preparation_service import MAX_CSV_BYTES as MAX_CS
 from app.services.mfi_drafter.runtime import MfiRuntime
 from app.services.mfi_drafter.workspace import RelevanceView, UnitPlan, read_evidence
 from app.shared.persistence.ports import ArtifactScope, StorageConflict
+from app.shared.persistence.records import record
 from app.shared.types import ArtifactRef
 
 
@@ -137,9 +138,21 @@ def get_unit(session_id: UUID, unit_id: UUID, deps: MfiRuntime):
 
 
 def save_draft(session_id: UUID, unit_id: UUID, command: s.SaveDraft, deps: MfiRuntime):
+    from app.services.mfi_drafter.reviewer_warnings import detect_mfi_reviewer_warnings
     from app.services.mfi_drafter.revisions import commit_editor
 
-    return commit_editor(deps.repository, session_id, unit_id, command, deps=deps)
+    outcome = commit_editor(deps.repository, session_id, unit_id, command, deps=deps)
+    unit_row = deps.repository.read("units", unit_id) or {}
+    working_doc = s.TextRevision.model_validate(outcome["working_revision"]).document
+    warnings = detect_mfi_reviewer_warnings(
+        working_doc,
+        unit_kind=str(unit_row.get("kind") or ""),
+        unit_title=str(unit_row.get("title") or ""),
+    )
+    return {
+        **outcome,
+        "reviewer_warnings": [record(w) for w in warnings],
+    }
 
 
 def confirm(session_id: UUID, unit_id: UUID, command: s.ConfirmUnit, deps: MfiRuntime):
