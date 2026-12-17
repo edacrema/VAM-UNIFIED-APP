@@ -13,7 +13,7 @@ def request(state):
     # Explicit allowlist: no images, raw analyst comments or unconfirmed candidates.
     payload = dict(case=case, evidence=rc.model_evidence(state['evidence']))
     payload['initial_analysis'] = rc.model_report(state['initial_analysis'], state['evidence'])
-    system, effective, images = report_prompt(STAGE, state), effective_rules(state), []
+    system, effective, images = report_prompt(STAGE, state), effective_rules(state, stage=STAGE), []
     return stage_request(STAGE, system, payload, images, rc.review_schema(state), rc.VERSION, effective)
 
 

@@ -11,6 +11,7 @@ from docx import Document
 from docx.shared import Inches, Pt, RGBColor
 from PIL import Image, ImageOps
 
+from app.services.seasonal_outlook import prompts
 from app.services.seasonal_outlook import schemas as s
 from app.services.seasonal_outlook.artifacts_io import (
     encode_json_bytes,
@@ -276,10 +277,22 @@ def build_artifacts_zip(
                 }
             ),
         )
+        vision_stage_rules = {
+            stage_name: prompts.evidence_prompt(rule_bundle, stage_name)[1]
+            for stage_name in ("extraction", "review", "refinement", "feedback")
+        }
+        report_stage_rules = {
+            stage_name: prompts.effective_rules(rule_bundle, stage=stage_name)
+            for stage_name in ("draft", "report_review", "redraft", "rewrite")
+        }
         archive.writestr(
             "rules.json",
             encode_json_bytes(
                 {
+                    "prompt_version": prompts.PROMPT_VERSION,
+                    "rewrite_prompt_version": prompts.REWRITE_PROMPT_VERSION,
+                    "vision_stages": vision_stage_rules,
+                    "report_stages": report_stage_rules,
                     "rules": rule_bundle["rules"],
                     "evidence_profile": rule_bundle["evidence_profile"],
                     "report_profile": rule_bundle["report_profile"],

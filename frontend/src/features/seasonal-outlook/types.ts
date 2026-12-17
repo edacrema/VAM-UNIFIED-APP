@@ -1,6 +1,7 @@
 import type { HitlApiErrorLike } from "../../shared-hitl/workspaceClient";
 import type { Source } from "../../shared-hitl/codec";
 import type { SignalCitationDetailLike } from "../../shared-hitl/EvidencePanel";
+import type { ReviewerWarningItem } from "../../shared-hitl/ReviewerWarningsBanner";
 import type {
   HitlSessionOperationLike,
   HitlSessionReviewUnit,
@@ -13,6 +14,8 @@ export interface SeasonalCycle {
   season_id: string;
   label: string;
   rainy_months: number[];
+  preseason_lead_months?: number;
+  closing_review_months?: number;
 }
 
 export interface SeasonalRegion {
@@ -20,6 +23,8 @@ export interface SeasonalRegion {
   label: string;
   option_label?: string;
   map_codes: string[];
+  optional_map_codes?: string[];
+  map_selection_note?: string | null;
   seasons: SeasonalCycle[];
 }
 
@@ -326,6 +331,7 @@ export interface SeasonalHitlSchema extends HitlSessionViewSchema {
     session_revision: number;
     unit_revision: number;
     working_revision: HitlSessionTextRevision;
+    reviewer_warnings?: ReviewerWarningItem[];
   };
   ConfirmedUnit: {
     session_revision: number;

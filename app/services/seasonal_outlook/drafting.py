@@ -12,6 +12,7 @@ from app.services.seasonal_outlook.artifacts_io import (
     register_session_artifact,
 )
 from app.services.seasonal_outlook.contracts import (
+    extract_paragraph_season_bindings,
     report_to_canonical_document,
     validate_seasonal_document,
 )
@@ -193,11 +194,23 @@ def validate_and_publish_initial_draft(
     if errors:
         raise SeasonalModelError("llm_response_contract_error", ", ".join(errors))
 
-    canonical_doc = normalize(report_to_canonical_document(report, manifest))
+    allow_uncited = rc.pack_has_analyst_notes(state.get("pack"))
+    bindings = extract_paragraph_season_bindings(report)
+    canonical_doc = normalize(
+        report_to_canonical_document(
+            report,
+            manifest,
+            calendar=state["pack"].get("calendar", ()),
+            allow_uncited_body_paragraphs=allow_uncited,
+        )
+    )
     validate_seasonal_document(
         canonical_doc,
         manifest,
         calendar=state["pack"].get("calendar", ()),
+        paragraph_season_ids=bindings,
+        allow_uncited_body_paragraphs=allow_uncited,
+        require_complete_paragraph_bindings=True,
     )
 
     doc_ref = put_json_artifact(deps.artifacts, record(canonical_doc))
@@ -221,6 +234,7 @@ def validate_and_publish_initial_draft(
         document=canonical_doc,
         document_artifact=doc_ref,
         comment=None,
+        paragraph_season_ids=bindings,
     )
     rev_uuid_val = review_uuid(session_uuid, unit_uuid, rev_id)
 

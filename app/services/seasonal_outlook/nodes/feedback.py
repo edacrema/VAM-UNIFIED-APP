@@ -25,12 +25,15 @@ def accept(state, response, namespace):
     value = ec.schema(STAGE, lookup).model_validate(value).model_dump()
     evidence, allocations = ec.normalize_evidence(value['evidence'], state['pack'], lookup, previous, namespace)
     check_map_dates(evidence, state)
+    normalized_comments = state['analyst_comments'].replace('\r\n', '\n').replace('\r', '\n')
     for r in value['resolutions']:
-        if r['analyst_quote'] not in state['analyst_comments']:
+        normalized_quote = r['analyst_quote'].replace('\r\n', '\n').replace('\r', '\n')
+        if normalized_quote not in normalized_comments:
             raise ValueError('Feedback quote is not verbatim')
     result['feedback_resolutions'] = [{**r, 'evidence_ids': [lookup['evidence'][e] for e in r['evidence_ids']]} for r in value['resolutions']]
     result['evidence'] = evidence
     result['allocations'] = allocations
+    result['stage_limitations'] = value.get('limitations', [])
     return result
 
 
@@ -61,6 +64,7 @@ def feedback_node(deps, context, state):
             'evidence': accepted['evidence'],
             'feedback_resolutions': accepted['feedback_resolutions'],
             'allocations': accepted['allocations'],
+            'stage_limitations': accepted.get('stage_limitations', []),
             'analyst_comments': comments,
             'version_number': next_version,
         },

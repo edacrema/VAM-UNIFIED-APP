@@ -852,6 +852,8 @@ export interface components {
             expected_session_revision: number;
             /** Expected Unit Revision */
             expected_unit_revision: number;
+            /** Paragraph Season Ids */
+            paragraph_season_ids?: components["schemas"]["ParagraphSeasonBinding"][] | null;
             /**
              * Request Id
              * Format: uuid
@@ -1530,6 +1532,19 @@ export interface components {
              */
             type: "paragraph";
         };
+        /** ParagraphSeasonBinding */
+        ParagraphSeasonBinding: {
+            /** Paragraph Index */
+            paragraph_index: number;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: "1";
+            /** Season Ids */
+            season_ids: string[];
+        };
         /** PreparationChecks */
         PreparationChecks: {
             /**
@@ -1738,8 +1753,15 @@ export interface components {
             label: string;
             /** Map Codes */
             map_codes: string[];
+            /** Map Selection Note */
+            map_selection_note?: string | null;
             /** Option Label */
             option_label: string;
+            /**
+             * Optional Map Codes
+             * @default []
+             */
+            optional_map_codes: string[];
             /** Region Id */
             region_id: string;
             /**
@@ -2389,6 +2411,34 @@ export interface components {
             /** Working Revision Id */
             working_revision_id?: string | null;
         };
+        /**
+         * ReviewerWarning
+         * @description Non-blocking deterministic advisory warning surfaced beside a HITL review unit.
+         */
+        ReviewerWarning: {
+            /** Category */
+            category: string;
+            /** Code */
+            code: string;
+            /** Excerpt */
+            excerpt?: string | null;
+            /** Message */
+            message: string;
+            /** Rule Id */
+            rule_id: string;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: "1";
+            /**
+             * Severity
+             * @default warning
+             * @enum {string}
+             */
+            severity: "warning" | "info";
+        };
         /** RevisionRef */
         RevisionRef: {
             /** Content Sha256 */
@@ -2433,6 +2483,8 @@ export interface components {
             expected_unit_revision: number;
             /** Instruction */
             instruction?: string | null;
+            /** Paragraph Season Ids */
+            paragraph_season_ids?: components["schemas"]["ParagraphSeasonBinding"][] | null;
             /**
              * Request Id
              * Format: uuid
@@ -2501,6 +2553,8 @@ export interface components {
             expected_session_revision: number;
             /** Expected Unit Revision */
             expected_unit_revision: number;
+            /** Paragraph Season Ids */
+            paragraph_season_ids?: components["schemas"]["ParagraphSeasonBinding"][] | null;
             /**
              * Request Id
              * Format: uuid
@@ -2515,6 +2569,11 @@ export interface components {
         };
         /** SavedDraft */
         SavedDraft: {
+            /**
+             * Reviewer Warnings
+             * @default []
+             */
+            reviewer_warnings: components["schemas"]["ReviewerWarning"][];
             /**
              * Schema Version
              * @default 1
@@ -2875,6 +2934,11 @@ export interface components {
              * @enum {string}
              */
             origin: "initial_model" | "rewrite" | "human_edit" | "reopen";
+            /**
+             * Paragraph Season Ids
+             * @default []
+             */
+            paragraph_season_ids: components["schemas"]["ParagraphSeasonBinding"][];
             /** Plain Text */
             plain_text: string;
             /**
@@ -2916,6 +2980,11 @@ export interface components {
             history: components["schemas"]["TextRevision"][];
             /** Review Id */
             review_id?: string | null;
+            /**
+             * Reviewer Warnings
+             * @default []
+             */
+            reviewer_warnings: components["schemas"]["ReviewerWarning"][];
             /**
              * Schema Version
              * @default 1

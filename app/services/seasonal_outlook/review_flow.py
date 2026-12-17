@@ -14,12 +14,17 @@ from app.services.seasonal_outlook.contracts import (
     command_hash,
     conflict,
     not_found,
+    resolve_paragraph_season_ids,
     unprocessable,
     validate_expected,
     validate_seasonal_document,
 )
 from app.services.seasonal_outlook.preparation_service import new_operation
-from app.services.seasonal_outlook.revisions import build_text_revision, verified_revision
+from app.services.seasonal_outlook.revisions import (
+    _session_has_analyst_notes,
+    build_text_revision,
+    verified_revision,
+)
 from app.services.seasonal_outlook.runtime import SeasonalRuntime
 from app.shared.documents.rich_text.codec import content_hash, normalize
 from app.shared.persistence.ports import ArtifactScope
@@ -85,10 +90,7 @@ def start_drafting(
                 "An operation is already active for this session.",
                 session,
             )
-        if session.status not in {
-            s.SessionStatus.READY_FOR_DRAFTING,
-            s.SessionStatus.REVIEW,
-        }:
+        if session.status != s.SessionStatus.READY_FOR_DRAFTING:
             conflict(
                 "invalid_session_state",
                 f"Cannot start drafting from session status {session.status.value!r}.",
@@ -153,16 +155,42 @@ def _persist_inline_submission_if_changed(
     deps: SeasonalRuntime,
     *,
     session_id: UUID,
+    session: s.ReportSession,
+    manifest: s.EvidenceManifest,
     unit: s.ReviewUnit,
     submitted_doc: Any,
     submitted_ref: ArtifactRef | None,
+    explicit_bindings: tuple[s.ParagraphSeasonBinding, ...] | None,
     comment: str,
 ) -> tuple[s.ReviewUnit, UUID]:
     assert unit.working_revision_id is not None
     current_rev = verified_revision(tx, deps, unit.working_revision_id)
     if submitted_doc is None or submitted_ref is None:
         return unit, current_rev.revision_id
-    if content_hash(submitted_doc) == current_rev.content_sha256 and comment == unit.working_comment:
+    effective_bindings = resolve_paragraph_season_ids(
+        submitted_doc,
+        explicit_bindings=explicit_bindings,
+        previous_document=current_rev.document,
+        previous_bindings=current_rev.paragraph_season_ids,
+    )
+    allow_uncited = _session_has_analyst_notes(deps, session, tx=tx)
+    try:
+        validate_seasonal_document(
+            submitted_doc,
+            manifest,
+            calendar=session.calendar,
+            paragraph_season_ids=effective_bindings,
+            allow_uncited_body_paragraphs=allow_uncited,
+            require_complete_paragraph_bindings=(explicit_bindings is not None),
+        )
+    except ValueError as exc:
+        unprocessable("invalid_report_document", str(exc), field="document")
+
+    if (
+        content_hash(submitted_doc) == current_rev.content_sha256
+        and comment == unit.working_comment
+        and effective_bindings == current_rev.paragraph_season_ids
+    ):
         return unit, current_rev.revision_id
 
     saved_rev = build_text_revision(
@@ -172,6 +200,7 @@ def _persist_inline_submission_if_changed(
         created_at=deps.clock(),
         document_artifact=submitted_ref,
         comment=comment or None,
+        paragraph_season_ids=effective_bindings,
     )
     register_session_artifact(tx, session_id, submitted_ref, kind="text_revision")
     tx.put("revisions", str(saved_rev.revision_id), record(saved_rev), immutable=True)
@@ -218,14 +247,31 @@ def submit_confirm_unit(
         deps.repository.read("evidence", sess_snapshot.evidence_version_id)
     )
 
+    allow_uncited_snapshot = _session_has_analyst_notes(deps, sess_snapshot)
+    raw_unit_snap = deps.repository.read("units", unit_id)
+    prev_rev_snap: s.TextRevision | None = None
+    if raw_unit_snap is not None and raw_unit_snap.get("working_revision_id"):
+        raw_prev = deps.repository.read("revisions", raw_unit_snap["working_revision_id"])
+        if raw_prev is not None:
+            prev_rev_snap = s.TextRevision.model_validate(raw_prev)
+
     normalized_doc = normalize(command.document) if command.document is not None else None
     submitted_ref: ArtifactRef | None = None
     if normalized_doc is not None:
+        snapshot_bindings = resolve_paragraph_season_ids(
+            normalized_doc,
+            explicit_bindings=command.paragraph_season_ids,
+            previous_document=prev_rev_snap.document if prev_rev_snap else None,
+            previous_bindings=prev_rev_snap.paragraph_season_ids if prev_rev_snap else (),
+        )
         try:
             validate_seasonal_document(
                 normalized_doc,
                 manifest,
                 calendar=sess_snapshot.calendar,
+                paragraph_season_ids=snapshot_bindings,
+                allow_uncited_body_paragraphs=allow_uncited_snapshot,
+                require_complete_paragraph_bindings=(command.paragraph_season_ids is not None),
             )
         except ValueError as exc:
             unprocessable("invalid_report_document", str(exc), field="document")
@@ -275,18 +321,24 @@ def submit_confirm_unit(
             tx,
             deps,
             session_id=session_id,
+            session=session,
+            manifest=manifest,
             unit=unit,
             submitted_doc=normalized_doc,
             submitted_ref=submitted_ref,
+            explicit_bindings=command.paragraph_season_ids,
             comment=command.comment,
         )
         # Validate target revision before accepting confirmation command.
         target_rev = verified_revision(tx, deps, target_rev_id)
+        allow_uncited = _session_has_analyst_notes(deps, session, tx=tx)
         try:
             validate_seasonal_document(
                 target_rev.document,
                 manifest,
                 calendar=session.calendar,
+                paragraph_season_ids=target_rev.paragraph_season_ids,
+                allow_uncited_body_paragraphs=allow_uncited,
             )
         except ValueError as exc:
             unprocessable("invalid_report_document", str(exc), field="document")
@@ -357,14 +409,31 @@ def submit_rewrite_unit(
         deps.repository.read("evidence", sess_snapshot.evidence_version_id)
     )
 
+    allow_uncited_snapshot = _session_has_analyst_notes(deps, sess_snapshot)
+    raw_unit_snap = deps.repository.read("units", unit_id)
+    prev_rev_snap: s.TextRevision | None = None
+    if raw_unit_snap is not None and raw_unit_snap.get("working_revision_id"):
+        raw_prev = deps.repository.read("revisions", raw_unit_snap["working_revision_id"])
+        if raw_prev is not None:
+            prev_rev_snap = s.TextRevision.model_validate(raw_prev)
+
     normalized_doc = normalize(command.document) if command.document is not None else None
     submitted_ref: ArtifactRef | None = None
     if normalized_doc is not None:
+        snapshot_bindings = resolve_paragraph_season_ids(
+            normalized_doc,
+            explicit_bindings=command.paragraph_season_ids,
+            previous_document=prev_rev_snap.document if prev_rev_snap else None,
+            previous_bindings=prev_rev_snap.paragraph_season_ids if prev_rev_snap else (),
+        )
         try:
             validate_seasonal_document(
                 normalized_doc,
                 manifest,
                 calendar=sess_snapshot.calendar,
+                paragraph_season_ids=snapshot_bindings,
+                allow_uncited_body_paragraphs=allow_uncited_snapshot,
+                require_complete_paragraph_bindings=(command.paragraph_season_ids is not None),
             )
         except ValueError as exc:
             unprocessable("invalid_report_document", str(exc), field="document")
@@ -407,9 +476,12 @@ def submit_rewrite_unit(
             tx,
             deps,
             session_id=session_id,
+            session=session,
+            manifest=manifest,
             unit=unit,
             submitted_doc=normalized_doc,
             submitted_ref=submitted_ref,
+            explicit_bindings=command.paragraph_season_ids,
             comment=instruction,
         )
         updated_unit = s.ReviewUnit.model_validate(

@@ -1,6 +1,6 @@
 {
-  "version": "0.1",
-  "status": "prototype calendar; one-month editorial windows specified by user; historical differences documented",
+  "version": "2.0",
+  "status": "operational seasonal calendar; 3-month pre-season lead and 2-month closing review with deterministic transition-overlap resolution",
   "report_date_is_availability_cutoff": true,
   "postseason_mode": "past_only_no_exceptions",
   "seasonal_input_variables": [
@@ -33,9 +33,9 @@
             "page": 5,
             "evidence": "highlighted calendar cells, visually inspected"
           },
-          "preseason_lead_months": 1,
-          "closing_review_months": 1,
-          "editorial_window_status": "prototype rule specified by user; not a universally observed report convention"
+          "preseason_lead_months": 3,
+          "closing_review_months": 2,
+          "editorial_window_status": "SO-1.3 operational rule: up to 3-month pre-season lead, 2-month closing review; transition overlaps resolve to past_and_future"
         },
         {
           "season_id": "short_rains",
@@ -50,9 +50,9 @@
             "page": 5,
             "evidence": "highlighted calendar cells, visually inspected"
           },
-          "preseason_lead_months": 1,
-          "closing_review_months": 1,
-          "editorial_window_status": "prototype rule specified by user; not a universally observed report convention"
+          "preseason_lead_months": 3,
+          "closing_review_months": 2,
+          "editorial_window_status": "SO-1.3 operational rule: up to 3-month pre-season lead, 2-month closing review; transition overlaps resolve to past_and_future"
         }
       ]
     },
@@ -86,9 +86,9 @@
             "page": 9,
             "evidence": "highlighted calendar cells, visually inspected"
           },
-          "preseason_lead_months": 1,
-          "closing_review_months": 1,
-          "editorial_window_status": "prototype rule specified by user; not a universally observed report convention"
+          "preseason_lead_months": 3,
+          "closing_review_months": 2,
+          "editorial_window_status": "SO-1.3 operational rule: up to 3-month pre-season lead, 2-month closing review; transition overlaps resolve to past_and_future"
         }
       ]
     },
@@ -119,9 +119,9 @@
             "page": 6,
             "evidence": "highlighted calendar cells, visually inspected"
           },
-          "preseason_lead_months": 1,
-          "closing_review_months": 1,
-          "editorial_window_status": "prototype rule specified by user; not a universally observed report convention"
+          "preseason_lead_months": 3,
+          "closing_review_months": 2,
+          "editorial_window_status": "SO-1.3 operational rule: up to 3-month pre-season lead, 2-month closing review; transition overlaps resolve to past_and_future"
         }
       ]
     },
@@ -151,9 +151,9 @@
             "page": 10,
             "evidence": "highlighted calendar cells, visually inspected"
           },
-          "preseason_lead_months": 1,
-          "closing_review_months": 1,
-          "editorial_window_status": "prototype rule specified by user; not a universally observed report convention"
+          "preseason_lead_months": 3,
+          "closing_review_months": 2,
+          "editorial_window_status": "SO-1.3 operational rule: up to 3-month pre-season lead, 2-month closing review; transition overlaps resolve to past_and_future"
         },
         {
           "season_id": "gulf_of_guinea",
@@ -174,9 +174,9 @@
             "page": 10,
             "evidence": "highlighted calendar cells, visually inspected"
           },
-          "preseason_lead_months": 1,
-          "closing_review_months": 1,
-          "editorial_window_status": "prototype rule specified by user; not a universally observed report convention"
+          "preseason_lead_months": 3,
+          "closing_review_months": 2,
+          "editorial_window_status": "SO-1.3 operational rule: up to 3-month pre-season lead, 2-month closing review; transition overlaps resolve to past_and_future"
         }
       ]
     },
@@ -208,9 +208,9 @@
             "page": 8,
             "evidence": "highlighted calendar cells, visually inspected"
           },
-          "preseason_lead_months": 1,
-          "closing_review_months": 1,
-          "editorial_window_status": "prototype rule specified by user; not a universally observed report convention"
+          "preseason_lead_months": 3,
+          "closing_review_months": 2,
+          "editorial_window_status": "SO-1.3 operational rule: up to 3-month pre-season lead, 2-month closing review; transition overlaps resolve to past_and_future"
         }
       ]
     },
@@ -242,9 +242,9 @@
             "page": 7,
             "evidence": "highlighted calendar cells, visually inspected"
           },
-          "preseason_lead_months": 1,
-          "closing_review_months": 1,
-          "editorial_window_status": "prototype rule specified by user; not a universally observed report convention"
+          "preseason_lead_months": 3,
+          "closing_review_months": 2,
+          "editorial_window_status": "SO-1.3 operational rule: up to 3-month pre-season lead, 2-month closing review; transition overlaps resolve to past_and_future"
         }
       ]
     },
@@ -274,9 +274,9 @@
             "page": 12,
             "evidence": "highlighted calendar cells, visually inspected"
           },
-          "preseason_lead_months": 1,
-          "closing_review_months": 1,
-          "editorial_window_status": "prototype rule specified by user; not a universally observed report convention"
+          "preseason_lead_months": 3,
+          "closing_review_months": 2,
+          "editorial_window_status": "SO-1.3 operational rule: up to 3-month pre-season lead, 2-month closing review; transition overlaps resolve to past_and_future"
         },
         {
           "season_id": "southeast_asia",
@@ -295,9 +295,9 @@
             "page": 12,
             "evidence": "highlighted calendar cells, visually inspected"
           },
-          "preseason_lead_months": 1,
-          "closing_review_months": 1,
-          "editorial_window_status": "prototype rule specified by user; not a universally observed report convention"
+          "preseason_lead_months": 3,
+          "closing_review_months": 2,
+          "editorial_window_status": "SO-1.3 operational rule: up to 3-month pre-season lead, 2-month closing review; transition overlaps resolve to past_and_future"
         }
       ]
     },
@@ -329,9 +329,9 @@
             "page": 7,
             "evidence": "highlighted calendar cells, visually inspected"
           },
-          "preseason_lead_months": 1,
-          "closing_review_months": 1,
-          "editorial_window_status": "prototype rule specified by user; not a universally observed report convention"
+          "preseason_lead_months": 3,
+          "closing_review_months": 2,
+          "editorial_window_status": "SO-1.3 operational rule: up to 3-month pre-season lead, 2-month closing review; transition overlaps resolve to past_and_future"
         }
       ]
     },
@@ -365,9 +365,9 @@
             "page": 11,
             "evidence": "highlighted calendar cells, visually inspected"
           },
-          "preseason_lead_months": 1,
-          "closing_review_months": 1,
-          "editorial_window_status": "prototype rule specified by user; not a universally observed report convention"
+          "preseason_lead_months": 3,
+          "closing_review_months": 2,
+          "editorial_window_status": "SO-1.3 operational rule: up to 3-month pre-season lead, 2-month closing review; transition overlaps resolve to past_and_future"
         },
         {
           "season_id": "postrera",
@@ -383,9 +383,9 @@
             "page": 11,
             "evidence": "highlighted calendar cells, visually inspected"
           },
-          "preseason_lead_months": 1,
-          "closing_review_months": 1,
-          "editorial_window_status": "prototype rule specified by user; not a universally observed report convention"
+          "preseason_lead_months": 3,
+          "closing_review_months": 2,
+          "editorial_window_status": "SO-1.3 operational rule: up to 3-month pre-season lead, 2-month closing review; transition overlaps resolve to past_and_future"
         },
         {
           "season_id": "south_america_northern",
@@ -406,9 +406,9 @@
             "page": 11,
             "evidence": "highlighted calendar cells, visually inspected"
           },
-          "preseason_lead_months": 1,
-          "closing_review_months": 1,
-          "editorial_window_status": "prototype rule specified by user; not a universally observed report convention"
+          "preseason_lead_months": 3,
+          "closing_review_months": 2,
+          "editorial_window_status": "SO-1.3 operational rule: up to 3-month pre-season lead, 2-month closing review; transition overlaps resolve to past_and_future"
         },
         {
           "season_id": "south_america_southern",
@@ -428,9 +428,67 @@
             "page": 11,
             "evidence": "highlighted calendar cells, visually inspected"
           },
-          "preseason_lead_months": 1,
-          "closing_review_months": 1,
-          "editorial_window_status": "prototype rule specified by user; not a universally observed report convention"
+          "preseason_lead_months": 3,
+          "closing_review_months": 2,
+          "editorial_window_status": "SO-1.3 operational rule: up to 3-month pre-season lead, 2-month closing review; transition overlaps resolve to past_and_future"
+        }
+      ]
+    },
+    {
+      "region_id": "eastern_africa_yemen",
+      "label": "Eastern Africa and Yemen (AFY)",
+      "map_codes": [
+        "AFY"
+      ],
+      "optional_map_codes": [
+        "AFE",
+        "YEM"
+      ],
+      "map_selection_note": "AFY covers Eastern Africa (Sudans / Ethiopia Meher) and Yemen only, without a Horn of Africa section. Observed maps may use AFE or YEM codes.",
+      "observed_prefixes": [
+        "maps/RBN/AFY/",
+        "maps/RBN/AFE/",
+        "maps/RBC/YEM/"
+      ],
+      "seasons": [
+        {
+          "season_id": "sudans_meher",
+          "label": "Sudans / Ethiopia Meher",
+          "rainy_months": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "source": {
+            "file": "Reports/Global_Seasonal_Outlook_2026_05.pdf",
+            "page": 9,
+            "evidence": "highlighted calendar cells, visually inspected"
+          },
+          "preseason_lead_months": 3,
+          "closing_review_months": 2,
+          "editorial_window_status": "SO-1.3 operational rule: up to 3-month pre-season lead, 2-month closing review; transition overlaps resolve to past_and_future"
+        },
+        {
+          "season_id": "yemen_summer",
+          "label": "Yemen summer rains (highlands; local calendars vary)",
+          "rainy_months": [
+            7,
+            8,
+            9,
+            10
+          ],
+          "source": {
+            "file": "Business Rules/Seasonal_Outlook_Drafter_AI_Business_Rules.docx",
+            "page": 1,
+            "evidence": "SO-1.1 first-class AFY domain definition"
+          },
+          "preseason_lead_months": 3,
+          "closing_review_months": 2,
+          "editorial_window_status": "SO-1.3 operational rule: up to 3-month pre-season lead, 2-month closing review; transition overlaps resolve to past_and_future"
         }
       ]
     }
@@ -441,9 +499,9 @@
   ],
   "seasonal_lead_selection_status": "explicitly confirmed prototype simplification, after review of historical exceptions",
   "editorial_window_source": {
-    "type": "user_clarification",
-    "date": "2026-09-14",
-    "rule": "previous calendar month: future_only; season months inclusive: past_and_future; following calendar month: past_only; other months: excluded",
-    "historical_validation": "verifica_finestra_mensile.md"
+    "type": "business_rules_v2",
+    "date": "2026-12-17",
+    "rule": "up to 3 calendar months before season start: future_only; season months inclusive: past_and_future; up to 2 calendar months after season end: past_only; overlap of closing and lead resolves to past_and_future; other months: excluded",
+    "historical_validation": "Business Rules/Seasonal_Outlook_Drafter_AI_Business_Rules.docx (SO-1.3)"
   }
 }

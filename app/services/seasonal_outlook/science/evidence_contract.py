@@ -88,9 +88,11 @@ def schema(stage, lookup):
         resolution = create_model('IssueDecision', __base__=Resolution, issue_id=(allowed(iid), ...))
         return create_model('VisionRefinement', __base__=Record, evidence=(bundle, ...),
             issue_resolutions=(list[resolution], Field(max_length=0) if not iid else ...), limitations=(list[Text], ...))
-    resolution = create_model('CommentDecision', __base__=FeedbackResolution, evidence_ids=ref_list(eid))
-    return create_model('VisionFeedback', __base__=Record, evidence=(bundle, ...),
-        resolutions=(list[resolution], Field(min_length=1)), limitations=(list[Text], ...))
+    if stage == 'feedback':
+        resolution = create_model('CommentDecision', __base__=FeedbackResolution, evidence_ids=ref_list(eid))
+        return create_model('VisionFeedback', __base__=Record, evidence=(bundle, ...),
+            resolutions=(list[resolution], Field(min_length=1)), limitations=(list[Text], ...))
+    raise ValueError(f'Unknown evidence stage: {stage!r}')
 
 
 def model_evidence(bundle, lookup):

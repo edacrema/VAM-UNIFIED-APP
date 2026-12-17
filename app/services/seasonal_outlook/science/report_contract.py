@@ -1,16 +1,102 @@
 """Small operational GLM contracts; identifiers and provenance belong to Python."""
+from collections.abc import Mapping, Sequence
 import copy
-from typing import Annotated, Literal
+import re
+from typing import Annotated, Any, Literal
 from pydantic import Field, StringConstraints, create_model, model_validator
 from .schemas import Record
 
 VERSION = 'seasonal_report_v1'
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
+_BOILERPLATE_AVAIL_PREFIX_RE = re.compile(
+    r'^Report date and availability cutoff:\s*\d{4}-\d{2}-\d{2}\.\s*'
+)
+_BOILERPLATE_PRODUCT_PREFIXES = (
+    'Observed rainfall (% of average).',
+    'Pure ten-day forecast.',
+    'One-month observations + forecast.',
+    'Seasonal rainfall forecast.',
+    'Seasonal temperature forecast.',
+    'Other / not yet identified.',
+)
+_BOILERPLATE_ISSUE_SUFFIX_RE = re.compile(
+    r'\s*Analyst-declared issue date:\s*\d{4}-\d{2}-\d{2}\.\s*$'
+)
+
+
+def is_product_compatible_with_mode(product_kind: str | None, mode: str | None) -> bool:
+    """Authoritative SO-3.1 / SO-6.3 product_kind <-> seasonal cycle mode matrix (Option 6A)."""
+    if mode == 'past_only':
+        return product_kind == 'observed'
+    if mode == 'future_only':
+        return product_kind in ('forecast', 'mixed')
+    if mode == 'past_and_future':
+        return product_kind in ('observed', 'forecast', 'mixed', 'other', 'unknown')
+    return False
+
+
+def mode_incompatibility_code(product_kind: str | None, mode: str | None) -> str | None:
+    if mode is None or mode == 'excluded':
+        return 'ineligible_season'
+    if mode == 'past_only' and product_kind != 'observed':
+        return 'postseason_non_observed'
+    if mode == 'future_only' and product_kind not in ('forecast', 'mixed'):
+        return 'preseason_non_future'
+    if not is_product_compatible_with_mode(product_kind, mode):
+        return 'incompatible_product_kind'
+    return None
+
+
+def extract_figure_analyst_note(figure: Mapping[str, Any]) -> str:
+    if 'analyst_note' in figure:
+        return str(figure.get('analyst_note') or '').strip()
+    meta = str(figure.get('metadata_note') or '').strip()
+    if not meta:
+        return ''
+    for prefix in _BOILERPLATE_PRODUCT_PREFIXES:
+        if meta.startswith(prefix):
+            meta = meta[len(prefix):].strip()
+            break
+    meta = _BOILERPLATE_ISSUE_SUFFIX_RE.sub('', meta).strip()
+    return meta
+
+
+def pack_has_analyst_notes(pack: Mapping[str, Any] | None) -> bool:
+    if not pack:
+        return False
+    if 'analyst_notes' in pack:
+        if str(pack.get('analyst_notes') or '').strip():
+            return True
+    else:
+        avail = str(pack.get('availability_note') or '').strip()
+        stripped = _BOILERPLATE_AVAIL_PREFIX_RE.sub('', avail).strip()
+        if stripped:
+            return True
+    for fig in pack.get('figures') or ():
+        if isinstance(fig, Mapping) and extract_figure_analyst_note(fig):
+            return True
+    return False
+
+
+def has_analyst_notes(
+    *,
+    session_notes: str = '',
+    staged_maps: Sequence[Any] = (),
+    pack: Mapping[str, Any] | None = None,
+) -> bool:
+    if str(session_notes or '').strip():
+        return True
+    for item in staged_maps:
+        note = item.get('note', '') if isinstance(item, Mapping) else getattr(item, 'note', '')
+        if str(note or '').strip():
+            return True
+    return pack_has_analyst_notes(pack)
+
 
 class Paragraph(Record):
     text: Text
-    evidence_ids: list[str] = Field(min_length=1)
+    evidence_ids: list[str] = Field(default_factory=list)
     season_ids: list[str] = Field(min_length=1)
 
 
@@ -82,8 +168,10 @@ def draft_schema(state):
     sids = tuple(s['season_id'] for s in state['pack']['calendar'] if s['mode'] != 'excluded')
     if not sids:
         raise ValueError('No eligible seasonal cycle.')
+    allow_uncited = pack_has_analyst_notes(state.get('pack'))
+    evidence_field = (list[Literal[eids]], ...) if allow_uncited else (list[Literal[eids]], Field(min_length=1))
     paragraph = create_model('SourcedParagraph', __base__=Paragraph,
-        evidence_ids=(list[Literal[eids]], Field(min_length=1)),
+        evidence_ids=evidence_field,
         season_ids=(list[Literal[sids]], Field(min_length=1)))
     report = create_model('SourcedReport', __base__=Report,
         headline_evidence_ids=(list[Literal[eids]], Field(min_length=1)),
@@ -121,14 +209,19 @@ def validate_report(report, state):
     errors = []
     signals = {s['evidence_id']: m for m in state['evidence']['maps'] for s in m['signals']}
     modes = {s['season_id']: s['mode'] for s in state['pack']['calendar']}
+    allow_uncited = pack_has_analyst_notes(state.get('pack'))
     if report.get('case_id') != state['pack']['case_id']:
         errors.append('case_id_mismatch')
     if not report.get('headline', '').strip() or not report.get('paragraphs'):
         errors.append('empty_report')
     linked = set()
     for p in report.get('paragraphs', []):
-        if not p['text'].strip() or not p['evidence_ids'] or not p['season_ids']:
+        if not p['text'].strip() or not p['season_ids'] or (not allow_uncited and not p['evidence_ids']):
             errors.append('empty_or_unlinked_paragraph')
+        for sid in p['season_ids']:
+            mode = modes.get(sid)
+            if mode is None or mode == 'excluded':
+                errors.append('ineligible_season:' + sid)
         for eid in p['evidence_ids']:
             linked.add(eid)
             m = signals.get(eid)
@@ -140,11 +233,10 @@ def validate_report(report, state):
             for sid in p['season_ids']:
                 mode = modes.get(sid)
                 if mode is None or mode == 'excluded':
-                    errors.append('ineligible_season:' + sid)
-                if mode == 'past_only' and m['product_kind'] != 'observed':
-                    errors.append('postseason_non_observed:' + eid)
-                if mode == 'future_only' and m['product_kind'] not in ('forecast', 'mixed'):
-                    errors.append('preseason_non_future:' + eid)
+                    continue
+                err_code = mode_incompatibility_code(m.get('product_kind'), mode)
+                if err_code is not None:
+                    errors.append(f'{err_code}:{eid}')
     refs = set(report.get('headline_evidence_ids', []))
     if not refs or not refs <= linked:
         errors.append('headline_sources_not_in_body')

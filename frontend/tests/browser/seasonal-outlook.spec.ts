@@ -554,6 +554,29 @@ test("Seasonal Outlook HITL 2.0 handles interrupted upload retry, iterative evid
       path.endsWith(`/sessions/${sessionId}/extract`) &&
       method === "POST"
     ) {
+      const extractPayload = route.request().postDataJSON() as {
+        expected_session_revision?: number;
+      } | null;
+      if (
+        extractPayload?.expected_session_revision !== undefined &&
+        extractPayload.expected_session_revision !== Number(sessionState.revision)
+      ) {
+        await route.fulfill({
+          status: 409,
+          contentType: "application/json",
+          body: JSON.stringify({
+            error: {
+              schema_version: "1",
+              code: "stale_session_revision",
+              message: `Session revision ${extractPayload.expected_session_revision} does not match current revision ${sessionState.revision}.`,
+              retryable: false,
+              latest_session_revision: Number(sessionState.revision),
+              issues: [],
+            },
+          }),
+        });
+        return;
+      }
       sessionState.revision = Number(sessionState.revision) + 1;
       sessionState.status = "preparing";
       sessionState.active_operation_id = "op-ext";
@@ -910,6 +933,17 @@ test("Seasonal Outlook HITL 2.0 handles interrupted upload retry, iterative evid
           confirmed_revision: unitStatus === "confirmed" ? revObj : null,
           review_id: "review-1",
           history: [revObj],
+          reviewer_warnings: [
+            {
+              code: "so_unsupplied_external_context",
+              category: "external_context",
+              rule_id: "SO-5.2",
+              severity: "warning",
+              message:
+                "Verify provenance of external climate driver reference before confirming.",
+              excerpt: "La Nina",
+            },
+          ],
         }),
       });
       return;
@@ -1174,11 +1208,13 @@ test("Seasonal Outlook HITL 2.0 handles interrupted upload retry, iterative evid
     .getByRole("button", { name: "Confirm evidence and freeze workspace" })
     .click();
 
-  // Inside HitlSessionView: start drafting, inspect rich-text draft with [S1] citation, confirm, assemble, and check 3 exports
+  // Inside HitlSessionView: start drafting, inspect rich-text draft with [S1] citation, non-blocking warnings banner, confirm, assemble, and check 3 exports
   await page.getByRole("button", { name: "Start report drafting" }).click();
   await expect(
     page.getByText(/Below-average MAM rainfall across Northern Kenya/),
   ).toBeVisible();
+  await expect(page.getByTestId("reviewer-warnings-banner")).toBeVisible();
+  await expect(page.getByText(/\[SO-5\.2\]/)).toBeVisible();
 
   await page
     .getByRole("button", { name: "Confirm exact visible section" })

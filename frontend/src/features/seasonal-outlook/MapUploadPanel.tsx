@@ -54,7 +54,9 @@ export default function MapUploadPanel({
   stagedMaps: StagedMap[];
   limits?: SeasonalLimits;
   expectedChecklist: string[];
-  onPreparationUpdated: (updated: AnalyticalPreparation) => void;
+  onPreparationUpdated: (
+    updated: AnalyticalPreparation,
+  ) => Promise<void> | void;
   onPendingCountChange: (count: number) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -126,7 +128,7 @@ export default function MapUploadPanel({
     setBusy(true);
     try {
       const updated = await deleteSeasonalMap(sessionId, figureId);
-      onPreparationUpdated(updated);
+      await onPreparationUpdated(updated);
       syncPending(pending, updated.staged_maps);
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
@@ -148,6 +150,7 @@ export default function MapUploadPanel({
 
     setBusy(true);
     let latestMaps = stagedMaps;
+    let latestPrep: AnalyticalPreparation | null = null;
     try {
       for (let i = 0; i < validation.readyToUpload.length; i += 1) {
         const item = validation.readyToUpload[i];
@@ -160,8 +163,8 @@ export default function MapUploadPanel({
           issue_date: item.issueDate || undefined,
           note: item.note,
         });
+        latestPrep = updatedPrep;
         latestMaps = updatedPrep.staged_maps;
-        onPreparationUpdated(updatedPrep);
       }
       setUploadProgress("");
       setPending([]);
@@ -178,6 +181,19 @@ export default function MapUploadPanel({
           : String(err),
       );
     } finally {
+      if (latestPrep) {
+        try {
+          await onPreparationUpdated(latestPrep);
+        } catch (syncErr: unknown) {
+          setErrorMsg((prev) =>
+            prev
+              ? prev
+              : syncErr instanceof Error
+                ? syncErr.message
+                : String(syncErr),
+          );
+        }
+      }
       setBusy(false);
     }
   }

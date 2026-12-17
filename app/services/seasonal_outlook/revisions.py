@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any, Literal
 from uuid import UUID, uuid4
+
+from pydantic import BaseModel, Field, create_model
 
 from app.services.seasonal_outlook import engine, prompts
 from app.services.seasonal_outlook import schemas as s
@@ -16,6 +19,7 @@ from app.services.seasonal_outlook.contracts import (
     command_hash,
     conflict,
     not_found,
+    resolve_paragraph_season_ids,
     unprocessable,
     validate_expected,
     validate_seasonal_document,
@@ -27,8 +31,13 @@ from app.services.seasonal_outlook.model_gateway import (
     SeasonalModelError,
     execute_stage_with_audit,
 )
+from app.services.seasonal_outlook.reviewer_warnings import (
+    detect_seasonal_reviewer_warnings,
+)
 from app.services.seasonal_outlook.runtime import SeasonalRuntime
+from app.services.seasonal_outlook.science import report_contract as rc
 from app.services.seasonal_outlook.science.files import model_case
+from app.services.seasonal_outlook.science.schemas import Record as ScienceRecord
 from app.shared.documents.rich_text.codec import content_hash, normalize, projections
 from app.shared.documents.rich_text.schema import CanonicalDocument
 from app.shared.infrastructure.operation_runtime import OperationContext
@@ -45,6 +54,7 @@ def build_text_revision(
     created_at: Any,
     document_artifact: ArtifactRef,
     comment: str | None = None,
+    paragraph_season_ids: tuple[s.ParagraphSeasonBinding, ...] = (),
 ) -> s.TextRevision:
     normalized_doc = normalize(document)
     plain, md = projections(normalized_doc)
@@ -62,6 +72,52 @@ def build_text_revision(
         document=normalized_doc,
         document_artifact=document_artifact,
         comment=comment,
+        paragraph_season_ids=paragraph_season_ids,
+    )
+
+
+def _rewrite_answer_model(calendar: Sequence[dict[str, Any]]) -> type[BaseModel]:
+    eligible_sids = tuple(
+        str(entry["season_id"])
+        for entry in calendar
+        if entry.get("season_id") and entry.get("mode") != "excluded"
+    )
+    if not eligible_sids:
+        raise SeasonalModelError("ineligible_season", "No eligible seasonal cycle for rewrite.")
+    scope_model = create_model(
+        "RewriteParagraphScope",
+        __base__=ScienceRecord,
+        paragraph_index=(int, Field(ge=0)),
+        season_ids=(list[Literal[eligible_sids]], Field(min_length=1)),
+    )
+    return create_model(
+        "SeasonalRewriteAnswer",
+        __base__=ScienceRecord,
+        document=(CanonicalDocument, ...),
+        paragraph_season_ids=(list[scope_model], Field(min_length=1)),
+    )
+
+
+def _session_has_analyst_notes(
+    deps: SeasonalRuntime,
+    session: s.ReportSession,
+    *,
+    tx: Any | None = None,
+) -> bool:
+    if str(session.notes or "").strip():
+        return True
+    raw_prep = (
+        tx.get("preparation", session.session_id)
+        if tx is not None
+        else deps.repository.read("preparation", session.session_id)
+    )
+    if raw_prep is None:
+        return False
+    prep = s.AnalyticalPreparation.model_validate(raw_prep)
+    return rc.has_analyst_notes(
+        session_notes=session.notes,
+        staged_maps=prep.staged_maps,
+        pack=prep.pack,
     )
 
 
@@ -97,12 +153,29 @@ def save_draft(
     manifest = s.EvidenceManifest.model_validate(
         deps.repository.read("evidence", sess_snapshot.evidence_version_id)
     )
+    allow_uncited_snapshot = _session_has_analyst_notes(deps, sess_snapshot)
+    raw_unit_snap = deps.repository.read("units", unit_id)
+    prev_rev_snap: s.TextRevision | None = None
+    if raw_unit_snap is not None and raw_unit_snap.get("working_revision_id"):
+        raw_prev = deps.repository.read("revisions", raw_unit_snap["working_revision_id"])
+        if raw_prev is not None:
+            prev_rev_snap = s.TextRevision.model_validate(raw_prev)
+
     normalized_doc = normalize(command.document)
+    snapshot_bindings = resolve_paragraph_season_ids(
+        normalized_doc,
+        explicit_bindings=command.paragraph_season_ids,
+        previous_document=prev_rev_snap.document if prev_rev_snap else None,
+        previous_bindings=prev_rev_snap.paragraph_season_ids if prev_rev_snap else (),
+    )
     try:
         validate_seasonal_document(
             normalized_doc,
             manifest,
             calendar=sess_snapshot.calendar,
+            paragraph_season_ids=snapshot_bindings,
+            allow_uncited_body_paragraphs=allow_uncited_snapshot,
+            require_complete_paragraph_bindings=(command.paragraph_season_ids is not None),
         )
     except ValueError as exc:
         unprocessable("invalid_report_document", str(exc), field="document")
@@ -143,6 +216,30 @@ def save_draft(
                 unit,
             )
 
+        prev_rev = (
+            verified_revision(tx, deps, unit.working_revision_id)
+            if unit.working_revision_id
+            else None
+        )
+        effective_bindings = resolve_paragraph_season_ids(
+            normalized_doc,
+            explicit_bindings=command.paragraph_season_ids,
+            previous_document=prev_rev.document if prev_rev else None,
+            previous_bindings=prev_rev.paragraph_season_ids if prev_rev else (),
+        )
+        allow_uncited = _session_has_analyst_notes(deps, session, tx=tx)
+        try:
+            validate_seasonal_document(
+                normalized_doc,
+                manifest,
+                calendar=session.calendar,
+                paragraph_season_ids=effective_bindings,
+                allow_uncited_body_paragraphs=allow_uncited,
+                require_complete_paragraph_bindings=(command.paragraph_season_ids is not None),
+            )
+        except ValueError as exc:
+            unprocessable("invalid_report_document", str(exc), field="document")
+
         text_rev = build_text_revision(
             unit,
             normalized_doc,
@@ -150,6 +247,7 @@ def save_draft(
             created_at=deps.clock(),
             document_artifact=doc_ref,
             comment=command.comment or None,
+            paragraph_season_ids=effective_bindings,
         )
         register_session_artifact(tx, session_id, doc_ref, kind="text_revision")
         tx.put("revisions", str(text_rev.revision_id), record(text_rev), immutable=True)
@@ -182,11 +280,35 @@ def save_draft(
             record(session),
             updated_at=deps.clock().isoformat(),
         )
+        raw_prep = tx.get("preparation", session_id)
+        prep_model = (
+            s.AnalyticalPreparation.model_validate(raw_prep)
+            if raw_prep is not None
+            else None
+        )
+        fig_notes = [
+            m.note for m in (prep_model.staged_maps if prep_model is not None else ()) if m.note
+        ]
+        if prep_model is not None and isinstance(prep_model.pack, dict):
+            fig_notes.extend(
+                str(f.get("metadata_note") or "")
+                for f in prep_model.pack.get("figures", [])
+                if isinstance(f, dict) and f.get("metadata_note")
+            )
+        warnings = detect_seasonal_reviewer_warnings(
+            normalized_doc,
+            manifest=manifest,
+            region_id=session.region_id,
+            calendar=session.calendar,
+            session_notes=session.notes,
+            figure_notes=fig_notes,
+        )
         return record(
             s.SavedDraft(
                 session_revision=updated_sess["revision"],
                 unit_revision=updated_unit["revision"],
                 working_revision=text_rev,
+                reviewer_warnings=warnings,
             )
         )
 
@@ -210,8 +332,10 @@ def generate_ai_rewrite_candidate(
     receipt_id = f"{context.session_id}:rewrite:{context.operation_id}"
     existing_receipt = deps.repository.read("stage_receipts", receipt_id)
     if existing_receipt is not None:
-        raw_doc = read_json_artifact(deps.artifacts, existing_receipt["artifact"])
-        return normalize(CanonicalDocument.model_validate(raw_doc))
+        raw_receipt = read_json_artifact(deps.artifacts, existing_receipt["artifact"])
+        if isinstance(raw_receipt, dict) and "document" in raw_receipt and "paragraph_season_ids" in raw_receipt:
+            return normalize(CanonicalDocument.model_validate(raw_receipt["document"]))
+        return normalize(CanonicalDocument.model_validate(raw_receipt))
 
     state, manifest = build_isolated_report_state(deps, str(context.session_id))
     op_rec = deps.repository.read("operations", context.operation_id) or {}
@@ -226,7 +350,7 @@ def generate_ai_rewrite_candidate(
     base_rev = s.TextRevision.model_validate(deps.repository.read("revisions", target_rev_id))
 
     # Strict stage isolation: ONLY calendar/case, confirmed signals, allowed UUID citations,
-    # current CanonicalDocument, and the prose rewrite instruction. Never map images or raw map comments.
+    # current CanonicalDocument + paragraph_season_ids, and the prose rewrite instruction.
     allowed_citations_payload = [
         {
             "source_id": str(detail.source_id),
@@ -253,19 +377,46 @@ def generate_ai_rewrite_candidate(
         "confirmed_evidence": state["evidence"],
         "allowed_citations": allowed_citations_payload,
         "current_document": record(base_rev.document),
+        "current_paragraph_season_ids": [record(b) for b in base_rev.paragraph_season_ids],
         "analyst_instruction": instruction,
     }
-    response_schema = CanonicalDocument.model_json_schema()
+    if "analyst_comments" in payload or "evidence_v1" in payload or "images" in payload:
+        raise SeasonalModelError(
+            "stage_isolation_violation",
+            "Rewrite stage attempted to access isolated vision artifacts.",
+        )
+
     calendar = state["pack"].get("calendar", ())
+    allow_uncited = rc.pack_has_analyst_notes(state.get("pack"))
+    answer_model = _rewrite_answer_model(calendar)
+    response_schema = answer_model.model_json_schema()
 
-    def _validate_candidate(resp: dict[str, Any]) -> CanonicalDocument:
+    def _validate_candidate(
+        resp: dict[str, Any],
+    ) -> tuple[CanonicalDocument, tuple[s.ParagraphSeasonBinding, ...]]:
         raw_obj = engine.parse_reply(resp)
-        candidate = normalize(CanonicalDocument.model_validate(raw_obj))
-        validate_seasonal_document(candidate, manifest, calendar=calendar)
-        return candidate
+        validated = answer_model.model_validate(raw_obj)
+        candidate = normalize(validated.document)
+        bindings = tuple(
+            s.ParagraphSeasonBinding(
+                paragraph_index=int(item.paragraph_index),
+                season_ids=tuple(str(sid) for sid in item.season_ids),
+            )
+            for item in validated.paragraph_season_ids
+        )
+        validate_seasonal_document(
+            candidate,
+            manifest,
+            calendar=calendar,
+            paragraph_season_ids=bindings,
+            allow_uncited_body_paragraphs=allow_uncited,
+            require_complete_paragraph_bindings=True,
+        )
+        return candidate, bindings
 
+    rewrite_effective_rules = prompts.effective_rules(state, stage="rewrite")
     try:
-        rewritten_doc: CanonicalDocument = execute_stage_with_audit(
+        rewritten_doc, rewritten_bindings = execute_stage_with_audit(
             deps,
             context,
             stage="rewrite",
@@ -276,13 +427,17 @@ def generate_ai_rewrite_candidate(
             timeout_seconds=timeout_seconds,
             images=None,
             accept_response=_validate_candidate,
-            audit_metadata={"prompt_version": "seasonal-rewrite-v1"},
+            audit_metadata={
+                "contract_version": "seasonal_rewrite_v2",
+                "prompt_version": prompts.REWRITE_PROMPT_VERSION,
+                "effective_rules": rewrite_effective_rules,
+            },
         )
     except SeasonalModelError as first_err:
         if first_err.code != "llm_response_contract_error":
             raise
-        # One bounded `+structural-repair-v1` retry when model returned structurally invalid CanonicalDocument/citations.
-        rewritten_doc = execute_stage_with_audit(
+        # One bounded `+structural-repair-v1` retry when model returned structurally invalid output.
+        rewritten_doc, rewritten_bindings = execute_stage_with_audit(
             deps,
             context,
             stage="rewrite+structural-repair-v1",
@@ -294,12 +449,20 @@ def generate_ai_rewrite_candidate(
             images=None,
             accept_response=_validate_candidate,
             audit_metadata={
-                "prompt_version": "seasonal-rewrite-v1+structural-repair-v1",
+                "contract_version": "seasonal_rewrite_v2",
+                "prompt_version": f"{prompts.REWRITE_PROMPT_VERSION}+structural-repair-v1",
+                "effective_rules": rewrite_effective_rules,
                 "repair_reason": first_err.message,
             },
         )
 
-    candidate_ref = put_json_artifact(deps.artifacts, record(rewritten_doc))
+    candidate_ref = put_json_artifact(
+        deps.artifacts,
+        {
+            "document": record(rewritten_doc),
+            "paragraph_season_ids": [record(b) for b in rewritten_bindings],
+        },
+    )
 
     def _save_candidate(tx: Any, op: dict[str, Any], _session: dict[str, Any]) -> None:
         register_session_artifact(tx, context.session_id, candidate_ref, kind="stage_rewrite")
@@ -339,13 +502,34 @@ def validate_and_publish_rewrite_draft(
     receipt = deps.repository.read("stage_receipts", receipt_id)
     if receipt is None:
         raise SeasonalModelError("missing_rewrite_receipt", "Rewrite candidate output was not found.")
-    doc_ref = ArtifactRef.model_validate(receipt["artifact"])
-    raw_doc = read_json_artifact(deps.artifacts, doc_ref)
-    rewritten_doc = normalize(CanonicalDocument.model_validate(raw_doc))
+    receipt_ref = ArtifactRef.model_validate(receipt["artifact"])
+    raw_payload = read_json_artifact(deps.artifacts, receipt_ref)
+    if (
+        isinstance(raw_payload, dict)
+        and "document" in raw_payload
+        and "paragraph_season_ids" in raw_payload
+    ):
+        rewritten_doc = normalize(CanonicalDocument.model_validate(raw_payload["document"]))
+        rewritten_bindings = tuple(
+            s.ParagraphSeasonBinding.model_validate(item)
+            for item in raw_payload["paragraph_season_ids"]
+        )
+        doc_ref = put_json_artifact(deps.artifacts, record(rewritten_doc))
+        require_complete = True
+    else:
+        rewritten_doc = normalize(CanonicalDocument.model_validate(raw_payload))
+        rewritten_bindings = ()
+        doc_ref = receipt_ref
+        require_complete = False
+
+    allow_uncited = rc.pack_has_analyst_notes(state.get("pack"))
     validate_seasonal_document(
         rewritten_doc,
         manifest,
         calendar=state["pack"].get("calendar", ()),
+        paragraph_season_ids=rewritten_bindings,
+        allow_uncited_body_paragraphs=allow_uncited,
+        require_complete_paragraph_bindings=require_complete,
     )
 
     op_rec = deps.repository.read("operations", context.operation_id) or {}
@@ -361,6 +545,7 @@ def validate_and_publish_rewrite_draft(
         created_at=created_at,
         document_artifact=doc_ref,
         comment=instruction,
+        paragraph_season_ids=rewritten_bindings,
     )
     next_review_id = review_uuid(session_uuid, unit_uuid, new_rev.revision_id)
 
@@ -462,7 +647,14 @@ def commit_confirmed_unit(
         )
         resolved_rev_id = UUID(str(target_rev_id or unit.working_revision_id))
         rev = verified_revision(tx, deps, resolved_rev_id)
-        validate_seasonal_document(rev.document, manifest, calendar=sess_model.calendar)
+        allow_uncited = _session_has_analyst_notes(deps, sess_model, tx=tx)
+        validate_seasonal_document(
+            rev.document,
+            manifest,
+            calendar=sess_model.calendar,
+            paragraph_season_ids=rev.paragraph_season_ids,
+            allow_uncited_body_paragraphs=allow_uncited,
+        )
 
         conf_id = confirmation_uuid(session_uuid, unit_uuid, request_uuid)
         existing_conf = tx.get("confirmations", str(conf_id))
@@ -556,6 +748,7 @@ def reopen_confirmed_unit(
         created_at=created_at,
         document_artifact=doc_ref,
         comment=None,
+        paragraph_season_ids=source_rev.paragraph_season_ids,
     )
     next_review_id = review_uuid(session_uuid, unit_uuid, reopened_rev.revision_id)
 

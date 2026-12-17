@@ -89,26 +89,52 @@ export function suggestedProduct(filename: string): string {
 
 export function regionOption(region: SeasonalRegion): string {
   if (region.option_label) return region.option_label;
-  const code =
-    region.region_id === "eastern_africa_yemen"
-      ? "AFY"
-      : region.map_codes[0] || region.region_id.toUpperCase();
+  const code = region.map_codes[0] || region.region_id.toUpperCase();
   return `${code} — ${region.label}`;
 }
 
-export function seasonMode(month: number, rainyMonths: number[]): SeasonMode {
+function circularWindow(
+  anchor: number,
+  count: number,
+  direction: -1 | 1,
+): Set<number> {
+  const result = new Set<number>();
+  const steps = Math.max(0, Math.trunc(count));
+  for (let step = 1; step <= steps; step += 1) {
+    result.add(mod12(anchor - 1 + direction * step) + 1);
+  }
+  return result;
+}
+
+export function seasonMode(
+  month: number,
+  rainyMonths: number[],
+  preseasonLeadMonths = 1,
+  closingReviewMonths = 1,
+): SeasonMode {
+  if (rainyMonths.length === 0) {
+    return "excluded";
+  }
   if (rainyMonths.includes(month)) {
     return "past_and_future";
   }
-  if (rainyMonths.length > 0) {
-    const first = rainyMonths[0];
-    const last = rainyMonths[rainyMonths.length - 1];
-    if (month === mod12(first - 2) + 1) {
-      return "future_only";
-    }
-    if (month === mod12(last) + 1) {
-      return "past_only";
-    }
+  const leadCount = Math.max(0, Math.min(3, Math.trunc(preseasonLeadMonths)));
+  const closingCount = Math.max(
+    0,
+    Math.min(2, Math.trunc(closingReviewMonths)),
+  );
+  const first = rainyMonths[0];
+  const last = rainyMonths[rainyMonths.length - 1];
+  const inLead = circularWindow(first, leadCount, -1).has(month);
+  const inClosing = circularWindow(last, closingCount, 1).has(month);
+  if (inClosing && inLead) {
+    return "past_and_future";
+  }
+  if (inClosing) {
+    return "past_only";
+  }
+  if (inLead) {
+    return "future_only";
   }
   return "excluded";
 }
@@ -116,8 +142,19 @@ export function seasonMode(month: number, rainyMonths: number[]): SeasonMode {
 export function parseMonthFromIsoDate(reportDate: string): number | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(reportDate.trim());
   if (!match) return null;
+  const year = Number(match[1]);
   const month = Number(match[2]);
-  return month >= 1 && month <= 12 ? month : null;
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return month;
 }
 
 export function calendarFor(
@@ -131,7 +168,12 @@ export function calendarFor(
     season_id: s.season_id,
     label: s.label,
     rainy_months: s.rainy_months,
-    mode: seasonMode(month, s.rainy_months),
+    mode: seasonMode(
+      month,
+      s.rainy_months,
+      s.preseason_lead_months ?? 1,
+      s.closing_review_months ?? 1,
+    ),
   }));
 }
 

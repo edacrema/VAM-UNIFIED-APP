@@ -40,6 +40,7 @@ from app.services.seasonal_outlook.report_models import (
 )
 from app.services.seasonal_outlook.revisions import verified_revision
 from app.services.seasonal_outlook.runtime import SeasonalRuntime
+from app.services.seasonal_outlook.science import report_contract as rc
 from app.shared.documents.rich_text.codec import report_blocks, source_ids
 from app.shared.documents.rich_text.schema import Text
 from app.shared.infrastructure.operation_runtime import OperationContext
@@ -114,8 +115,23 @@ def report_authority(
         ):
             raise StorageConflict("report_confirmation_changed")
 
+        allow_uncited = rc.has_analyst_notes(
+            session_notes=session.notes,
+            staged_maps=prep.staged_maps,
+            pack=prep.pack,
+        )
+        # Option 3A: preserve read/re-export compatibility for already-confirmed pre-v2 revisions
+        # that predate per-paragraph season_ids tracking.
+        legacy_compat = not rev.paragraph_season_ids
         try:
-            validate_seasonal_document(rev.document, manifest, calendar=session.calendar)
+            validate_seasonal_document(
+                rev.document,
+                manifest,
+                calendar=session.calendar,
+                paragraph_season_ids=rev.paragraph_season_ids,
+                allow_uncited_body_paragraphs=allow_uncited,
+                legacy_compat=legacy_compat,
+            )
         except ValueError as exc:
             raise StorageConflict("report_invalid_citation") from exc
 

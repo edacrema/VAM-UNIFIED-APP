@@ -592,6 +592,20 @@
             "title": "Expected Unit Revision",
             "type": "integer"
           },
+          "paragraph_season_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ParagraphSeasonBinding"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paragraph Season Ids"
+          },
           "request_id": {
             "format": "uuid",
             "title": "Request Id",
@@ -2024,6 +2038,36 @@
         "title": "Paragraph",
         "type": "object"
       },
+      "ParagraphSeasonBinding": {
+        "additionalProperties": false,
+        "properties": {
+          "paragraph_index": {
+            "minimum": 0.0,
+            "title": "Paragraph Index",
+            "type": "integer"
+          },
+          "schema_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "season_ids": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Season Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "paragraph_index",
+          "season_ids"
+        ],
+        "title": "ParagraphSeasonBinding",
+        "type": "object"
+      },
       "PreparationChecks": {
         "additionalProperties": false,
         "properties": {
@@ -2429,9 +2473,28 @@
             "title": "Map Codes",
             "type": "array"
           },
+          "map_selection_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Map Selection Note"
+          },
           "option_label": {
             "title": "Option Label",
             "type": "string"
+          },
+          "optional_map_codes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Optional Map Codes",
+            "type": "array"
           },
           "region_id": {
             "title": "Region Id",
@@ -3725,6 +3788,71 @@
         "title": "ReviewUnit",
         "type": "object"
       },
+      "ReviewerWarning": {
+        "additionalProperties": false,
+        "description": "Non-blocking deterministic advisory warning surfaced beside a HITL review unit.",
+        "properties": {
+          "category": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Category",
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt"
+          },
+          "message": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "rule_id": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "1",
+            "default": "1",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "severity": {
+            "default": "warning",
+            "enum": [
+              "warning",
+              "info"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "category",
+          "rule_id",
+          "message"
+        ],
+        "title": "ReviewerWarning",
+        "type": "object"
+      },
       "RevisionRef": {
         "additionalProperties": false,
         "properties": {
@@ -3830,6 +3958,20 @@
               }
             ],
             "title": "Instruction"
+          },
+          "paragraph_season_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ParagraphSeasonBinding"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paragraph Season Ids"
           },
           "request_id": {
             "format": "uuid",
@@ -3991,6 +4133,20 @@
             "title": "Expected Unit Revision",
             "type": "integer"
           },
+          "paragraph_season_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ParagraphSeasonBinding"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paragraph Season Ids"
+          },
           "request_id": {
             "format": "uuid",
             "title": "Request Id",
@@ -4015,6 +4171,14 @@
       "SavedDraft": {
         "additionalProperties": false,
         "properties": {
+          "reviewer_warnings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReviewerWarning"
+            },
+            "title": "Reviewer Warnings",
+            "type": "array"
+          },
           "schema_version": {
             "const": "1",
             "default": "1",
@@ -4775,6 +4939,14 @@
             "title": "Origin",
             "type": "string"
           },
+          "paragraph_season_ids": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ParagraphSeasonBinding"
+            },
+            "title": "Paragraph Season Ids",
+            "type": "array"
+          },
           "plain_text": {
             "title": "Plain Text",
             "type": "string"
@@ -4861,6 +5033,14 @@
               }
             ],
             "title": "Review Id"
+          },
+          "reviewer_warnings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReviewerWarning"
+            },
+            "title": "Reviewer Warnings",
+            "type": "array"
           },
           "schema_version": {
             "const": "1",

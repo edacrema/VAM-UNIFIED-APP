@@ -10,6 +10,9 @@ from app.services.seasonal_outlook import inputs
 from app.services.seasonal_outlook import schemas as s
 from app.services.seasonal_outlook.contracts import not_found, unprocessable
 from app.services.seasonal_outlook.preparation_service import scan_session_records
+from app.services.seasonal_outlook.reviewer_warnings import (
+    detect_seasonal_reviewer_warnings,
+)
 from app.services.seasonal_outlook.runtime import SeasonalRuntime
 from app.shared.persistence.ports import ArtifactScope
 from app.shared.types import ArtifactRef
@@ -22,6 +25,8 @@ def get_service_info() -> s.ServiceInfo:
             label=reg["label"],
             option_label=inputs.region_option(reg),
             map_codes=tuple(reg.get("map_codes", ())),
+            optional_map_codes=tuple(reg.get("optional_map_codes", ())),
+            map_selection_note=reg.get("map_selection_note"),
             seasons=tuple(reg.get("seasons", ())),
         )
         for reg in inputs.regions()
@@ -238,10 +243,33 @@ def get_unit_detail(
             else None
         )
         citations: tuple[Any, ...] = ()
+        manifest: s.EvidenceManifest | None = None
         if sess.evidence_version_id is not None:
             raw_ev = tx.get("evidence", sess.evidence_version_id)
             if raw_ev is not None:
-                citations = s.EvidenceManifest.model_validate(raw_ev).citations
+                manifest = s.EvidenceManifest.model_validate(raw_ev)
+                citations = manifest.citations
+        raw_prep = tx.get("preparation", session_id)
+        prep = s.AnalyticalPreparation.model_validate(raw_prep) if raw_prep is not None else None
+
+    active_rev = working or confirmed
+    warnings: tuple[Any, ...] = ()
+    if active_rev is not None and manifest is not None:
+        fig_notes = [m.note for m in (prep.staged_maps if prep is not None else ()) if m.note]
+        if prep is not None and isinstance(prep.pack, dict):
+            fig_notes.extend(
+                str(f.get("metadata_note") or "")
+                for f in prep.pack.get("figures", [])
+                if isinstance(f, dict) and f.get("metadata_note")
+            )
+        warnings = detect_seasonal_reviewer_warnings(
+            active_rev.document,
+            manifest=manifest,
+            region_id=sess.region_id,
+            calendar=sess.calendar,
+            session_notes=sess.notes,
+            figure_notes=fig_notes,
+        )
 
     return s.UnitDetail(
         unit=unit,
@@ -250,6 +278,7 @@ def get_unit_detail(
         review_id=review_id,
         history=tuple(history),
         allowed_citations=citations,
+        reviewer_warnings=warnings,
     )
 
 

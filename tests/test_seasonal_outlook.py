@@ -249,11 +249,27 @@ class SyntheticSeasonalModelProvider:
                 para.pop("block_id", None)
             body = {"report": rep, "inability_reason": None}
         elif stage in {"rewrite", "rewrite+structural-repair-v1"}:
+            eligible_sids = [
+                c["season_id"]
+                for c in payload["case"]["calendar"]
+                if c["mode"] != "excluded"
+            ]
+            current_bindings = payload.get("current_paragraph_season_ids") or []
+            rewrite_sids = (
+                list(current_bindings[0]["season_ids"])
+                if current_bindings
+                else [eligible_sids[0]]
+            )
             if stage == "rewrite" and self.malformed_first_rewrite:
                 # Return structurally invalid document (missing level-2 headline) to trigger +structural-repair-v1.
-                body = CanonicalDocument(
-                    blocks=(Paragraph(content=(Text(text="Missing headline block."),)),)
-                ).model_dump(mode="json")
+                body = {
+                    "document": CanonicalDocument(
+                        blocks=(Paragraph(content=(Text(text="Missing headline block."),)),)
+                    ).model_dump(mode="json"),
+                    "paragraph_season_ids": [
+                        {"paragraph_index": 0, "season_ids": rewrite_sids}
+                    ],
+                }
             else:
                 first_src = UUID(payload["allowed_citations"][0]["source_id"])
                 instruction = payload["analyst_instruction"]
@@ -295,7 +311,12 @@ class SyntheticSeasonalModelProvider:
                         ),
                     )
                 )
-                body = rewritten.model_dump(mode="json")
+                body = {
+                    "document": rewritten.model_dump(mode="json"),
+                    "paragraph_season_ids": [
+                        {"paragraph_index": 0, "season_ids": rewrite_sids}
+                    ],
+                }
         else:
             raise AssertionError(f"Unexpected model stage {stage!r}")
 
@@ -1822,3 +1843,869 @@ def test_zero_trust_interrupt_authority_retry_rebinding_and_full_review_topology
     ).json()
     assert detail_after_rw["working_revision"]["origin"] == "rewrite"
     _ = checkpoint_owner
+
+
+# ---------------------------------------------------------------------------
+# Business Rules Compliance Tests (SO-1.1 through SO-7.3; Phases 1–5)
+# ---------------------------------------------------------------------------
+
+
+def test_phase1_afy_first_class_widened_calendar_and_injected_clock(tmp_path: Path) -> None:
+    from dataclasses import replace
+    from datetime import UTC, date, datetime
+    from app.services.seasonal_outlook import inputs
+    from app.services.seasonal_outlook.inputs import calendar_for, region_option
+
+    all_regions = regions()
+    assert len(all_regions) == 10
+    afy = next(r for r in all_regions if r["region_id"] == "eastern_africa_yemen")
+    assert afy["map_codes"] == ["AFY"]
+    assert set(afy["optional_map_codes"]) == {"AFE", "YEM"}
+    assert region_option(afy) == "AFY — Eastern Africa and Yemen (AFY)"
+
+    # 2-arg backward compatibility
+    assert season_mode(1, [3, 4, 5]) == "excluded"
+    assert season_mode(2, [3, 4, 5]) == "future_only"
+    assert season_mode(6, [3, 4, 5]) == "past_only"
+
+    # Widened windows (lead=3, close=2) + Option 2A overlap -> past_and_future
+    assert season_mode(12, [3, 4, 5], 3, 2) == "future_only"
+    assert season_mode(1, [3, 4, 5], 3, 2) == "future_only"
+    assert season_mode(7, [3, 4, 5], 3, 2) == "past_only"
+    assert season_mode(8, [3, 4, 5], 3, 2) == "excluded"
+    # 8-month winter season (Oct-May): Jun=+1 (past_only), Jul=+2/-3 overlap (past_and_future), Aug=-2 (future_only)
+    assert season_mode(6, [10, 11, 12, 1, 2, 3, 4, 5], 3, 2) == "past_only"
+    assert season_mode(7, [10, 11, 12, 1, 2, 3, 4, 5], 3, 2) == "past_and_future"
+    assert season_mode(8, [10, 11, 12, 1, 2, 3, 4, 5], 3, 2) == "future_only"
+    # 9-month season (Mar-Nov): Dec=+1/-3 & Jan=+2/-2 -> past_and_future, Feb=-1 -> future_only
+    assert season_mode(12, [3, 4, 5, 6, 7, 8, 9, 10, 11], 3, 2) == "past_and_future"
+    assert season_mode(1, [3, 4, 5, 6, 7, 8, 9, 10, 11], 3, 2) == "past_and_future"
+    assert season_mode(2, [3, 4, 5, 6, 7, 8, 9, 10, 11], 3, 2) == "future_only"
+
+    # Verify AMX in September reflects widened calendar cleanly
+    amx = next(r for r in all_regions if r["region_id"] == "latin_america_caribbean")
+    amx_sep = {c["season_id"]: c["mode"] for c in calendar_for(amx, date(2026, 9, 17))}
+    assert amx_sep == {
+        "primera": "past_only",
+        "postrera": "past_and_future",
+        "south_america_northern": "past_and_future",
+        "south_america_southern": "future_only",
+    }
+
+    # Verify /info exposes map_selection_note and injected clock governs cutoff validation
+    fake_model = SyntheticSeasonalModelProvider()
+    runtime, client = _compose_test_env(tmp_path / "clock", fake_model)
+    from fastapi import FastAPI
+    from app.services.seasonal_outlook.http import mount_seasonal_outlook
+
+    fixed_clock = lambda: datetime(2026, 5, 10, 12, 0, tzinfo=UTC)
+    runtime_fixed = replace(runtime, clock=fixed_clock)
+    sub_fixed = create_seasonal_outlook_app(runtime_fixed, SeasonalHttpConfig("local", None))
+    api_fixed = FastAPI()
+    mount_seasonal_outlook(api_fixed, sub_fixed, path="/api/v1")
+    client_fixed = TestClient(api_fixed)
+
+    info_json = client_fixed.get("/api/v1/seasonal-outlook/info").json()
+    lac_info = next(r for r in info_json["regions"] if r["region_id"] == "latin_america_caribbean")
+    assert lac_info["map_selection_note"]
+    assert lac_info["map_codes"] == ["AMX", "AMC", "AMS"]
+
+    # Date 2026-05-11 is in the future relative to injected clock 2026-05-10 -> 422
+    future_res = client_fixed.post(
+        "/api/v1/seasonal-outlook/sessions",
+        json={
+            "request_id": str(uuid4()),
+            "region_id": "horn_of_africa",
+            "report_date": "2026-05-11",
+            "notes": "",
+        },
+    )
+    assert future_res.status_code == 422
+    assert future_res.json()["error"]["code"] == "future_cutoff_date"
+
+    # Date 2026-05-10 matches injected clock -> 201, and inputs.prepare obeys today=
+    ok_res = client_fixed.post(
+        "/api/v1/seasonal-outlook/sessions",
+        json={
+            "request_id": str(uuid4()),
+            "region_id": "horn_of_africa",
+            "report_date": "2026-05-10",
+            "notes": "",
+        },
+    )
+    assert ok_res.status_code == 201
+    with pytest.raises(ValueError, match="future"):
+        inputs.prepare("horn_of_africa", "2026-05-11", "", "run12345", [], today=date(2026, 5, 10))
+
+
+def test_phase2_iso_dates_vertex_projection_mode_eligibility_and_lifecycle_hardening(
+    tmp_path: Path,
+) -> None:
+    from pydantic import ValidationError
+    from app.services.seasonal_outlook import engine
+    from app.services.seasonal_outlook.nodes import feedback as feedback_node_mod
+    from app.services.seasonal_outlook.nodes import refinement as refinement_node_mod
+    from app.services.seasonal_outlook.preparation_service import check_draft_eligibility
+    from app.services.seasonal_outlook.science import evidence_contract as ec
+    from app.services.seasonal_outlook.science.schemas import MapReading
+
+    base_map = {
+        "figure_id": "f01",
+        "title_as_read": "Rainfall",
+        "product_kind": "observed",
+        "variable": "rainfall",
+        "metric": "% of average",
+        "units": "%",
+        "reference_baseline": None,
+        "period_as_read": "Aug 2026",
+        "valid_start": "2026-08-01",
+        "valid_end": "2026-08-31",
+        "issue_date": None,
+        "geographic_coverage": "Region",
+        "legend_as_read": "40-60%",
+        "readability": "readable",
+        "signals": [],
+        "limitations": ["No anomalies"],
+    }
+    assert MapReading.model_validate(base_map).valid_start == "2026-08-01"
+    for bad_date in ("", "Sep 2026", "20260801", "2026-W32-1", "2026-02-30"):
+        with pytest.raises(ValidationError):
+            MapReading.model_validate({**base_map, "valid_start": bad_date})
+        with pytest.raises(ValidationError):
+            MapReading.model_validate({**base_map, "valid_end": bad_date})
+        with pytest.raises(ValidationError):
+            MapReading.model_validate({**base_map, "issue_date": bad_date})
+
+    # Verify seasonal_vertex_schema strips pattern while keeping format='date' and description
+    v_schema = seasonal_vertex_schema(MapReading.model_json_schema())
+    vs_props = v_schema["properties"]["valid_start"]
+    assert "pattern" not in json.dumps(vs_props)
+    assert '"format": "date"' in json.dumps(vs_props)
+
+    # Hardened check_map_dates: single-sided invalid, empty string, observed valid_end > cutoff
+    state = {"pack": {"report_date": "2026-09-16"}}
+    with pytest.raises(ValueError, match="valid_start"):
+        engine.check_map_dates(
+            {"maps": [{**base_map, "valid_start": "20260801", "valid_end": None}]}, state
+        )
+    with pytest.raises(ValueError, match="issue_date"):
+        engine.check_map_dates({"maps": [{**base_map, "issue_date": ""}]}, state)
+    with pytest.raises(ValueError, match="Observed map valid_end"):
+        engine.check_map_dates(
+            {"maps": [{**base_map, "product_kind": "observed", "valid_end": "2026-09-20"}]}, state
+        )
+    # Forecast and mixed maps MAY have valid_end > cutoff
+    engine.check_map_dates(
+        {"maps": [{**base_map, "product_kind": "forecast", "valid_end": "2026-12-31"}]}, state
+    )
+    engine.check_map_dates(
+        {"maps": [{**base_map, "product_kind": "mixed", "valid_end": "2026-09-30"}]}, state
+    )
+
+    # Unknown evidence stage raises explicitly
+    with pytest.raises(ValueError, match="Unknown evidence stage"):
+        ec.schema("invalid_stage", {"figures": {"f01": "fig1"}, "evidence": {}, "issues": {}})
+
+    # Mode-compatible draft eligibility matrix (SO-3.1, Option 6A)
+    def _bundle(kind: str) -> dict[str, Any]:
+        return {
+            "case_id": "c1",
+            "maps": [
+                {
+                    **base_map,
+                    "figure_id": "fig1",
+                    "product_kind": kind,
+                    "signals": [
+                        {
+                            "evidence_id": "fig1__v1__s001",
+                            "geography": "North",
+                            "signal": "Dry",
+                            "magnitude_as_read": "40-60%",
+                            "legend_class": "40-60%",
+                            "location_in_figure": "North",
+                            "confidence": "medium",
+                            "limitations": [],
+                        }
+                    ],
+                }
+            ],
+        }
+
+    past_pack = {"case_id": "c1", "calendar": [{"season_id": "s1", "mode": "past_only"}]}
+    fut_pack = {"case_id": "c1", "calendar": [{"season_id": "s1", "mode": "future_only"}]}
+    both_pack = {"case_id": "c1", "calendar": [{"season_id": "s1", "mode": "past_and_future"}]}
+
+    assert check_draft_eligibility(past_pack, _bundle("observed"))[0] is True
+    for bad_k in ("forecast", "mixed", "other", "unknown"):
+        assert check_draft_eligibility(past_pack, _bundle(bad_k))[0] is False
+
+    assert check_draft_eligibility(fut_pack, _bundle("forecast"))[0] is True
+    assert check_draft_eligibility(fut_pack, _bundle("mixed"))[0] is True
+    for bad_k in ("observed", "other", "unknown"):
+        assert check_draft_eligibility(fut_pack, _bundle(bad_k))[0] is False
+
+    for ok_k in ("observed", "forecast", "mixed", "other", "unknown"):
+        assert check_draft_eligibility(both_pack, _bundle(ok_k))[0] is True
+
+    # Feedback CRLF verbatim quote normalization & stage_limitations retention
+    pack = {
+        "case_id": "c1",
+        "report_date": "2026-09-16",
+        "figure_ids": ["fig1"],
+        "calendar": [{"season_id": "s1", "mode": "past_and_future"}],
+    }
+    prev_ev = _bundle("observed")
+    fb_state = {
+        "pack": pack,
+        "evidence": prev_ev,
+        "analyst_comments": "Line one\r\nLine two",
+    }
+    fb_resp = {
+        "finish_reason": "STOP",
+        "text": json.dumps(
+            {
+                "evidence": {
+                    "maps": [
+                        {
+                            **base_map,
+                            "figure_id": "f01",
+                            "signals": [
+                                {
+                                    "source_id": "e001",
+                                    "geography": "North",
+                                    "signal": "Dry",
+                                    "magnitude_as_read": "40-60%",
+                                    "legend_class": "40-60%",
+                                    "location_in_figure": "North",
+                                    "confidence": "medium",
+                                    "limitations": [],
+                                }
+                            ],
+                        }
+                    ]
+                },
+                "resolutions": [
+                    {
+                        "analyst_quote": "Line one\nLine two",
+                        "decision": "applied",
+                        "explanation": "Applied cleanly.",
+                        "evidence_ids": ["e001"],
+                    }
+                ],
+                "limitations": ["Feedback stage note preserved"],
+            }
+        ),
+    }
+    fb_accepted = feedback_node_mod.accept(fb_state, fb_resp, "v3")
+    assert fb_accepted["stage_limitations"] == ["Feedback stage note preserved"]
+
+    ref_state = {
+        "pack": pack,
+        "evidence_v1": prev_ev,
+        "review": {"maps": [{"figure_id": "fig1", "issues": []}], "overall_limitations": []},
+    }
+    ref_resp = {
+        "finish_reason": "STOP",
+        "text": json.dumps(
+            {
+                "evidence": json.loads(fb_resp["text"])["evidence"],
+                "issue_resolutions": [],
+                "limitations": ["Refinement stage note preserved"],
+            }
+        ),
+    }
+    ref_accepted = refinement_node_mod.accept(ref_state, ref_resp, "v2")
+    assert ref_accepted["stage_limitations"] == ["Refinement stage note preserved"]
+
+    # start_drafting from REVIEW status must be rejected 409 (prevents session wedging)
+    fake_model = SyntheticSeasonalModelProvider()
+    runtime, client = _compose_test_env(tmp_path / "start_review", fake_model)
+    sid = client.post(
+        "/api/v1/seasonal-outlook/sessions",
+        json={
+            "request_id": str(uuid4()),
+            "region_id": "eastern_africa_yemen",
+            "report_date": "2026-09-16",
+            "notes": "",
+        },
+    ).json()["session_id"]
+    client.post(
+        f"/api/v1/seasonal-outlook/sessions/{sid}/maps",
+        files={"file": ("01_observed__a.png", make_image_bytes(), "image/png")},
+        data={"product": "observed"},
+    )
+    sess = client.get(f"/api/v1/seasonal-outlook/sessions/{sid}").json()
+    client.post(
+        f"/api/v1/seasonal-outlook/sessions/{sid}/extract",
+        json={"request_id": str(uuid4()), "expected_session_revision": sess["revision"]},
+    )
+    _drain(runtime)
+    sess = client.get(f"/api/v1/seasonal-outlook/sessions/{sid}").json()
+    client.post(
+        f"/api/v1/seasonal-outlook/sessions/{sid}/evidence/confirm",
+        json={
+            "request_id": str(uuid4()),
+            "expected_session_revision": sess["revision"],
+            "version_number": sess["latest_evidence_version"],
+            "confirmed": True,
+        },
+    )
+    _drain(runtime)
+    sess = client.get(f"/api/v1/seasonal-outlook/sessions/{sid}").json()
+    client.post(
+        f"/api/v1/seasonal-outlook/sessions/{sid}/drafting/start",
+        json={"request_id": str(uuid4()), "expected_session_revision": sess["revision"]},
+    )
+    _drain(runtime)
+    sess_rev = client.get(f"/api/v1/seasonal-outlook/sessions/{sid}").json()
+    assert sess_rev["status"] == "awaiting_review"
+    second_start = client.post(
+        f"/api/v1/seasonal-outlook/sessions/{sid}/drafting/start",
+        json={"request_id": str(uuid4()), "expected_session_revision": sess_rev["revision"]},
+    )
+    assert second_start.status_code == 409
+    assert second_start.json()["error"]["code"] == "invalid_session_state"
+
+
+def test_phase3_citations_option5b_paragraph_season_ids_and_isolation(tmp_path: Path) -> None:
+    from datetime import UTC, datetime
+    from app.services.seasonal_outlook import schemas as s
+    from app.services.seasonal_outlook.contracts import (
+        report_to_canonical_document,
+        resolve_paragraph_season_ids,
+        validate_seasonal_document,
+    )
+    from app.services.seasonal_outlook.revisions import _rewrite_answer_model
+    from app.services.seasonal_outlook.science.files import model_case
+    from app.shared.documents.rich_text.schema import SourceCitation
+    from app.shared.infrastructure.gcp.response_schema import vertex_schema
+    from app.shared.types import ArtifactRef
+
+    # 1. Per-map figure_notes reach prose via model_case without images/comments
+    sample_pack = {
+        "case_id": "c1",
+        "report_date": "2026-09-16",
+        "report_month": "2026-09",
+        "region_label": "LAC",
+        "calendar": [
+            {"season_id": "primera", "mode": "past_only"},
+            {"season_id": "postrera", "mode": "past_and_future"},
+        ],
+        "figure_ids": ["fig1", "fig2"],
+        "figures": [
+            {
+                "figure_id": "fig1",
+                "path": "maps/01.png",
+                "sha256": "a" * 64,
+                "analyst_note": "Covers Primera only",
+                "metadata_note": "Observed rainfall (% of average). Covers Primera only",
+            }
+        ],
+        "analyst_notes": "",
+        "availability_note": "Report date and availability cutoff: 2026-09-16. ",
+        "limitations": [],
+    }
+    prose_case = model_case(sample_pack)
+    assert prose_case["figure_notes"] == [
+        {
+            "figure_id": "fig1",
+            "metadata_note": "Observed rainfall (% of average). Covers Primera only",
+        }
+    ]
+    assert "path" not in json.dumps(prose_case)
+
+    # 2. Validate citation loopholes (a), (b), (c), Option 5B, Option 3A, Option 4A
+    obs_uuid = uuid4()
+    fc_uuid = uuid4()
+    dummy_art = ArtifactRef(
+        artifact_id=uuid4(), sha256="a" * 64, size=10, mime_type="application/json"
+    )
+    manifest = s.EvidenceManifest(
+        evidence_version_id=uuid4(),
+        session_id=uuid4(),
+        created_at=datetime(2026, 9, 16, tzinfo=UTC),
+        confirmed_evidence_version=2,
+        confirmed_evidence_sha256="b" * 64,
+        confirmed_bundle_artifact=dummy_art,
+        pack_artifact=dummy_art,
+        citations=(
+            SourceCitation(
+                source_id=obs_uuid,
+                label="S1",
+                provider="seasonal_map",
+                title="Obs dry",
+                source="obs.png",
+            ),
+            SourceCitation(
+                source_id=fc_uuid,
+                label="S2",
+                provider="seasonal_map",
+                title="Forecast wet",
+                source="fc.png",
+            ),
+        ),
+        signal_details=(
+            s.SignalCitationDetail(
+                source_id=obs_uuid,
+                label="S1",
+                evidence_id="fig1__v1__s001",
+                figure_id="fig1",
+                product_kind="observed",
+                variable="rainfall",
+                metric="% of average",
+                period_as_read="Aug 2026",
+                readability="readable",
+                geography="Central America",
+                signal="Below average",
+                location_in_figure="Center",
+                confidence="medium",
+            ),
+            s.SignalCitationDetail(
+                source_id=fc_uuid,
+                label="S2",
+                evidence_id="fig2__v1__s001",
+                figure_id="fig2",
+                product_kind="forecast",
+                variable="rainfall",
+                metric="Prob.> Median",
+                period_as_read="OND 2026",
+                readability="readable",
+                geography="Central America",
+                signal="Wetter tercile",
+                location_in_figure="Center",
+                confidence="medium",
+            ),
+        ),
+    )
+
+    # (a) 0-citation H2 headline rejected on new writes, accepted ONLY under legacy_compat=True (Option 3A)
+    no_h2_cite = CanonicalDocument(
+        blocks=(
+            Heading(level=2, content=(Text(text="Uncited headline"),)),
+            Paragraph(content=(Text(text="Observed dryness."), Text(text=" "), Citation(source_id=obs_uuid))),
+        )
+    )
+    with pytest.raises(ValueError, match="headline_missing_citations"):
+        validate_seasonal_document(no_h2_cite, manifest, calendar=sample_pack["calendar"])
+    validate_seasonal_document(
+        no_h2_cite, manifest, calendar=sample_pack["calendar"], legacy_compat=True
+    )
+
+    # (b) Uncited body paragraph rejected when no notes, allowed under Option 5B when analyst notes exist
+    with_uncited_para = CanonicalDocument(
+        blocks=(
+            Heading(level=2, content=(Text(text="Headline"), Text(text=" "), Citation(source_id=obs_uuid))),
+            Paragraph(content=(Text(text="Observed dryness."), Text(text=" "), Citation(source_id=obs_uuid))),
+            Paragraph(content=(Text(text="According to analyst-supplied context, La Nina watch is active."),)),
+        )
+    )
+    with pytest.raises(ValueError, match="uncited_body_paragraph"):
+        validate_seasonal_document(
+            with_uncited_para,
+            manifest,
+            calendar=sample_pack["calendar"],
+            allow_uncited_body_paragraphs=False,
+        )
+    validate_seasonal_document(
+        with_uncited_para,
+        manifest,
+        calendar=sample_pack["calendar"],
+        allow_uncited_body_paragraphs=True,
+    )
+
+    # (c) Post-Limitations Heading citation does not satisfy body_citations
+    post_lim_heading_cite = CanonicalDocument(
+        blocks=(
+            Heading(level=2, content=(Text(text="Headline"), Text(text=" "), Citation(source_id=fc_uuid))),
+            Paragraph(content=(Text(text="Observed body."), Text(text=" "), Citation(source_id=obs_uuid))),
+            Heading(level=3, content=(Text(text="Limitations"),)),
+            Heading(level=3, content=(Text(text="Note"), Citation(source_id=fc_uuid))),
+        )
+    )
+    with pytest.raises(ValueError, match="headline_sources_not_in_body"):
+        validate_seasonal_document(post_lim_heading_cite, manifest, calendar=sample_pack["calendar"])
+
+    # (d) Per-paragraph season_ids enforcement & carry-forward (Option 4A)
+    amx_report = {
+        "case_id": "c1",
+        "headline": "Dry Primera followed by wetter Postrera outlook",
+        "headline_evidence_ids": ["fig1__v1__s001", "fig2__v1__s001"],
+        "paragraphs": [
+            {
+                "text": "Primera ended drier than average.",
+                "evidence_ids": ["fig1__v1__s001"],
+                "season_ids": ["primera"],
+            },
+            {
+                "text": "Postrera outlook favours wetter conditions.",
+                "evidence_ids": ["fig2__v1__s001"],
+                "season_ids": ["postrera"],
+            },
+        ],
+        "limitations": [],
+    }
+    doc = report_to_canonical_document(amx_report, manifest, calendar=sample_pack["calendar"])
+    initial_bindings = (
+        s.ParagraphSeasonBinding(paragraph_index=0, season_ids=("primera",)),
+        s.ParagraphSeasonBinding(paragraph_index=1, season_ids=("postrera",)),
+    )
+    # Editing paragraph 0 (primera=past_only) to cite a forecast signal must fail 422 postseason_non_observed!
+    bad_edit = CanonicalDocument(
+        blocks=(
+            doc.blocks[0],
+            Paragraph(
+                content=(
+                    Text(text="Primera ended dry and forecast wetter."),
+                    Text(text=" "),
+                    Citation(source_id=obs_uuid),
+                    Text(text=" "),
+                    Citation(source_id=fc_uuid),
+                )
+            ),
+            doc.blocks[2],
+        )
+    )
+    carried = resolve_paragraph_season_ids(
+        bad_edit, previous_document=doc, previous_bindings=initial_bindings
+    )
+    assert carried == initial_bindings
+    with pytest.raises(ValueError, match="postseason_non_observed"):
+        validate_seasonal_document(
+            bad_edit,
+            manifest,
+            calendar=sample_pack["calendar"],
+            paragraph_season_ids=carried,
+        )
+
+    # Verify SeasonalRewriteAnswer dynamic schema projects cleanly through vertex_subset_v3
+    rw_model = _rewrite_answer_model(sample_pack["calendar"])
+    v3_schema = vertex_schema(rw_model.model_json_schema())
+    assert set(v3_schema["required"]) == {"document", "paragraph_season_ids"}
+    season_enum = v3_schema["properties"]["paragraph_season_ids"]["items"]["properties"]["season_ids"]["items"]["enum"]
+    assert season_enum == ["primera", "postrera"]
+
+
+def test_phase4_v2_prompts_stage_decoupling_and_effective_rules_archive(tmp_path: Path) -> None:
+    from app.services.seasonal_outlook import prompts
+    from app.services.seasonal_outlook.science.profiles import profiles
+
+    state = profiles()
+    assert prompts.PROMPT_VERSION == "seasonal-prompts-v2"
+    assert prompts.REWRITE_PROMPT_VERSION == "seasonal-rewrite-v2"
+
+    # 1. rewrite_prompt contains zero legacy alias / null-report contradictions
+    rw_prompt = prompts.rewrite_prompt(state)
+    for forbidden in ("report=null", "inability_reason", "e001", "evidence aliases"):
+        assert forbidden not in rw_prompt
+    assert "~300 words" in rw_prompt
+    assert "paragraph_season_ids" in rw_prompt
+    assert "valid_start < report_date < valid_end" in rw_prompt
+
+    # 2. report_review strips W03 and G2W02
+    review_rule_ids = {r["rule_id"] for r in prompts.effective_rules(state, stage="report_review")}
+    assert "W03" not in review_rule_ids
+    assert "G2W02" not in review_rule_ids
+    assert "A01" in review_rule_ids
+
+    # 3. feedback K2R02 mentions partially_applied and omits stale V2
+    fb_prompt, fb_rules = prompts.evidence_prompt(state, "feedback")
+    k2r02 = next(r for r in fb_rules if r["rule_id"] == "K2R02")["effective"]
+    assert "partially_applied" in k2r02
+    assert "V2" not in k2r02
+    assert "INVERTED" in fb_prompt  # Table 2A temperature polarity guard
+    assert "<50%..>200%" in fb_prompt  # Table 2A dual-ramp guard
+
+    # 4. draft prompt includes ~300 words, future_only mixed permission, SO-4.4, SO-5.3, SO-5.4
+    draft_p = prompts.report_prompt("draft", state)
+    assert "~300 words" in draft_p
+    assert "observed-plus-forecast" in draft_p
+    assert "next ten days" in draft_p
+    assert "cash-based transfers" in draft_p
+
+
+def test_phase5_six_non_blocking_reviewer_warnings_notes_awareness_and_confirm(
+    tmp_path: Path,
+) -> None:
+    from datetime import UTC, datetime
+    from app.services.seasonal_outlook import schemas as s
+    from app.services.seasonal_outlook.reviewer_warnings import (
+        detect_seasonal_reviewer_warnings,
+    )
+    from app.shared.documents.rich_text.schema import SourceCitation
+    from app.shared.types import ArtifactRef
+
+    mixed_uid = uuid4()
+    prob_uid = uuid4()
+    unk_uid = uuid4()
+    dummy_art = ArtifactRef(
+        artifact_id=uuid4(), sha256="a" * 64, size=10, mime_type="application/json"
+    )
+    manifest = s.EvidenceManifest(
+        evidence_version_id=uuid4(),
+        session_id=uuid4(),
+        created_at=datetime(2026, 9, 16, tzinfo=UTC),
+        confirmed_evidence_version=2,
+        confirmed_evidence_sha256="b" * 64,
+        confirmed_bundle_artifact=dummy_art,
+        pack_artifact=dummy_art,
+        citations=(
+            SourceCitation(
+                source_id=mixed_uid, label="S1", provider="seasonal_map", title="1-mo mixed", source="m.png"
+            ),
+            SourceCitation(
+                source_id=prob_uid, label="S2", provider="seasonal_map", title="OND prob", source="p.png"
+            ),
+            SourceCitation(
+                source_id=unk_uid, label="S3", provider="seasonal_map", title="Unknown", source="u.png"
+            ),
+        ),
+        signal_details=(
+            s.SignalCitationDetail(
+                source_id=mixed_uid,
+                label="S1",
+                evidence_id="fig1__v1__s001",
+                figure_id="fig1",
+                product_kind="mixed",
+                variable="rainfall",
+                metric="% of average",
+                period_as_read="1-30 Sep 2026",
+                readability="readable",
+                geography="Sudan",
+                signal="Below average",
+                location_in_figure="North",
+                confidence="medium",
+            ),
+            s.SignalCitationDetail(
+                source_id=prob_uid,
+                label="S2",
+                evidence_id="fig2__v1__s001",
+                figure_id="fig2",
+                product_kind="forecast",
+                variable="rainfall",
+                metric="Prob.> Median",
+                period_as_read="OND 2026",
+                readability="readable",
+                geography="Yemen",
+                signal="Higher chance drier",
+                location_in_figure="West",
+                confidence="medium",
+            ),
+            s.SignalCitationDetail(
+                source_id=unk_uid,
+                label="S3",
+                evidence_id="fig3__v1__s001",
+                figure_id="fig3",
+                product_kind="unknown",
+                variable="rainfall",
+                metric="index",
+                period_as_read="Sep 2026",
+                readability="readable",
+                geography="Ethiopia",
+                signal="Dry patch",
+                location_in_figure="East",
+                confidence="medium",
+            ),
+        ),
+    )
+
+    risky_doc = CanonicalDocument(
+        blocks=(
+            Heading(level=2, content=(Text(text="Outlook headline"), Text(text=" "), Citation(source_id=mixed_uid))),
+            Paragraph(
+                content=(
+                    Text(
+                        text=(
+                            "Northern Sudan observed deficits during September [S1] and e001. "
+                            "Kenya and Short Rains face La Nina and IPC Phase 3 pressures. "
+                            "We recommend cash-based transfers immediately."
+                        )
+                    ),
+                    Text(text=" "),
+                    Citation(source_id=mixed_uid),
+                )
+            ),
+            Paragraph(
+                content=(
+                    Text(text="OND will bring 150 mm over Yemen with **bold** emphasis."),
+                    Text(text=" "),
+                    Citation(source_id=prob_uid),
+                )
+            ),
+            Paragraph(
+                content=(
+                    Text(text="Eastern Ethiopia also showed a dry patch."),
+                    Text(text=" "),
+                    Citation(source_id=unk_uid),
+                )
+            ),
+            Heading(level=3, content=(Text(text="Limitations"),)),
+            ListBlock(
+                ordered=False,
+                items=(ListItem(content=(Text(text="No ENSO or IPC data supplied."),)),),
+            ),
+        )
+    )
+    warns = detect_seasonal_reviewer_warnings(
+        risky_doc,
+        manifest=manifest,
+        region_id="eastern_africa_yemen",
+        calendar=[{"season_id": "sudans_meher", "mode": "past_and_future"}],
+        session_notes="",
+    )
+    codes = {w.code for w in warns}
+    assert {
+        "so_mixed_map_observed_wording",
+        "so_probabilistic_determinism_or_amount",
+        "so_unsupplied_external_context",
+        "so_cbt_or_operational_recommendation",
+        "so_out_of_scope_geography_leak",
+        "so_raw_alias_or_markup_leak",
+        "so_unknown_product_kind_cited",
+    } <= codes
+    unk_warn = next(w for w in warns if w.code == "so_unknown_product_kind_cited")
+    assert unk_warn.severity == "info"
+
+    # SO-5.3 notes awareness: supplying La Nina & IPC in session_notes suppresses external context warning!
+    clean_with_notes = CanonicalDocument(
+        blocks=(
+            Heading(level=2, content=(Text(text="Dry outlook"), Text(text=" "), Citation(source_id=mixed_uid))),
+            Paragraph(
+                content=(
+                    Text(
+                        text=(
+                            "Northern Sudan shows observed-plus-forecast deficits in September. "
+                            "According to analyst-supplied context, La Nina watch and IPC Phase 3 persist "
+                            "and the subregion warrants close monitoring."
+                        )
+                    ),
+                    Text(text=" "),
+                    Citation(source_id=mixed_uid),
+                )
+            ),
+            Heading(level=3, content=(Text(text="Limitations"),)),
+            ListBlock(
+                ordered=False,
+                items=(ListItem(content=(Text(text="Kenya and Somalia are outside AFY scope."),)),),
+            ),
+        )
+    )
+    suppressed = detect_seasonal_reviewer_warnings(
+        clean_with_notes,
+        manifest=manifest,
+        region_id="eastern_africa_yemen",
+        calendar=[{"season_id": "sudans_meher", "mode": "past_and_future"}],
+        session_notes="NOAA reports weak La Nina watch; FEWS NET notes IPC Phase 3 in Sudan.",
+    )
+    assert suppressed == ()
+
+    # Dynamic calendar awareness on AMX: Argentina flagged ONLY when south_america_southern is excluded
+    amx_doc = CanonicalDocument(
+        blocks=(
+            Heading(level=2, content=(Text(text="Outlook"), Text(text=" "), Citation(source_id=prob_uid))),
+            Paragraph(
+                content=(
+                    Text(text="Northern Argentina favours drier conditions."),
+                    Text(text=" "),
+                    Citation(source_id=prob_uid),
+                )
+            ),
+        )
+    )
+    w_excl = detect_seasonal_reviewer_warnings(
+        amx_doc,
+        manifest=manifest,
+        region_id="latin_america_caribbean",
+        calendar=[{"season_id": "south_america_southern", "mode": "excluded"}],
+    )
+    assert any(w.code == "so_out_of_scope_geography_leak" for w in w_excl)
+    w_active = detect_seasonal_reviewer_warnings(
+        amx_doc,
+        manifest=manifest,
+        region_id="latin_america_caribbean",
+        calendar=[{"season_id": "south_america_southern", "mode": "future_only"}],
+    )
+    assert not any(w.code == "so_out_of_scope_geography_leak" for w in w_active)
+
+    # HTTP integration: warnings returned on PUT /draft & GET /units/{id}, yet POST /confirm still succeeds!
+    fake_model = SyntheticSeasonalModelProvider()
+    runtime, client = _compose_test_env(tmp_path / "warnings_http", fake_model)
+    sid = client.post(
+        "/api/v1/seasonal-outlook/sessions",
+        json={
+            "request_id": str(uuid4()),
+            "region_id": "eastern_africa_yemen",
+            "report_date": "2026-09-16",
+            "notes": "",
+        },
+    ).json()["session_id"]
+    client.post(
+        f"/api/v1/seasonal-outlook/sessions/{sid}/maps",
+        files={"file": ("01_observed__a.png", make_image_bytes(), "image/png")},
+        data={"product": "observed"},
+    )
+    sess = client.get(f"/api/v1/seasonal-outlook/sessions/{sid}").json()
+    client.post(
+        f"/api/v1/seasonal-outlook/sessions/{sid}/extract",
+        json={"request_id": str(uuid4()), "expected_session_revision": sess["revision"]},
+    )
+    _drain(runtime)
+    sess = client.get(f"/api/v1/seasonal-outlook/sessions/{sid}").json()
+    client.post(
+        f"/api/v1/seasonal-outlook/sessions/{sid}/evidence/confirm",
+        json={
+            "request_id": str(uuid4()),
+            "expected_session_revision": sess["revision"],
+            "version_number": sess["latest_evidence_version"],
+            "confirmed": True,
+        },
+    )
+    _drain(runtime)
+    sess = client.get(f"/api/v1/seasonal-outlook/sessions/{sid}").json()
+    client.post(
+        f"/api/v1/seasonal-outlook/sessions/{sid}/drafting/start",
+        json={"request_id": str(uuid4()), "expected_session_revision": sess["revision"]},
+    )
+    _drain(runtime)
+    sess = client.get(f"/api/v1/seasonal-outlook/sessions/{sid}").json()
+    unit_id = sess["active_unit_id"]
+    detail = client.get(f"/api/v1/seasonal-outlook/sessions/{sid}/units/{unit_id}").json()
+    edited_doc = copy.deepcopy(detail["working_revision"]["document"])
+    edited_doc["blocks"][1]["content"][0]["text"] = (
+        "Northern Sudan saw deficits; recommend cash-based transfers and note La Nina impacts."
+    )
+    put_res = client.put(
+        f"/api/v1/seasonal-outlook/sessions/{sid}/units/{unit_id}/draft",
+        json={
+            "request_id": str(uuid4()),
+            "expected_session_revision": sess["revision"],
+            "expected_unit_revision": detail["unit"]["revision"],
+            "expected_review_id": detail["review_id"],
+            "document": edited_doc,
+            "comment": "Trigger advisory badges",
+        },
+    )
+    assert put_res.status_code == 200, put_res.text
+    put_codes = {w["code"] for w in put_res.json()["reviewer_warnings"]}
+    assert "so_cbt_or_operational_recommendation" in put_codes
+    assert "so_unsupplied_external_context" in put_codes
+
+    detail2 = client.get(f"/api/v1/seasonal-outlook/sessions/{sid}/units/{unit_id}").json()
+    assert {w["code"] for w in detail2["reviewer_warnings"]} == put_codes
+
+    # Confirm MUST NOT be blocked by Tier-2 warnings!
+    sess2 = client.get(f"/api/v1/seasonal-outlook/sessions/{sid}").json()
+    conf_res = client.post(
+        f"/api/v1/seasonal-outlook/sessions/{sid}/units/{unit_id}/confirm",
+        json={
+            "request_id": str(uuid4()),
+            "expected_session_revision": sess2["revision"],
+            "expected_unit_revision": detail2["unit"]["revision"],
+            "expected_review_id": detail2["review_id"],
+            "expected_evidence_version_id": sess2["evidence_version_id"],
+            "comment": "Confirming despite advisory warnings",
+        },
+    )
+    assert conf_res.status_code == 200, conf_res.text
+    _drain(runtime)
+    sess_done = client.get(f"/api/v1/seasonal-outlook/sessions/{sid}").json()
+    assert sess_done["status"] == "review_complete"

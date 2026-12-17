@@ -1,6 +1,25 @@
 def model_case(pack):
-    # Same allowlist as the previous benchmark. No paths, original prose or evaluation files.
-    return {k: pack[k] for k in ('case_id', 'report_month', 'region_label', 'calendar', 'figure_ids', 'availability_note', 'limitations')}
+    # Same allowlist as the previous benchmark plus text-only figure notes (no paths, images, or review comments).
+    case = {
+        k: pack[k]
+        for k in (
+            'case_id',
+            'report_month',
+            'region_label',
+            'calendar',
+            'figure_ids',
+            'availability_note',
+            'limitations',
+        )
+    }
+    figure_notes = [
+        {'figure_id': f['figure_id'], 'metadata_note': f['metadata_note']}
+        for f in pack.get('figures', [])
+        if isinstance(f, dict) and f.get('figure_id') and f.get('metadata_note')
+    ]
+    if figure_notes:
+        case['figure_notes'] = figure_notes
+    return case
 
 def validate_evidence(evidence, pack):
     errors = []

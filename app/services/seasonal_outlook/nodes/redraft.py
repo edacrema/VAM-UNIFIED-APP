@@ -14,7 +14,7 @@ def request(state):
     payload = dict(case=case, evidence=rc.model_evidence(state['evidence']))
     payload['initial_analysis'] = rc.model_report(state['initial_analysis'], state['evidence'])
     payload['draft_review'] = rc.model_review(state['draft_review'], state['evidence'])
-    system, effective, images = report_prompt(STAGE, state), effective_rules(state), []
+    system, effective, images = report_prompt(STAGE, state), effective_rules(state, stage=STAGE), []
     return stage_request(STAGE, system, payload, images, rc.draft_schema(state), rc.VERSION, effective)
 
 

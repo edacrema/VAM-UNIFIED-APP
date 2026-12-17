@@ -31,6 +31,7 @@ def accept(state, response, namespace):
     result['issue_resolutions'] = [{**r, 'issue_id': lookup['issues'][r['issue_id']]} for r in value['issue_resolutions']]
     result['evidence'] = evidence
     result['allocations'] = allocations
+    result['stage_limitations'] = value.get('limitations', [])
     return result
 
 
@@ -53,6 +54,7 @@ def refinement_node(deps, context, state):
             'evidence': accepted['evidence'],
             'issue_resolutions': accepted['issue_resolutions'],
             'allocations': accepted['allocations'],
+            'stage_limitations': accepted.get('stage_limitations', []),
         },
     )
     bundle = payload['evidence']

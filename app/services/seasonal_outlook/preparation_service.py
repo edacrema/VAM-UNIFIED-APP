@@ -138,18 +138,43 @@ def check_draft_eligibility(
     evidence_bundle: dict[str, Any],
 ) -> tuple[bool, str | None]:
     calendar = pack.get("calendar") or []
-    if not any(item.get("mode") != "excluded" for item in calendar):
+    eligible_cycles = [item for item in calendar if item.get("mode") != "excluded"]
+    if not eligible_cycles:
         return False, "No eligible seasonal cycle for the selected report month."
-    readable_signals = [
-        sig
+    readable_maps = [
+        m
         for m in evidence_bundle.get("maps", [])
-        if m.get("readability") != "unreadable"
-        for sig in m.get("signals", [])
+        if m.get("readability") != "unreadable" and m.get("signals")
     ]
-    if not readable_signals:
+    if not readable_maps:
         return (
             False,
             "At least one readable map signal is required before freezing evidence for drafting.",
+        )
+    has_mode_compatible_signal = any(
+        rc.is_product_compatible_with_mode(m.get("product_kind"), cycle.get("mode"))
+        for cycle in eligible_cycles
+        for m in readable_maps
+    )
+    if not has_mode_compatible_signal:
+        eligible_modes = sorted({str(c.get("mode")) for c in eligible_cycles})
+        found_kinds = sorted({str(m.get("product_kind", "unknown")) for m in readable_maps})
+        if eligible_modes == ["past_only"]:
+            return (
+                False,
+                "All eligible seasonal cycles are past_only, which requires at least one readable "
+                f"observed map signal; current readable map kinds: {', '.join(found_kinds)}.",
+            )
+        if eligible_modes == ["future_only"]:
+            return (
+                False,
+                "All eligible seasonal cycles are future_only, which requires at least one readable "
+                f"forecast or mixed map signal; current readable map kinds: {', '.join(found_kinds)}.",
+            )
+        return (
+            False,
+            f"No readable map signal is compatible with eligible seasonal modes "
+            f"({', '.join(eligible_modes)}); current readable map kinds: {', '.join(found_kinds)}.",
         )
     try:
         rc.draft_schema({"pack": pack, "evidence": evidence_bundle})
@@ -190,7 +215,7 @@ def create_session(
         cutoff = date.fromisoformat(command.report_date)
     except ValueError:
         unprocessable("invalid_report_date", "report_date must be a valid ISO calendar date.", field="report_date")
-    if cutoff > date.today():
+    if cutoff > deps.clock().date():
         unprocessable("future_cutoff_date", "The availability cutoff cannot be in the future.", field="report_date")
 
     calendar = inputs.calendar_for(region, cutoff)
@@ -525,6 +550,7 @@ def start_extraction(
                 sess_snapshot.notes,
                 str(session_id),
                 map_specs,
+                today=deps.clock().date(),
             )
         except ValueError as exc:
             unprocessable("invalid_input_pack", str(exc))

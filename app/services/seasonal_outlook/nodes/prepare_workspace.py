@@ -98,6 +98,11 @@ def prepare_workspace_node(
     assert prep_raw is not None
     prep_model = s.AnalyticalPreparation.model_validate(prep_raw)
     assert prep_model.pack is not None
+    from app.services.seasonal_outlook.preparation_service import check_draft_eligibility
+
+    eligible, reason = check_draft_eligibility(prep_model.pack, confirmed_bundle)
+    if not eligible:
+        raise StorageConflict(f"ineligible_for_drafting: {reason or 'incompatible evidence'}")
     pack_ref = (
         ArtifactRef.model_validate(prep_raw["pack_artifact"])
         if prep_raw.get("pack_artifact")

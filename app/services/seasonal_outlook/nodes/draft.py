@@ -12,7 +12,7 @@ def request(state):
     case = model_case(state['pack'])
     # Explicit allowlist: no images, raw analyst comments or unconfirmed candidates.
     payload = dict(case=case, evidence=rc.model_evidence(state['evidence']))
-    system, effective, images = report_prompt(STAGE, state), effective_rules(state), []
+    system, effective, images = report_prompt(STAGE, state), effective_rules(state, stage=STAGE), []
     return stage_request(STAGE, system, payload, images, rc.draft_schema(state), rc.VERSION, effective)
 
 

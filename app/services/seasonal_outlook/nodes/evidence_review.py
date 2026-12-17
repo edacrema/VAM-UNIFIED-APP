@@ -72,6 +72,11 @@ def evidence_review_node(
                 cur_ev,
                 latest_version=latest_version,
             )
+            actions = (
+                ["evidence_feedback", "confirm_evidence"]
+                if prep.get("draft_eligible", True)
+                else ["evidence_feedback"]
+            )
             update(
                 tx,
                 "sessions",
@@ -79,7 +84,7 @@ def evidence_review_node(
                 session,
                 status=s.SessionStatus.AWAITING_EVIDENCE_REVIEW.value,
                 latest_evidence_version=latest_version,
-                available_actions=["evidence_feedback", "confirm_evidence"],
+                available_actions=actions,
                 updated_at=deps.clock().isoformat(),
             )
 

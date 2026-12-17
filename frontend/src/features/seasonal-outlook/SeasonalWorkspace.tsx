@@ -5,6 +5,7 @@ import type { ExportFormatOption } from "../../shared-hitl/ReportPanel";
 import LlmDiagnosticsPanel from "../../shared-ui/LlmDiagnosticsPanel";
 import MapUploadPanel from "./MapUploadPanel";
 import {
+  ApiFailure,
   confirmSeasonalEvidence,
   createSeasonalSession,
   getSeasonalEvidenceVersion,
@@ -27,6 +28,7 @@ import {
   checklist,
   evidenceDiff,
   orderedOperations,
+  parseMonthFromIsoDate,
   regionOption,
   resolveLimits,
   seasonalLlmDiagnostics,
@@ -728,6 +730,12 @@ export default function SeasonalWorkspace({
       setCreateError("Select a region explicitly before creating a session.");
       return;
     }
+    if (parseMonthFromIsoDate(newReportDate) === null) {
+      setCreateError(
+        "Enter a valid ISO report date (YYYY-MM-DD) before creating a session.",
+      );
+      return;
+    }
     if (allPreviewExcluded) {
       setCreateError(
         "All seasonal cycles are excluded for the selected cutoff month.",
@@ -767,6 +775,9 @@ export default function SeasonalWorkspace({
       await loadPreparationState(sessionIdFromPath);
     } catch (err: unknown) {
       setActionError(err instanceof Error ? err.message : String(err));
+      if (err instanceof ApiFailure && err.status === 409) {
+        void loadPreparationState(sessionIdFromPath);
+      }
     } finally {
       setActionBusy(false);
     }
@@ -794,6 +805,9 @@ export default function SeasonalWorkspace({
       await loadPreparationState(sessionIdFromPath);
     } catch (err: unknown) {
       setActionError(err instanceof Error ? err.message : String(err));
+      if (err instanceof ApiFailure && err.status === 409) {
+        void loadPreparationState(sessionIdFromPath);
+      }
     } finally {
       setActionBusy(false);
     }
@@ -816,6 +830,9 @@ export default function SeasonalWorkspace({
       await loadPreparationState(sessionIdFromPath);
     } catch (err: unknown) {
       setActionError(err instanceof Error ? err.message : String(err));
+      if (err instanceof ApiFailure && err.status === 409) {
+        void loadPreparationState(sessionIdFromPath);
+      }
     } finally {
       setActionBusy(false);
     }
@@ -837,6 +854,9 @@ export default function SeasonalWorkspace({
       await loadPreparationState(sessionIdFromPath);
     } catch (err: unknown) {
       setActionError(err instanceof Error ? err.message : String(err));
+      if (err instanceof ApiFailure && err.status === 409) {
+        void loadPreparationState(sessionIdFromPath);
+      }
     } finally {
       setActionBusy(false);
     }
@@ -949,6 +969,18 @@ export default function SeasonalWorkspace({
                     </option>
                   ))}
                 </select>
+                {selectedNewRegion && (
+                  <p className="field-hint">
+                    Map codes:{" "}
+                    <strong>{selectedNewRegion.map_codes.join(", ")}</strong>
+                    {selectedNewRegion.optional_map_codes?.length
+                      ? ` (optional: ${selectedNewRegion.optional_map_codes.join(", ")})`
+                      : ""}
+                    {selectedNewRegion.map_selection_note
+                      ? ` — ${selectedNewRegion.map_selection_note}`
+                      : ""}
+                  </p>
+                )}
               </div>
 
               <div className="field">
@@ -1007,13 +1039,14 @@ export default function SeasonalWorkspace({
 
               <div className="field">
                 <label htmlFor="seasonal-notes">
-                  Analyst availability &amp; scoping notes (optional)
+                  Analyst availability, scoping &amp; verified context notes
+                  (optional)
                 </label>
                 <textarea
                   id="seasonal-notes"
                   value={newNotes}
                   maxLength={10000}
-                  placeholder="Optional framing notes or known product availability gaps…"
+                  placeholder="Optional framing notes, product gaps, or verified external context (e.g. ENSO/IOD, RCOF, crop status — attributed separately from map readings)…"
                   onChange={(e) => setNewNotes(e.target.value)}
                 />
               </div>
@@ -1067,6 +1100,18 @@ export default function SeasonalWorkspace({
                     </option>
                   ))}
                 </select>
+                {selectedNewRegion && (
+                  <p className="field-hint">
+                    Map codes:{" "}
+                    <strong>{selectedNewRegion.map_codes.join(", ")}</strong>
+                    {selectedNewRegion.optional_map_codes?.length
+                      ? ` (optional: ${selectedNewRegion.optional_map_codes.join(", ")})`
+                      : ""}
+                    {selectedNewRegion.map_selection_note
+                      ? ` — ${selectedNewRegion.map_selection_note}`
+                      : ""}
+                  </p>
+                )}
               </div>
               <div className="field">
                 <label htmlFor="hist-date">Filter cutoff date</label>
@@ -1212,6 +1257,29 @@ export default function SeasonalWorkspace({
             )}
             {actionError && <p role="alert">{actionError}</p>}
 
+            {session.calendar.length > 0 && (
+              <div className="field-hint">
+                <strong>Active seasonal cycles:</strong>{" "}
+                {session.calendar
+                  .map(
+                    (c) =>
+                      `${c.label} (${c.mode.replaceAll("_", " ")})`,
+                  )
+                  .join(" · ")}
+              </div>
+            )}
+
+            {session.limitations.length > 0 && (
+              <div className="warning-box" role="note">
+                <strong>Scope &amp; calendar caveats:</strong>
+                <ul>
+                  {session.limitations.map((lim, idx) => (
+                    <li key={idx}>{lim}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {(isPrepRunning ||
               session.latest_evidence_version > 0 ||
               session.status === "operation_failed") && (
@@ -1327,7 +1395,13 @@ export default function SeasonalWorkspace({
                 stagedMaps={stagedMaps}
                 limits={resolveLimits(info)}
                 expectedChecklist={activeSessionChecklist}
-                onPreparationUpdated={(updated) => setPreparation(updated)}
+                onPreparationUpdated={async (updated) => {
+                  setPreparation(updated);
+                  const latestSession = await getSeasonalSession(
+                    session.session_id,
+                  );
+                  setSession(latestSession);
+                }}
                 onPendingCountChange={setPendingMapCount}
               />
 

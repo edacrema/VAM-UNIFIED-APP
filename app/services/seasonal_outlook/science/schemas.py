@@ -1,7 +1,31 @@
 """Minimal local contracts. No provider-specific types or automatic interpretation."""
-from typing import Literal
+from datetime import date
+import re
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _validate_iso_date(value: str | None) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str) or not _ISO_DATE_RE.fullmatch(value):
+        raise ValueError("Date must be strict ISO YYYY-MM-DD or null.")
+    date.fromisoformat(value)
+    return value
+
+
+IsoDateStr = Annotated[
+    str,
+    Field(
+        pattern=r"^\d{4}-\d{2}-\d{2}$",
+        description="Strict ISO calendar date YYYY-MM-DD, or null if not printed on the map.",
+        json_schema_extra={"format": "date"},
+    ),
+    AfterValidator(_validate_iso_date),
+]
 
 
 class Record(BaseModel):
@@ -28,9 +52,9 @@ class MapReading(Record):
     units: str | None
     reference_baseline: str | None
     period_as_read: str
-    valid_start: str | None
-    valid_end: str | None
-    issue_date: str | None
+    valid_start: IsoDateStr | None
+    valid_end: IsoDateStr | None
+    issue_date: IsoDateStr | None
     geographic_coverage: str
     legend_as_read: str
     readability: Literal["readable", "partial", "unreadable"]

@@ -15,6 +15,7 @@ from app.services.seasonal_outlook.model_contracts import (
 )
 from app.services.seasonal_outlook.report_models import ReportDocument
 from app.shared.documents.rich_text.schema import CanonicalDocument, SourceCitation
+from app.shared.documents.rich_text.warnings import ReviewerWarning
 from app.shared.llm.diagnostics import ModelFailureDiagnostic
 from app.shared.types import ArtifactRef, Record, RevisionNumber, Sha256
 
@@ -104,6 +105,8 @@ class RegionOptionView(Record):
     label: str
     option_label: str
     map_codes: tuple[str, ...]
+    optional_map_codes: tuple[str, ...] = ()
+    map_selection_note: str | None = None
     seasons: tuple[dict[str, JsonValue], ...]
 
 
@@ -404,6 +407,11 @@ class RelevanceView(Record):
     relevance: tuple[RelevanceMapping, ...]
 
 
+class ParagraphSeasonBinding(Record):
+    paragraph_index: int = Field(ge=0)
+    season_ids: tuple[str, ...] = Field(min_length=1)
+
+
 class TextRevision(Record):
     schema_version: Literal["1"] = "1"
     revision_id: UUID
@@ -418,6 +426,7 @@ class TextRevision(Record):
     document: CanonicalDocument
     document_artifact: ArtifactRef | None = None
     comment: str | None = None
+    paragraph_season_ids: tuple[ParagraphSeasonBinding, ...] = ()
 
 
 class ConfirmationEvent(Record):
@@ -442,6 +451,7 @@ class UnitDetail(Record):
     review_id: UUID | None = None
     history: tuple[TextRevision, ...] = ()
     allowed_citations: tuple[SourceCitation, ...] = ()
+    reviewer_warnings: tuple[ReviewerWarning, ...] = ()
 
 
 class SavedDraft(Record):
@@ -449,6 +459,7 @@ class SavedDraft(Record):
     session_revision: int
     unit_revision: int
     working_revision: TextRevision
+    reviewer_warnings: tuple[ReviewerWarning, ...] = ()
 
 
 class ConfirmedUnit(Record):
@@ -655,6 +666,7 @@ class SaveDraftCommand(Record):
     expected_review_id: UUID | None = None
     document: CanonicalDocument
     comment: str = Field(default="", max_length=10_000)
+    paragraph_season_ids: tuple[ParagraphSeasonBinding, ...] | None = None
 
 
 class ConfirmUnitCommand(Record):
@@ -667,6 +679,7 @@ class ConfirmUnitCommand(Record):
     document: CanonicalDocument | None = None
     comment: str = Field(default="", max_length=10_000)
     revision_id: UUID | None = None
+    paragraph_season_ids: tuple[ParagraphSeasonBinding, ...] | None = None
 
 
 class RewriteUnitCommand(Record):
@@ -680,6 +693,7 @@ class RewriteUnitCommand(Record):
     comment: str = Field(default="", max_length=10_000)
     instruction: str | None = Field(default=None, max_length=10_000)
     timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS
+    paragraph_season_ids: tuple[ParagraphSeasonBinding, ...] | None = None
 
     @property
     def effective_instruction(self) -> str:

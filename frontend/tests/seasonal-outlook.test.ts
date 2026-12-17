@@ -41,7 +41,10 @@ afterEach(() => {
 const SAMPLE_REGION: SeasonalRegion = {
   region_id: "eastern_africa_yemen",
   label: "Eastern Africa and Yemen (AFY)",
-  map_codes: ["EAF"],
+  map_codes: ["AFY"],
+  optional_map_codes: ["AFE", "YEM"],
+  map_selection_note:
+    "AFY covers Eastern Africa and Yemen only, without a Horn of Africa section.",
   seasons: [
     {
       season_id: "mam",
@@ -65,22 +68,50 @@ describe("Seasonal Outlook helpers", () => {
     expect(suggestedProduct("AFY_rainfall_forecast.png")).toBe("other");
   });
 
-  it("formats region options including AFY override", () => {
+  it("formats region options from first-class map_codes and option_label", () => {
     expect(regionOption(SAMPLE_REGION)).toBe(
       "AFY — Eastern Africa and Yemen (AFY)",
     );
+    expect(
+      regionOption({ ...SAMPLE_REGION, option_label: "CUSTOM — Label" }),
+    ).toBe("CUSTOM — Label");
   });
 
-  it("computes season modes including January wrap-around", () => {
+  it("computes season modes including January wrap-around, widened windows, and overlaps", () => {
+    // 2-arg backward compatibility (1-month lead, 1-month closing)
     expect(seasonMode(4, [3, 4, 5])).toBe("past_and_future");
     expect(seasonMode(2, [3, 4, 5])).toBe("future_only");
     expect(seasonMode(6, [3, 4, 5])).toBe("past_only");
     expect(seasonMode(1, [3, 4, 5])).toBe("excluded");
     expect(seasonMode(12, [1, 2, 3])).toBe("future_only");
     expect(seasonMode(1, [10, 11, 12])).toBe("past_only");
+
+    // Widened SO-1.3 windows (3-month pre-season lead, 2-month closing review)
+    expect(seasonMode(12, [3, 4, 5], 3, 2)).toBe("future_only");
+    expect(seasonMode(1, [3, 4, 5], 3, 2)).toBe("future_only");
+    expect(seasonMode(7, [3, 4, 5], 3, 2)).toBe("past_only");
+    expect(seasonMode(8, [3, 4, 5], 3, 2)).toBe("excluded");
+    // 8-month winter season (Oct-May): month 7 is both +2 closing and -3 lead -> past_and_future
+    expect(seasonMode(6, [10, 11, 12, 1, 2, 3, 4, 5], 3, 2)).toBe("past_only");
+    expect(seasonMode(7, [10, 11, 12, 1, 2, 3, 4, 5], 3, 2)).toBe(
+      "past_and_future",
+    );
+    expect(seasonMode(8, [10, 11, 12, 1, 2, 3, 4, 5], 3, 2)).toBe(
+      "future_only",
+    );
+    // 9-month season (Mar-Nov): Dec (+1/-3) and Jan (+2/-2) overlap -> past_and_future; Feb (-1) -> future_only
+    expect(seasonMode(12, [3, 4, 5, 6, 7, 8, 9, 10, 11], 3, 2)).toBe(
+      "past_and_future",
+    );
+    expect(seasonMode(1, [3, 4, 5, 6, 7, 8, 9, 10, 11], 3, 2)).toBe(
+      "past_and_future",
+    );
+    expect(seasonMode(2, [3, 4, 5, 6, 7, 8, 9, 10, 11], 3, 2)).toBe(
+      "future_only",
+    );
   });
 
-  it("derives calendar and checklist for a cutoff date", () => {
+  it("derives calendar and checklist for a cutoff date and rejects invalid calendar dates", () => {
     const cal = calendarFor(SAMPLE_REGION, "2026-06-15");
     expect(cal.map((c) => c.mode)).toEqual(["past_only", "future_only"]);
     expect(checklist(cal)).toEqual([
@@ -90,6 +121,19 @@ describe("Seasonal Outlook helpers", () => {
       "seasonal_rain",
       "seasonal_temperature",
     ]);
+    expect(calendarFor(SAMPLE_REGION, "2026-02-30")).toEqual([]);
+    const widenedRegion: SeasonalRegion = {
+      ...SAMPLE_REGION,
+      seasons: SAMPLE_REGION.seasons.map((s) => ({
+        ...s,
+        preseason_lead_months: 3,
+        closing_review_months: 2,
+      })),
+    };
+    // In July: mam (+2 closing -> past_only), jjas (in rainy -> past_and_future)
+    expect(
+      calendarFor(widenedRegion, "2026-07-15").map((c) => c.mode),
+    ).toEqual(["past_only", "past_and_future"]);
   });
 
   it("computes mechanical evidence diffs across metadata and signals", () => {
